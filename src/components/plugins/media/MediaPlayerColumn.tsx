@@ -178,6 +178,7 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
   const [curArtSrc, setCurArtSrc] = useState<string | null>(activeArtSrc);
   const [artFadeIn, setArtFadeIn] = useState<boolean>(true);
   const [ambientFailed, setAmbientFailed] = useState<boolean>(false);
+  const [heroFailed, setHeroFailed] = useState<boolean>(false);
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const isDarkSurface = useIsDarkSurface(rootEl);
   const coverAccentPair = useCoverAccent(ambientFailed ? null : activeArtSrc);
@@ -193,6 +194,7 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
 
   useEffect(() => {
     setAmbientFailed(false);
+    setHeroFailed(false);
     if (activeArtSrc === curArtSrc) return;
     setPrevArtSrc(curArtSrc);
     setCurArtSrc(activeArtSrc);
@@ -262,11 +264,12 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
           <div className="absolute inset-0 bg-linear-to-b from-white/74 via-white/58 to-white/80 dark:from-zinc-950/70 dark:via-zinc-950/54 dark:to-zinc-950/78" />
         </div>
       ) : (
-        activeArtSrc && (
+        activeArtSrc && !ambientFailed && (
           <img
             src={activeArtSrc}
             alt=""
             aria-hidden="true"
+            onError={() => setAmbientFailed(true)}
             className="pointer-events-none absolute -right-5 -top-6 h-32 w-32 rounded-full object-cover opacity-15 blur-2xl dark:opacity-20"
           />
         )
@@ -350,11 +353,12 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
               />
             )}
           </div>
-        ) : media?.thumbnail ? (
+        ) : media?.thumbnail && !heroFailed ? (
           <div className="relative shrink-0">
             <img
               src={media.thumbnail}
               alt={media.album || media.title}
+              onError={() => setHeroFailed(true)}
               style={
                 media.isPlaying && coverGlowHex
                   ? {

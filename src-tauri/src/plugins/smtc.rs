@@ -2,7 +2,9 @@ use super::lyrics::{LyricsCoordinator, LyricsPayload};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
-use image::{ExtendedColorType, GenericImageView, ImageReader, Rgb, RgbImage};
+use image::{
+    DynamicImage, ExtendedColorType, GenericImageView, ImageReader, Rgb, RgbImage, Rgba, RgbaImage,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
@@ -23,6 +25,52 @@ use windows::Media::Control::{
 };
 
 static SMTC_LIVE_IN_ULTRA: AtomicBool = AtomicBool::new(true);
+const MAX_THUMBNAIL_BYTES: u64 = 16 * 1024 * 1024;
+const THUMBNAIL_READ_CHUNK_BYTES: u64 = 256 * 1024;
+const MAX_THUMBNAIL_RETRIES: u8 = 8;
+const THUMBNAIL_RETRY_INTERVAL: Duration = Duration::from_secs(2);
+
+#[derive(Default)]
+struct ThumbnailCache {
+    track_key: String,
+    thumbnail: Option<String>,
+    retries_used: u8,
+    last_attempt: Option<Instant>,
+}
+
+impl ThumbnailCache {
+    fn clear(&mut self) {
+        self.track_key.clear();
+        self.thumbnail = None;
+        self.retries_used = 0;
+        self.last_attempt = None;
+    }
+
+    fn should_fetch(&mut self, track_key: &str, now: Instant) -> bool {
+        if self.track_key != track_key {
+            self.track_key = track_key.to_string();
+            self.thumbnail = None;
+            self.retries_used = 0;
+            self.last_attempt = None;
+            return true;
+        }
+        if self.thumbnail.is_some() || self.retries_used >= MAX_THUMBNAIL_RETRIES {
+            return false;
+        }
+        match self.last_attempt {
+            Some(last) => now.duration_since(last) >= THUMBNAIL_RETRY_INTERVAL,
+            None => true,
+        }
+    }
+
+    fn record_attempt(&mut self, result: Option<String>, now: Instant) {
+        self.last_attempt = Some(now);
+        self.retries_used = self.retries_used.saturating_add(1);
+        if result.is_some() {
+            self.thumbnail = result;
+        }
+    }
+}
 
 pub fn set_smtc_live_in_ultra(enabled: bool) {
     SMTC_LIVE_IN_ULTRA.store(enabled, Ordering::SeqCst);
@@ -651,8 +699,7 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
             let _ = app_handle.emit("smtc:apps", &list);
         }
 
-        let mut cached_track_key = String::new();
-        let mut cached_thumbnail: Option<String> = None;
+        let mut thumb_cache = ThumbnailCache::default();
         let mut tick_counter: u32 = 0;
         let mut last_emit = Instant::now() - Duration::from_secs(30);
         let mut force_emit = false;
@@ -661,8 +708,7 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
         loop {
             let paused = crate::is_widgets_paused();
             if paused && !SMTC_LIVE_IN_ULTRA.load(Ordering::SeqCst) {
-                cached_track_key.clear();
-                cached_thumbnail = None;
+                thumb_cache.clear();
                 let mut did_clear = false;
                 {
                     let mut guard = current_clone.lock().unwrap();
@@ -764,12 +810,8 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
             }
 
             let allowed_snapshot = allowed_clone.lock().unwrap().clone();
-            let next_payload = read_filtered_session(
-                &manager,
-                &allowed_snapshot,
-                &mut cached_track_key,
-                &mut cached_thumbnail,
-            );
+            let next_payload =
+                read_filtered_session(&manager, &allowed_snapshot, &mut thumb_cache);
 
             let want_lyrics = !paused;
             if want_lyrics {
@@ -816,8 +858,7 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
 fn read_filtered_session(
     manager: &GlobalSystemMediaTransportControlsSessionManager,
     allowed_map: &HashMap<String, bool>,
-    cached_track_key: &mut String,
-    cached_thumbnail: &mut Option<String>,
+    thumb_cache: &mut ThumbnailCache,
 ) -> Option<MediaPayload> {
     let (session, app_id, app_name, preloaded_props) = pick_allowed_session(manager, allowed_map)?;
 
@@ -851,10 +892,11 @@ fn read_filtered_session(
         return None;
     }
 
-    let track_key = format!("{}::{}::{}", app_id, title, artist);
-    if *cached_track_key != track_key {
-        *cached_track_key = track_key;
-        *cached_thumbnail = extract_thumbnail_data_url(&props);
+    let track_key = format!("{}::{}::{}::{}", app_id, title, artist, album);
+    let now = Instant::now();
+    if thumb_cache.should_fetch(&track_key, now) {
+        let fetched = extract_thumbnail_data_url(&props);
+        thumb_cache.record_attempt(fetched, now);
     }
 
     let (position_sec, duration_sec, position_ms, duration_ms) = session
@@ -884,17 +926,181 @@ fn read_filtered_session(
         duration_sec,
         position_ms,
         duration_ms,
-        thumbnail: cached_thumbnail.clone(),
+        thumbnail: thumb_cache.thumbnail.clone(),
         is_shuffle,
     })
+}
+
+fn read_u16_le(bytes: &[u8], offset: usize) -> Option<u16> {
+    let slice: [u8; 2] = bytes.get(offset..offset + 2)?.try_into().ok()?;
+    Some(u16::from_le_bytes(slice))
+}
+
+fn read_u32_le(bytes: &[u8], offset: usize) -> Option<u32> {
+    let slice: [u8; 4] = bytes.get(offset..offset + 4)?.try_into().ok()?;
+    Some(u32::from_le_bytes(slice))
+}
+
+fn read_i32_le(bytes: &[u8], offset: usize) -> Option<i32> {
+    let slice: [u8; 4] = bytes.get(offset..offset + 4)?.try_into().ok()?;
+    Some(i32::from_le_bytes(slice))
+}
+
+fn extract_masked_u8(pixel: u32, mask: u32) -> u8 {
+    if mask == 0 {
+        return 0;
+    }
+    let shift = mask.trailing_zeros();
+    let max_val = mask >> shift;
+    let raw = (pixel & mask) >> shift;
+    if max_val == 255 {
+        raw as u8
+    } else {
+        ((u64::from(raw) * 255 + u64::from(max_val) / 2) / u64::from(max_val)) as u8
+    }
+}
+
+/// Fallback per BMP non compressi 24/32-bit (incluso BITMAPV4/V5HEADER con gap verso bfOffBits)
+/// usati da app Windows come Microsoft.ZuneMusic.
+fn decode_uncompressed_bmp_fallback(bytes: &[u8]) -> Option<DynamicImage> {
+    if bytes.len() < 54 || &bytes[0..2] != b"BM" {
+        return None;
+    }
+    let pixel_offset = read_u32_le(bytes, 10)? as usize;
+    let dib_size = read_u32_le(bytes, 14)? as usize;
+    if dib_size < 40 {
+        return None;
+    }
+
+    let width_i32 = read_i32_le(bytes, 18)?;
+    let height_i32 = read_i32_le(bytes, 22)?;
+    let width_u32 = u32::try_from(width_i32).ok()?;
+    let height_u32 = height_i32.unsigned_abs();
+    if width_u32 == 0 || height_u32 == 0 || width_u32 > 8192 || height_u32 > 8192 {
+        return None;
+    }
+    let total_pixels = u64::from(width_u32).checked_mul(u64::from(height_u32))?;
+    if total_pixels > 64_000_000 {
+        return None;
+    }
+
+    let planes = read_u16_le(bytes, 26)?;
+    let bpp = read_u16_le(bytes, 28)?;
+    let compression = read_u32_le(bytes, 30)?;
+    if planes != 1 {
+        return None;
+    }
+
+    let width = width_u32 as usize;
+    let height = height_u32 as usize;
+    let top_down = height_i32 < 0;
+
+    match (bpp, compression) {
+        (24, 0) => {
+            let row_stride = width.checked_mul(3)?.checked_add(3)? & !3;
+            let needed = pixel_offset.checked_add(row_stride.checked_mul(height)?)?;
+            if needed > bytes.len() {
+                return None;
+            }
+            let mut img = RgbImage::new(width_u32, height_u32);
+            for y in 0..height {
+                let src_y = if top_down { y } else { height - 1 - y };
+                let row_start = pixel_offset + src_y * row_stride;
+                for x in 0..width {
+                    let i = row_start + x * 3;
+                    img.put_pixel(
+                        x as u32,
+                        y as u32,
+                        Rgb([bytes[i + 2], bytes[i + 1], bytes[i]]),
+                    );
+                }
+            }
+            Some(DynamicImage::ImageRgb8(img))
+        }
+        (32, 0) | (32, 3) => {
+            let row_stride = width.checked_mul(4)?;
+            let needed = pixel_offset.checked_add(row_stride.checked_mul(height)?)?;
+            if needed > bytes.len() {
+                return None;
+            }
+            let (r_mask, g_mask, b_mask, a_mask) = if compression == 3 && bytes.len() >= 66 {
+                let r = read_u32_le(bytes, 54)?;
+                let g = read_u32_le(bytes, 58)?;
+                let b = read_u32_le(bytes, 62)?;
+                let a = if dib_size >= 56 && bytes.len() >= 70 {
+                    read_u32_le(bytes, 66).unwrap_or(0)
+                } else {
+                    0
+                };
+                if r == 0 || g == 0 || b == 0 {
+                    (0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000)
+                } else {
+                    (r, g, b, a)
+                }
+            } else {
+                (0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000)
+            };
+
+            let mut img = RgbaImage::new(width_u32, height_u32);
+            let mut has_nonzero_alpha = false;
+            for y in 0..height {
+                let src_y = if top_down { y } else { height - 1 - y };
+                let row_start = pixel_offset + src_y * row_stride;
+                for x in 0..width {
+                    let px = read_u32_le(bytes, row_start + x * 4)?;
+                    let r = extract_masked_u8(px, r_mask);
+                    let g = extract_masked_u8(px, g_mask);
+                    let b = extract_masked_u8(px, b_mask);
+                    let a = if a_mask != 0 {
+                        let av = extract_masked_u8(px, a_mask);
+                        if av != 0 {
+                            has_nonzero_alpha = true;
+                        }
+                        av
+                    } else {
+                        255
+                    };
+                    img.put_pixel(x as u32, y as u32, Rgba([r, g, b, a]));
+                }
+            }
+
+            if a_mask == 0 || !has_nonzero_alpha {
+                let mut rgb = RgbImage::new(width_u32, height_u32);
+                for (x, y, px) in img.enumerate_pixels() {
+                    rgb.put_pixel(x, y, Rgb([px[0], px[1], px[2]]));
+                }
+                Some(DynamicImage::ImageRgb8(rgb))
+            } else {
+                Some(DynamicImage::ImageRgba8(img))
+            }
+        }
+        _ => None,
+    }
+}
+
+fn sniff_image_mime(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
+        Some("image/png")
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else if bytes.starts_with(b"GIF8") {
+        Some("image/gif")
+    } else if bytes.starts_with(b"BM") {
+        Some("image/bmp")
+    } else {
+        None
+    }
 }
 
 fn compress_thumbnail_to_jpeg(bytes: &[u8]) -> Option<String> {
     let img = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
-        .ok()?
-        .decode()
-        .ok()?;
+        .ok()
+        .and_then(|r| r.decode().ok())
+        .or_else(|| decode_uncompressed_bmp_fallback(bytes))?;
+
     let (w, h) = img.dimensions();
     let resized = if w > 160 || h > 160 {
         img.resize(160, 160, FilterType::Triangle)
@@ -904,16 +1110,32 @@ fn compress_thumbnail_to_jpeg(bytes: &[u8]) -> Option<String> {
 
     let rgb: RgbImage = if resized.color().has_alpha() {
         let rgba = resized.to_rgba8();
-        let mut out = RgbImage::new(rgba.width(), rgba.height());
-        for (x, y, px) in rgba.enumerate_pixels() {
-            let a = (px[3] as f32) / 255.0;
-            let inv = 1.0 - a;
-            let r = (px[0] as f32 * a + 24.0 * inv).round().clamp(0.0, 255.0) as u8;
-            let g = (px[1] as f32 * a + 24.0 * inv).round().clamp(0.0, 255.0) as u8;
-            let b = (px[2] as f32 * a + 27.0 * inv).round().clamp(0.0, 255.0) as u8;
-            out.put_pixel(x, y, Rgb([r, g, b]));
+        // Alcune copertine BMP 32-bit hanno canale alpha=0 su tutti i pixel (formato BGRX).
+        let all_zero_alpha = rgba.pixels().all(|px| px[3] == 0);
+        if all_zero_alpha {
+            let mut out = RgbImage::new(rgba.width(), rgba.height());
+            for (x, y, px) in rgba.enumerate_pixels() {
+                out.put_pixel(x, y, Rgb([px[0], px[1], px[2]]));
+            }
+            out
+        } else {
+            let mut out = RgbImage::new(rgba.width(), rgba.height());
+            for (x, y, px) in rgba.enumerate_pixels() {
+                let a = (px[3] as f32) / 255.0;
+                let inv = 1.0 - a;
+                let r = (px[0] as f32 * a + 24.0 * inv)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+                let g = (px[1] as f32 * a + 24.0 * inv)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+                let b = (px[2] as f32 * a + 27.0 * inv)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+                out.put_pixel(x, y, Rgb([r, g, b]));
+            }
+            out
         }
-        out
     } else {
         resized.to_rgb8()
     };
@@ -939,28 +1161,54 @@ fn extract_thumbnail_data_url(
     let thumb_ref = props.Thumbnail().ok()?;
     let stream = thumb_ref.OpenReadAsync().ok()?.get().ok()?;
 
-    let size = stream.Size().ok()? as u32;
-    if size == 0 || size > 2 * 1024 * 1024 {
+    let declared_size = stream.Size().ok()?;
+    if declared_size == 0 || declared_size > MAX_THUMBNAIL_BYTES {
         return None;
     }
 
     let input_stream = stream.GetInputStreamAt(0).ok()?;
     let reader = DataReader::CreateDataReader(&input_stream).ok()?;
-    reader.LoadAsync(size).ok()?.get().ok()?;
-
-    let mut bytes = vec![0u8; size as usize];
-    reader.ReadBytes(&mut bytes).ok()?;
+    let mut bytes = Vec::with_capacity(declared_size.min(4 * 1024 * 1024) as usize);
+    let mut remaining = declared_size;
+    while remaining > 0 {
+        let chunk_len = remaining.min(THUMBNAIL_READ_CHUNK_BYTES) as u32;
+        let loaded = reader.LoadAsync(chunk_len).ok()?.get().ok()?;
+        if loaded == 0 {
+            break;
+        }
+        let mut buf = vec![0u8; loaded as usize];
+        reader.ReadBytes(&mut buf).ok()?;
+        bytes.extend_from_slice(&buf);
+        remaining = remaining.saturating_sub(u64::from(loaded));
+        if bytes.len() as u64 > MAX_THUMBNAIL_BYTES {
+            return None;
+        }
+    }
+    if bytes.is_empty() {
+        return None;
+    }
 
     if let Some(compressed) = compress_thumbnail_to_jpeg(&bytes) {
         return Some(compressed);
     }
 
-    // Fallback solo se l'immagine originale è già molto leggera (<= 64 KB)
-    if bytes.len() <= 64 * 1024 {
-        let mime = stream
-            .ContentType()
-            .map(|ct| ct.to_string())
-            .unwrap_or_else(|_| "image/jpeg".to_string());
+    // Fallback solo se lo stream è completo e già molto leggero (<= 64 KB)
+    if bytes.len() as u64 == declared_size && bytes.len() <= 64 * 1024 {
+        let mime = sniff_image_mime(&bytes)
+            .map(str::to_string)
+            .or_else(|| {
+                stream.ContentType().ok().and_then(|ct| {
+                    let s = ct.to_string().trim().to_ascii_lowercase();
+                    if s.is_empty() {
+                        None
+                    } else if s == "image/jpg" {
+                        Some("image/jpeg".to_string())
+                    } else {
+                        Some(s)
+                    }
+                })
+            })
+            .unwrap_or_else(|| "image/jpeg".to_string());
         let encoded = BASE64.encode(&bytes);
         return Some(format!("data:{};base64,{}", mime, encoded));
     }
@@ -1220,5 +1468,83 @@ mod tests {
             &Some(sample_media("Brano A", true, 15_000)),
             now
         ));
+    }
+
+    #[test]
+    fn retries_missing_thumbnail_and_resets_on_track_change() {
+        let mut cache = ThumbnailCache::default();
+        let t0 = Instant::now();
+        assert!(cache.should_fetch("app::Brano A::Artista::Album 1", t0));
+        cache.record_attempt(None, t0);
+        // Rispetta il backoff minimo di 2s
+        assert!(!cache.should_fetch(
+            "app::Brano A::Artista::Album 1",
+            t0 + Duration::from_secs(1)
+        ));
+        assert!(cache.should_fetch(
+            "app::Brano A::Artista::Album 1",
+            t0 + Duration::from_secs(2)
+        ));
+        cache.record_attempt(
+            Some("data:image/jpeg;base64,AA==".to_string()),
+            t0 + Duration::from_secs(2),
+        );
+        // Una volta trovata la copertina, non ricarica sullo stesso brano
+        assert!(!cache.should_fetch(
+            "app::Brano A::Artista::Album 1",
+            t0 + Duration::from_secs(10)
+        ));
+        // Cambio album/brano forza una nuova lettura
+        assert!(cache.should_fetch(
+            "app::Brano A::Artista::Album 2",
+            t0 + Duration::from_secs(10)
+        ));
+    }
+
+    #[test]
+    fn decodes_bitmap_v5_with_offset_gap_and_zero_alpha_as_rgb() {
+        // Simula BITMAPV5HEADER (124 B) + 12 B gap fino a bfOffBits=150 (Microsoft.ZuneMusic)
+        let w = 2u32;
+        let h = 2u32;
+        let pixel_off = 150u32;
+        let file_size = pixel_off + w * h * 4;
+        let mut bmp = vec![0u8; file_size as usize];
+        bmp[0..2].copy_from_slice(b"BM");
+        bmp[2..6].copy_from_slice(&file_size.to_le_bytes());
+        bmp[10..14].copy_from_slice(&pixel_off.to_le_bytes());
+        bmp[14..18].copy_from_slice(&124u32.to_le_bytes()); // BITMAPV5HEADER
+        bmp[18..22].copy_from_slice(&(w as i32).to_le_bytes());
+        bmp[22..26].copy_from_slice(&(h as i32).to_le_bytes()); // bottom-up
+        bmp[26..28].copy_from_slice(&1u16.to_le_bytes()); // planes
+        bmp[28..30].copy_from_slice(&32u16.to_le_bytes()); // 32 bpp
+        bmp[30..34].copy_from_slice(&3u32.to_le_bytes()); // BI_BITFIELDS
+        bmp[54..58].copy_from_slice(&0x00FF_0000u32.to_le_bytes());
+        bmp[58..62].copy_from_slice(&0x0000_FF00u32.to_le_bytes());
+        bmp[62..66].copy_from_slice(&0x0000_00FFu32.to_le_bytes());
+        bmp[66..70].copy_from_slice(&0xFF00_0000u32.to_le_bytes());
+        // Pixel bottom-left (y=1 in immagine finale) in BGR0 con alpha=0 (rossastro puro)
+        let p = pixel_off as usize;
+        bmp[p..p + 4].copy_from_slice(&[0x10, 0x20, 0xE0, 0x00]);
+
+        let img = decode_uncompressed_bmp_fallback(&bmp).expect("BMP V5 deve decodificarsi");
+        assert_eq!(img.dimensions(), (2, 2));
+        let rgb = img.to_rgb8();
+        assert_eq!(rgb.get_pixel(0, 1).0, [0xE0, 0x20, 0x10]);
+        assert!(compress_thumbnail_to_jpeg(&bmp).is_some());
+    }
+
+    #[test]
+    fn sniffs_common_image_mime_types() {
+        assert_eq!(
+            sniff_image_mime(&[0xFF, 0xD8, 0xFF, 0xE0]),
+            Some("image/jpeg")
+        );
+        assert_eq!(
+            sniff_image_mime(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]),
+            Some("image/png")
+        );
+        assert_eq!(sniff_image_mime(b"RIFF1234WEBP"), Some("image/webp"));
+        assert_eq!(sniff_image_mime(b"BM\x00\x00"), Some("image/bmp"));
+        assert_eq!(sniff_image_mime(b"unknown"), None);
     }
 }
