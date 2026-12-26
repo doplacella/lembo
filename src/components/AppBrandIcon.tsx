@@ -1,30 +1,23 @@
-import React, { useId } from "react";
+import React from "react";
 
 export const AppBrandIcon: React.FC<{ className?: string }> = ({
   className = "h-8 w-8 shrink-0",
 }) => {
-  const clipId = `wdi-brand-cut-${useId().replace(/:/g, "")}`;
   return (
     <svg viewBox="0 0 1024 1024" className={className} aria-hidden="true">
-      <defs>
-        <clipPath id={clipId}>
-          <path d="M 0 -176.13 L 204.03 -176.13 L 512.00 304.36 L 819.97 -176.13 L 1024 -176.13 L 1024 1024 L 0 1024 Z" />
-        </clipPath>
-      </defs>
-      <g clipPath={`url(#${clipId})`}>
-        <circle cx="512" cy="512" r="491.52" fill="#0EA5E9" />
-        <circle cx="512" cy="512" r="368.64" fill="#FFFFFF" />
-      </g>
-      <circle cx="512" cy="429.44" r="288" fill="#0EA5E9" />
-      <rect
-        x="348.32"
-        y="266"
-        width="327.36"
-        height="163.68"
-        rx="81.84"
-        ry="81.84"
-        fill="#09090B"
+      <path
+        d="M 64.00 170.00 A 714.14 714.14 0 0 0 960.00 170.00 L 960.00 672.00 A 152.00 152.00 0 0 1 808.00 824.00 L 216.00 824.00 A 152.00 152.00 0 0 1 64.00 672.00 Z"
+        fill="#0EA5E9"
       />
+      <rect
+        x="274.00"
+        y="480.00"
+        width="476.00"
+        height="204.00"
+        rx="102.00"
+        fill="#FFFFFF"
+      />
+      <circle cx="512.00" cy="582.00" r="66.00" fill="#09090B" />
     </svg>
   );
 };

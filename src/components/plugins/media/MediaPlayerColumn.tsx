@@ -699,14 +699,14 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
                 ? "Avanti 10 secondi"
                 : isRadioMode
                 ? "Stazione successiva"
-                : "Successiva / Avanti 10s"
+                : "Brano successivo"
             }
             aria-label={
               canSeekFinite
                 ? "Avanti 10 secondi"
                 : isRadioMode
                 ? "Stazione successiva"
-                : "Traccia successiva o avanti 10 secondi"
+                : "Brano successivo"
             }
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:scale-105 hover:bg-black/12 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/9 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
           >

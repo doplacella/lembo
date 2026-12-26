@@ -30,7 +30,6 @@ const THUMBNAIL_READ_CHUNK_BYTES: u64 = 256 * 1024;
 const MAX_THUMBNAIL_RETRIES: u8 = 8;
 const THUMBNAIL_RETRY_INTERVAL: Duration = Duration::from_secs(2);
 const RESTART_TRACK_THRESHOLD_MS: u64 = 3_000;
-const SKIP_FALLBACK_STEP_MS: u64 = 10_000;
 const PENDING_SEEK_TTL: Duration = Duration::from_millis(1_600);
 const PENDING_SEEK_SETTLE_STRICT_MS: u64 = 800;
 const PENDING_SEEK_SETTLE_LOOSE_MS: u64 = 2_000;
@@ -54,12 +53,6 @@ struct PendingSeek {
 enum PrevAction {
     RestartTrack,
     SkipPreviousOrRestart,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum NextAction {
-    SkipNextOrSeekForward,
-    SeekForward,
 }
 
 fn compute_timeline_ms(start_ticks: i64, pos_ticks: i64, end_ticks: i64) -> (i64, u64, u64) {
@@ -95,14 +88,6 @@ fn resolve_prev_action(pos_ms: u64, can_prev: bool) -> PrevAction {
         PrevAction::RestartTrack
     } else {
         PrevAction::SkipPreviousOrRestart
-    }
-}
-
-fn resolve_next_action(can_next: bool) -> NextAction {
-    if can_next {
-        NextAction::SkipNextOrSeekForward
-    } else {
-        NextAction::SeekForward
     }
 }
 
@@ -968,57 +953,19 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
                                             .and_then(|op| op.get());
                                     }
                                     MediaCommand::Next => {
-                                        let pb_info = session.GetPlaybackInfo().ok();
-                                        let is_playing_now = pb_info
-                                            .as_ref()
-                                            .and_then(|i| i.PlaybackStatus().ok())
-                                            .map(is_status_playing)
-                                            .unwrap_or(false);
-                                        let can_next = pb_info
-                                            .as_ref()
+                                        let can_next = session
+                                            .GetPlaybackInfo()
+                                            .ok()
                                             .and_then(|i| i.Controls().ok())
                                             .and_then(|c| c.IsNextEnabled().ok())
                                             .unwrap_or(true);
-                                        let skipped = match resolve_next_action(can_next) {
-                                            NextAction::SkipNextOrSeekForward => matches!(
+                                        if can_next
+                                            && matches!(
                                                 session.TrySkipNextAsync().and_then(|op| op.get()),
                                                 Ok(true)
-                                            ),
-                                            NextAction::SeekForward => false,
-                                        };
-                                        if skipped {
+                                            )
+                                        {
                                             pending_seek = None;
-                                        } else {
-                                            let (start_ticks, raw_cur_ms, dur_ms) =
-                                                read_session_timeline(session);
-                                            let tk_now = key_opt();
-                                            let cur_ms = match tk_now.as_deref() {
-                                                Some(tk) => apply_pending_seek(
-                                                    &mut pending_seek,
-                                                    tk,
-                                                    raw_cur_ms,
-                                                    dur_ms,
-                                                    is_playing_now,
-                                                    Instant::now(),
-                                                ),
-                                                None => raw_cur_ms,
-                                            };
-                                            let target =
-                                                cur_ms.saturating_add(SKIP_FALLBACK_STEP_MS);
-                                            if let Some(clamped) = seek_session_ms(
-                                                session,
-                                                start_ticks,
-                                                dur_ms,
-                                                target,
-                                            ) {
-                                                if let Some(track_key) = tk_now {
-                                                    pending_seek = Some(PendingSeek {
-                                                        track_key,
-                                                        target_ms: clamped,
-                                                        requested_at: Instant::now(),
-                                                    });
-                                                }
-                                            }
                                         }
                                     }
                                     MediaCommand::Previous => {
@@ -1926,15 +1873,13 @@ mod tests {
     }
 
     #[test]
-    fn resolves_prev_and_next_actions_for_local_tracks() {
+    fn resolves_prev_actions_for_local_tracks() {
         assert_eq!(resolve_prev_action(12_000, true), PrevAction::RestartTrack);
         assert_eq!(resolve_prev_action(1_500, false), PrevAction::RestartTrack);
         assert_eq!(
             resolve_prev_action(1_500, true),
             PrevAction::SkipPreviousOrRestart
         );
-        assert_eq!(resolve_next_action(true), NextAction::SkipNextOrSeekForward);
-        assert_eq!(resolve_next_action(false), NextAction::SeekForward);
     }
 
     #[test]

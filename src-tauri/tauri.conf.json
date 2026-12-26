@@ -42,20 +42,17 @@
     ],
     "windows": {
       "wix": {
-        "language": ["it-IT", "en-US"]
+        "language": [
+          "it-IT",
+          "en-US"
+        ]
       },
       "nsis": {
-        "languages": ["Italian", "English"],
+        "languages": [
+          "Italian",
+          "English"
+        ],
         "displayLanguageSelector": true
-      }
-    }
-  },
-  "plugins": {
-    "updater": {
-      "pubkey": "",
-      "endpoints": [],
-      "windows": {
-        "installMode": "passive"
       }
     }
   }
