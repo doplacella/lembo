@@ -89,14 +89,14 @@ git commit -m "chore(ci): commit lockfiles for reproducible builds"
 - **`src/utils/mp3FrameCore.ts`:** parser puro dei frame MPEG/ID3v2, buffering allineato e classificazione errori audio estratti da `useWebRadio.ts` (`tests/mp3FrameCore.test.mjs`).
 - **`src/utils/webRadioCore.ts` + `src/utils/webRadio.ts`:** logica pura Web Radio (preset, merge preferenze, normalizzazione e matching icone TVITALIA) separata da `localStorage` ed emissione eventi Tauri.
 
-### Distribuzione, installer multilingua e aggiornamenti automatici
-- **Installer Windows multilingua:** WiX genera i pacchetti `.msi` `it-IT` ed `en-US`; NSIS include il selettore lingua interattivo (`Italian` / `English`).
-- **Auto-updater (`tauri-plugin-updater` + `src-tauri/src/updater.rs`):** integrato con controllo manuale in **Impostazioni → About** (`get_updater_status`, `check_for_updates`, `install_available_update`). Per attivarlo: genera la coppia di chiavi (`npx tauri signer generate -w .tauri-updater.key`), copia la chiave pubblica in `plugins.updater.pubkey` dentro `src-tauri/tauri.conf.json` e salva chiave privata/password nei *Repository secrets* GitHub (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`).
+### Distribuzione (solo Microsoft Store · MSIX)
+- **Canale unico di distribuzione:** **Lembo** è distribuito esclusivamente tramite **Microsoft Store** come pacchetto **MSIX (`x64`)**, firmato gratuitamente da Microsoft durante la certificazione (nessun installer `.exe`/`.msi` pubblico, nessuna release GitHub pubblica e nessun pacchetto `winget`).
+- **Aggiornamenti:** gestiti e verificati automaticamente dal **Microsoft Store** (la scheda *About* non interroga endpoint esterni).
 - **Sicurezza credenziali (`src-tauri/src/secure_store.rs`):** token Google OAuth (`google_oauth.json`), credenziali client opzionali (`google_client_config.json`) e configurazione Traduttore/DeepL (`translator_config.json`) sono cifrati a riposo con **Windows DPAPI** (`CryptProtectData` / `CryptUnprotectData`), con migrazione automatica dai vecchi file JSON in chiaro.
-- **GitHub Releases & `winget`:** il workflow `.github/workflows/release.yml` firma gli artefatti sui tag `v*`, genera `latest.json` + `SHA256SUMS.txt` e pubblica la release. I template manifest `doplacella.Lembo` per `winget` si trovano in `packaging/winget/templates/`.
-- **Licenza & Privacy:** rilasciato sotto licenza **MIT** (`LICENSE`); informativa privacy in `PRIVACY.md`.
+- **Packaging MSIX:** script e manifest in `packaging/msix/` (`AppxManifest.xml`, `priconfig.xml`, `build-msix.ps1` e `40` PNG in `Assets/`). In CI il workflow privato `.github/workflows/build-msix.yml` (`workflow_dispatch`) genera `Lembo_<A.B.C.0>_x64.msix` solo come artifact interno GitHub Actions da caricare su Partner Center.
+- **Informativa privacy:** `PRIVACY.md`.
 
-## Autore & Repository
+## Autore
 
 - **Autore:** Domenico Placella
-- **Repository GitHub:** [https://github.com/doplacella/lembo](https://github.com/doplacella/lembo)
+- **Contatto:** domenico.placella@outlook.com

@@ -3,9 +3,8 @@
 **Last Updated:** December 26, 2026  
 **Application:** Lembo (formerly *Win Dynamic Island*) for Windows 10/11  
 **Developer / Data Controller:** Domenico Placella  
-**Repository:** https://github.com/doplacella/lembo  
-**Contact Email:** domenico.placella@outlook.com  
-**Support / Issues:** https://github.com/doplacella/lembo/issues
+**Distribution:** Microsoft Store (Windows 10/11)  
+**Contact / Support Email:** domenico.placella@outlook.com
 
 ## 1. Overview
 
@@ -76,7 +75,7 @@ When you use online widgets, your device sends requests directly to the respecti
 - **News & Radio Bulletins (RSS):**
   - When enabled, Lembo fetches RSS/podcast feeds and artwork/audio from **ANSA**, **Sky TG24**, and **Rai News** (cached locally for 10 minutes).
 - **Software Updates:**
-  - When you check for updates in **Settings → About**, Lembo queries **GitHub Releases** (`github.com/doplacella/lembo/releases/latest/download/latest.json`) over HTTPS to verify signed update artifacts.
+  - Lembo is distributed exclusively through the **Microsoft Store**. Application updates are delivered and verified directly by the Microsoft Store under Microsoft's privacy terms; the app does not contact external update servers.
 
 Each third-party service processes data under its own privacy policy.
 
@@ -84,7 +83,7 @@ Each third-party service processes data under its own privacy policy.
 
 ## 5. Data Security
 
-- **Encryption in transit:** Connections to Google APIs, Open-Meteo, LRCLIB, Radio-Browser, GitHub Releases, and HTTPS translation/news services use **HTTPS/TLS**.
+- **Encryption in transit:** Connections to Google APIs, Open-Meteo, LRCLIB, Radio-Browser, and HTTPS translation/news services use **HTTPS/TLS**.
 - **Encryption at rest for credentials:** Sensitive local credential files — `google_oauth.json` (OAuth tokens), `google_client_config.json` (optional custom OAuth Client ID/Secret), and `translator_config.json` (optional DeepL API key and MyMemory email) — are encrypted at rest using **Windows Data Protection API (DPAPI)** (`CryptProtectData` / `CryptUnprotectData`), tied to your Windows user account. Any legacy plaintext JSON copies from older builds are automatically migrated to DPAPI on first read.
 - **Other local files:** Non-credential configuration and cache files (such as `settings.json`, `google_contacts_cache.json`, `clipboard_history.json` with automatic sensitive-pattern masking, and WebView2 `localStorage`) rely on your Windows user account permissions and OS-level disk encryption (such as BitLocker, if enabled).
 - Keep your Windows user account password-protected and avoid running the temporary local Wi-Fi Share feature on untrusted public networks.
@@ -121,5 +120,4 @@ This Privacy Policy will be updated as Lembo adds features or changes how data i
 If you have questions about this Privacy Policy or Lembo's data practices, please contact:
 
 **Domenico Placella**  
-Email: domenico.placella@outlook.com  
-GitHub: https://github.com/doplacella/lembo/issues
+Email: domenico.placella@outlook.com

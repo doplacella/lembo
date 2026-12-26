@@ -1,0 +1,180 @@
+name: Build MSIX (Microsoft Store Artifact)
+
+on:
+  workflow_dispatch:
+    inputs:
+      identity_name:
+        description: "Package/Identity/Name da Partner Center (vuoto = usa variable MSIX_IDENTITY_NAME)"
+        required: false
+        type: string
+      publisher:
+        description: "Package/Identity/Publisher CN=... (vuoto = usa variable MSIX_PUBLISHER)"
+        required: false
+        type: string
+      publisher_display_name:
+        description: "PublisherDisplayName (vuoto = usa variable MSIX_PUBLISHER_DISPLAY_NAME)"
+        required: false
+        type: string
+      version:
+        description: "Versione A.B.C.0 (vuoto = usa tauri.conf.json con .0 finale)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-msix:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.1.0
+
+      - name: Locate Tauri project root
+        id: locate
+        shell: pwsh
+        run: |
+          $conf = Get-ChildItem -Recurse -Filter "tauri.conf.json" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $conf) {
+            Write-Host "::error::File tauri.conf.json non trovato nel repository!"
+            exit 1
+          }
+          $projectDir = $conf.Directory.Parent.FullName
+          "dir=$projectDir" >> $env:GITHUB_OUTPUT
+
+      - name: Validate MSIX identity values
+        id: identity
+        shell: pwsh
+        env:
+          IN_NAME: ${{ inputs.identity_name }}
+          IN_PUB: ${{ inputs.publisher }}
+          IN_DISPLAY: ${{ inputs.publisher_display_name }}
+          IN_VER: ${{ inputs.version }}
+          VAR_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          VAR_PUB: ${{ vars.MSIX_PUBLISHER }}
+          VAR_DISPLAY: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $idName = if ("$env:IN_NAME".Trim()) { "$env:IN_NAME".Trim() } else { "$env:VAR_NAME".Trim() }
+          $idPub = if ("$env:IN_PUB".Trim()) { "$env:IN_PUB".Trim() } else { "$env:VAR_PUB".Trim() }
+          $idDisplay = if ("$env:IN_DISPLAY".Trim()) { "$env:IN_DISPLAY".Trim() } else { "$env:VAR_DISPLAY".Trim() }
+          $ver = "$env:IN_VER".Trim()
+
+          $missing = @()
+          if (-not $idName) { $missing += "MSIX_IDENTITY_NAME" }
+          if (-not $idPub) { $missing += "MSIX_PUBLISHER" }
+          if (-not $idDisplay) { $missing += "MSIX_PUBLISHER_DISPLAY_NAME" }
+          if ($missing.Count -gt 0) {
+            Write-Host "::error::Valori MSIX mancanti ($($missing -join ', ')). Passali via input o impostali in Settings -> Secrets and variables -> Actions -> Variables."
+            exit 1
+          }
+
+          "name=$idName" >> $env:GITHUB_OUTPUT
+          "publisher=$idPub" >> $env:GITHUB_OUTPUT
+          "display=$idDisplay" >> $env:GITHUB_OUTPUT
+          "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Check lockfiles
+        id: lockfiles
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: pwsh
+        run: |
+          $hasNpm = Test-Path "package-lock.json"
+          $hasCargo = Test-Path "src-tauri/Cargo.lock"
+          "has_npm_lock=$($hasNpm.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "has_cargo_lock=$($hasCargo.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6.5.0
+        with:
+          node-version: 22
+
+      - name: Install frontend dependencies
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: pwsh
+        run: |
+          if ("${{ steps.lockfiles.outputs.has_npm_lock }}" -eq "true") {
+            npm ci
+          } else {
+            npm install
+          }
+
+      - name: TypeScript typecheck & frontend tests
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: src-tauri
+
+      - name: Verify Rust lockfile, tests & Clippy
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: pwsh
+        run: |
+          if ("${{ steps.lockfiles.outputs.has_cargo_lock }}" -eq "true") {
+            cargo fetch --manifest-path src-tauri/Cargo.toml --locked
+            cargo test --manifest-path src-tauri/Cargo.toml --lib --locked
+            cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+          } else {
+            cargo test --manifest-path src-tauri/Cargo.toml --lib
+            cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          }
+
+      - name: Build Tauri executable & pack unsigned MSIX
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: pwsh
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          MSIX_NAME: ${{ steps.identity.outputs.name }}
+          MSIX_PUB: ${{ steps.identity.outputs.publisher }}
+          MSIX_DISPLAY: ${{ steps.identity.outputs.display }}
+          MSIX_VER: ${{ steps.identity.outputs.version }}
+        run: |
+          $scriptPath = Join-Path $PWD "packaging\msix\build-msix.ps1"
+          if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
+            Write-Host "::error::packaging/msix/build-msix.ps1 mancante. Estrai prima lembo-msix-pack.zip nel repository."
+            exit 1
+          }
+
+          $psArgs = @(
+            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $scriptPath,
+            "-Build",
+            "-IdentityName", $env:MSIX_NAME,
+            "-Publisher", $env:MSIX_PUB,
+            "-PublisherDisplayName", $env:MSIX_DISPLAY
+          )
+          if ($env:MSIX_VER) {
+            $psArgs += @("-Version", $env:MSIX_VER)
+          }
+
+          $global:LASTEXITCODE = 0
+          & pwsh @psArgs
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+          $msix = Get-ChildItem -Path "packaging\msix\out" -Filter "*.msix" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $msix) {
+            Write-Host "::error::Nessun file .msix trovato in packaging\msix\out."
+            exit 1
+          }
+          $hash = (Get-FileHash -LiteralPath $msix.FullName -Algorithm SHA256).Hash
+          Write-Host "MSIX pronto: $($msix.Name) ($($msix.Length) B) | SHA256=$hash"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "## Build MSIX completata`n`n- **File:** ``$($msix.Name)```n- **SHA-256:** ``$hash```n- **Nota:** pacchetto non firmato pronto per l'upload su Microsoft Partner Center (nessuna release pubblica GitHub creata)."
+
+      - name: Upload MSIX artifact (private Actions artifact only)
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: lembo-msix-microsoft-store
+          path: ${{ steps.locate.outputs.dir }}/packaging/msix/out/*.msix
+          if-no-files-found: error
+          retention-days: 30
