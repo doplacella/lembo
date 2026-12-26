@@ -5,45 +5,34 @@
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap desktop rescap">
-
-  <!--
-    Valori ufficiali assegnati da Microsoft Partner Center -> Product management -> Product identity.
-    Version: formato obbligatorio a 4 cifre (A.B.C.D); per il Microsoft Store
-    la quarta cifra DEVE essere sempre 0 (es. 0.77.2.0 o 0.77.3.0).
-  -->
   <Identity
     Name="DomenicoPlacella.Lembo"
     Publisher="CN=FFA08D6F-1F08-4C32-A40B-5626C29B993D"
     Version="0.77.2.0"
     ProcessorArchitecture="x64" />
-
   <Properties>
     <DisplayName>Lembo</DisplayName>
     <PublisherDisplayName>Domenico Placella</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
-
   <Dependencies>
     <TargetDeviceFamily
       Name="Windows.Desktop"
       MinVersion="10.0.17763.0"
       MaxVersionTested="10.0.26100.0" />
   </Dependencies>
-
   <Resources>
     <Resource Language="it-IT" />
     <Resource Language="en-US" />
   </Resources>
-
   <Applications>
     <Application
       Id="Lembo"
       Executable="win-dynamic-island.exe"
       EntryPoint="Windows.FullTrustApplication">
-
       <uap:VisualElements
         DisplayName="Lembo"
-        Description="Barra di produttività fluttuante per Windows 10/11 con 17 widget e controlli hardware nativi."
+        Description="Barra di produttivit&#224; fluttuante per Windows 10/11 con 17 widget e controlli hardware nativi."
         BackgroundColor="#09090B"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -62,13 +51,7 @@
           Image="Assets\SplashScreen.png"
           BackgroundColor="#09090B" />
       </uap:VisualElements>
-
       <Extensions>
-        <!--
-          Abilitazione opzionale dell'avvio automatico compatibile con MSIX
-          (disattivo per impostazione predefinita; gestibile da Windows -> App di avvio
-          o via WinRT StartupTask::GetAsync("LemboStartupTask") in src-tauri/src/autostart.rs).
-        -->
         <desktop:Extension
           Category="windows.startupTask"
           Executable="win-dynamic-island.exe"
@@ -81,7 +64,6 @@
       </Extensions>
     </Application>
   </Applications>
-
   <Capabilities>
     <Capability Name="internetClient" />
     <rescap:Capability Name="runFullTrust" />
