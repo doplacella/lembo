@@ -29,6 +29,213 @@ const MAX_THUMBNAIL_BYTES: u64 = 16 * 1024 * 1024;
 const THUMBNAIL_READ_CHUNK_BYTES: u64 = 256 * 1024;
 const MAX_THUMBNAIL_RETRIES: u8 = 8;
 const THUMBNAIL_RETRY_INTERVAL: Duration = Duration::from_secs(2);
+const RESTART_TRACK_THRESHOLD_MS: u64 = 3_000;
+const SKIP_FALLBACK_STEP_MS: u64 = 10_000;
+const PENDING_SEEK_TTL: Duration = Duration::from_millis(1_600);
+const PENDING_SEEK_SETTLE_STRICT_MS: u64 = 800;
+const PENDING_SEEK_SETTLE_LOOSE_MS: u64 = 2_000;
+const PENDING_SEEK_MIN_AGE_MS: u64 = 200;
+
+type PickedSession = (
+    GlobalSystemMediaTransportControlsSession,
+    String,
+    String,
+    Option<GlobalSystemMediaTransportControlsSessionMediaProperties>,
+);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PendingSeek {
+    track_key: String,
+    target_ms: u64,
+    requested_at: Instant,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PrevAction {
+    RestartTrack,
+    SkipPreviousOrRestart,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NextAction {
+    SkipNextOrSeekForward,
+    SeekForward,
+}
+
+fn compute_timeline_ms(start_ticks: i64, pos_ticks: i64, end_ticks: i64) -> (i64, u64, u64) {
+    let safe_start = start_ticks.max(0);
+    let safe_end = end_ticks.max(0);
+    let safe_pos = pos_ticks.max(0);
+    let dur_ticks = safe_end.saturating_sub(safe_start);
+    let rel_pos_ticks = safe_pos.saturating_sub(safe_start);
+    let clamped_rel_ticks = if dur_ticks > 0 {
+        rel_pos_ticks.min(dur_ticks)
+    } else {
+        rel_pos_ticks
+    };
+    let pos_ms = (clamped_rel_ticks / 10_000).max(0) as u64;
+    let dur_ms = (dur_ticks / 10_000).max(0) as u64;
+    (safe_start, pos_ms, dur_ms)
+}
+
+fn compute_seek_target_ticks(start_ticks: i64, dur_ms: u64, target_ms: u64) -> (i64, u64) {
+    let clamped_ms = if dur_ms > 0 {
+        target_ms.min(dur_ms)
+    } else {
+        target_ms
+    };
+    let target_ticks = start_ticks
+        .max(0)
+        .saturating_add((clamped_ms as i64).saturating_mul(10_000));
+    (target_ticks, clamped_ms)
+}
+
+fn resolve_prev_action(pos_ms: u64, can_prev: bool) -> PrevAction {
+    if pos_ms > RESTART_TRACK_THRESHOLD_MS || !can_prev {
+        PrevAction::RestartTrack
+    } else {
+        PrevAction::SkipPreviousOrRestart
+    }
+}
+
+fn resolve_next_action(can_next: bool) -> NextAction {
+    if can_next {
+        NextAction::SkipNextOrSeekForward
+    } else {
+        NextAction::SeekForward
+    }
+}
+
+fn apply_pending_seek(
+    pending_seek: &mut Option<PendingSeek>,
+    track_key: &str,
+    reported_pos_ms: u64,
+    duration_ms: u64,
+    is_playing: bool,
+    now: Instant,
+) -> u64 {
+    let Some(ps) = pending_seek.as_ref() else {
+        return reported_pos_ms;
+    };
+    if ps.track_key != track_key {
+        *pending_seek = None;
+        return reported_pos_ms;
+    }
+    let elapsed = now.duration_since(ps.requested_at);
+    if elapsed >= PENDING_SEEK_TTL {
+        *pending_seek = None;
+        return reported_pos_ms;
+    }
+    let elapsed_ms = if is_playing {
+        elapsed.as_millis() as u64
+    } else {
+        0
+    };
+    let expected_ms = if duration_ms > 0 {
+        ps.target_ms.saturating_add(elapsed_ms).min(duration_ms)
+    } else {
+        ps.target_ms.saturating_add(elapsed_ms)
+    };
+    let diff = reported_pos_ms.abs_diff(expected_ms);
+    let age_ms = elapsed.as_millis() as u64;
+    if diff <= PENDING_SEEK_SETTLE_STRICT_MS
+        || (age_ms >= PENDING_SEEK_MIN_AGE_MS && diff <= PENDING_SEEK_SETTLE_LOOSE_MS)
+    {
+        *pending_seek = None;
+        reported_pos_ms
+    } else {
+        expected_ms
+    }
+}
+
+fn drain_pending_commands(
+    first: MediaCommand,
+    cmd_rx: &mpsc::Receiver<MediaCommand>,
+) -> Vec<MediaCommand> {
+    let mut out = Vec::with_capacity(4);
+    let mut push_coalesced = |cmd: MediaCommand| {
+        if matches!(cmd, MediaCommand::SeekMs(_))
+            && matches!(out.last(), Some(MediaCommand::SeekMs(_)))
+        {
+            if let Some(last) = out.last_mut() {
+                *last = cmd;
+            }
+            return;
+        }
+        if matches!(cmd, MediaCommand::RescanApps)
+            && out.iter().any(|c| matches!(c, MediaCommand::RescanApps))
+        {
+            return;
+        }
+        out.push(cmd);
+    };
+    push_coalesced(first);
+    while let Ok(next) = cmd_rx.try_recv() {
+        push_coalesced(next);
+    }
+    out
+}
+
+fn is_status_playing(status: GlobalSystemMediaTransportControlsSessionPlaybackStatus) -> bool {
+    status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
+}
+
+fn read_session_timeline(session: &GlobalSystemMediaTransportControlsSession) -> (i64, u64, u64) {
+    session
+        .GetTimelineProperties()
+        .ok()
+        .map(|tl| {
+            let start = tl.StartTime().map(|t| t.Duration).unwrap_or(0);
+            let pos = tl.Position().map(|t| t.Duration).unwrap_or(0);
+            let end = tl.EndTime().map(|t| t.Duration).unwrap_or(0);
+            compute_timeline_ms(start, pos, end)
+        })
+        .unwrap_or((0, 0, 0))
+}
+
+fn session_track_key(
+    app_id: &str,
+    preloaded_props: Option<&GlobalSystemMediaTransportControlsSessionMediaProperties>,
+    session: &GlobalSystemMediaTransportControlsSession,
+) -> Option<String> {
+    let owned;
+    let props = match preloaded_props {
+        Some(p) => p,
+        None => {
+            owned = session
+                .TryGetMediaPropertiesAsync()
+                .ok()
+                .and_then(|op| op.get().ok())?;
+            &owned
+        }
+    };
+    let title = props.Title().map(|s| s.to_string()).unwrap_or_default();
+    let artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
+    let album = props
+        .AlbumTitle()
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+    Some(format!("{}::{}::{}::{}", app_id, title, artist, album))
+}
+
+fn seek_session_ms(
+    session: &GlobalSystemMediaTransportControlsSession,
+    start_ticks: i64,
+    dur_ms: u64,
+    target_ms: u64,
+) -> Option<u64> {
+    let (target_ticks, clamped_ms) = compute_seek_target_ticks(start_ticks, dur_ms, target_ms);
+    if matches!(
+        session
+            .TryChangePlaybackPositionAsync(target_ticks)
+            .and_then(|op| op.get()),
+        Ok(true)
+    ) {
+        Some(clamped_ms)
+    } else {
+        None
+    }
+}
 
 #[derive(Default)]
 struct ThumbnailCache {
@@ -552,24 +759,14 @@ fn rebuild_detected_apps(
 fn pick_allowed_session(
     manager: &GlobalSystemMediaTransportControlsSessionManager,
     allowed_map: &HashMap<String, bool>,
-) -> Option<(
-    GlobalSystemMediaTransportControlsSession,
-    String,
-    String,
-    Option<GlobalSystemMediaTransportControlsSessionMediaProperties>,
-)> {
+) -> Option<PickedSession> {
     let sessions = manager.GetSessions().ok()?;
     let count = sessions.Size().ok()?;
     if count == 0 {
         return None;
     }
 
-    let mut fallback: Option<(
-        GlobalSystemMediaTransportControlsSession,
-        String,
-        String,
-        Option<GlobalSystemMediaTransportControlsSessionMediaProperties>,
-    )> = None;
+    let mut fallback: Option<PickedSession> = None;
 
     for i in 0..count {
         let Ok(sess) = sessions.GetAt(i) else {
@@ -700,6 +897,7 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
         }
 
         let mut thumb_cache = ThumbnailCache::default();
+        let mut pending_seek: Option<PendingSeek> = None;
         let mut tick_counter: u32 = 0;
         let mut last_emit = Instant::now() - Duration::from_secs(30);
         let mut force_emit = false;
@@ -709,6 +907,7 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
             let paused = crate::is_widgets_paused();
             if paused && !SMTC_LIVE_IN_ULTRA.load(Ordering::SeqCst) {
                 thumb_cache.clear();
+                pending_seek = None;
                 let mut did_clear = false;
                 {
                     let mut guard = current_clone.lock().unwrap();
@@ -726,74 +925,226 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
                 continue;
             }
 
-            let wait_ms = if paused { 1500 } else { 1000 };
-            if let Ok(cmd) = cmd_rx.recv_timeout(Duration::from_millis(wait_ms)) {
-                match cmd {
-                    MediaCommand::RescanApps => {
-                        let mut map_guard = allowed_clone.lock().unwrap();
-                        let list = rebuild_detected_apps(Some(&manager), &mut map_guard);
-                        if let Ok(json) = serde_json::to_string_pretty(&*map_guard) {
-                            let _ = fs::write(&config_path_clone, json);
-                        }
-                        *detected_clone.lock().unwrap() = list.clone();
-                        let _ = app_handle.emit("smtc:apps", &list);
-                    }
-                    other => {
-                        let allowed_snapshot = allowed_clone.lock().unwrap().clone();
-                        if let Some((session, sess_app_id, _, _)) =
-                            pick_allowed_session(&manager, &allowed_snapshot)
-                        {
-                            match other {
-                                MediaCommand::TogglePlayPause => {
-                                    let _ =
-                                        session.TryTogglePlayPauseAsync().and_then(|op| op.get());
-                                }
-                                MediaCommand::Next => {
-                                    let _ = session.TrySkipNextAsync().and_then(|op| op.get());
-                                }
-                                MediaCommand::Previous => {
-                                    let _ = session.TrySkipPreviousAsync().and_then(|op| op.get());
-                                }
-                                MediaCommand::Stop => {
-                                    let _ = session.TryStopAsync().and_then(|op| op.get());
-                                }
-                                MediaCommand::ToggleShuffle => {
-                                    let current_shuffle = session
-                                        .GetPlaybackInfo()
-                                        .ok()
-                                        .and_then(|info| info.IsShuffleActive().ok())
-                                        .and_then(|r| r.Value().ok());
-                                    let target_shuffle = match current_shuffle {
-                                        Some(cur) => !cur,
-                                        None => {
-                                            let prev = shuffle_fallback_by_app
-                                                .get(&sess_app_id)
-                                                .copied()
-                                                .unwrap_or(false);
-                                            !prev
-                                        }
-                                    };
-                                    if matches!(
-                                        session
-                                            .TryChangeShuffleActiveAsync(target_shuffle)
-                                            .and_then(|op| op.get()),
-                                        Ok(true)
-                                    ) {
-                                        shuffle_fallback_by_app.insert(sess_app_id, target_shuffle);
-                                    }
-                                }
-                                MediaCommand::SeekMs(pos_ms) => {
-                                    let ticks = (pos_ms as i64).saturating_mul(10_000);
-                                    let _ = session
-                                        .TryChangePlaybackPositionAsync(ticks)
-                                        .and_then(|op| op.get());
-                                }
-                                MediaCommand::RescanApps => {}
+            let wait_ms = if paused {
+                1500
+            } else if pending_seek.is_some() {
+                150
+            } else {
+                1000
+            };
+            let mut cached_pick: Option<PickedSession> = None;
+            if let Ok(first_cmd) = cmd_rx.recv_timeout(Duration::from_millis(wait_ms)) {
+                let cmds = drain_pending_commands(first_cmd, &cmd_rx);
+                let allowed_snapshot = allowed_clone.lock().unwrap().clone();
+                let mut active_pick: Option<PickedSession> = None;
+                let mut picked_once = false;
+
+                for cmd in cmds {
+                    match cmd {
+                        MediaCommand::RescanApps => {
+                            let mut map_guard = allowed_clone.lock().unwrap();
+                            let list = rebuild_detected_apps(Some(&manager), &mut map_guard);
+                            if let Ok(json) = serde_json::to_string_pretty(&*map_guard) {
+                                let _ = fs::write(&config_path_clone, json);
                             }
-                            force_emit = true;
+                            *detected_clone.lock().unwrap() = list.clone();
+                            let _ = app_handle.emit("smtc:apps", &list);
+                        }
+                        other => {
+                            if !picked_once {
+                                active_pick = pick_allowed_session(&manager, &allowed_snapshot);
+                                picked_once = true;
+                            }
+                            if let Some((ref session, ref sess_app_id, _, ref preloaded)) =
+                                active_pick
+                            {
+                                let key_opt = || {
+                                    session_track_key(sess_app_id, preloaded.as_ref(), session)
+                                };
+                                match other {
+                                    MediaCommand::TogglePlayPause => {
+                                        let _ = session
+                                            .TryTogglePlayPauseAsync()
+                                            .and_then(|op| op.get());
+                                    }
+                                    MediaCommand::Next => {
+                                        let pb_info = session.GetPlaybackInfo().ok();
+                                        let is_playing_now = pb_info
+                                            .as_ref()
+                                            .and_then(|i| i.PlaybackStatus().ok())
+                                            .map(is_status_playing)
+                                            .unwrap_or(false);
+                                        let can_next = pb_info
+                                            .as_ref()
+                                            .and_then(|i| i.Controls().ok())
+                                            .and_then(|c| c.IsNextEnabled().ok())
+                                            .unwrap_or(true);
+                                        let skipped = match resolve_next_action(can_next) {
+                                            NextAction::SkipNextOrSeekForward => matches!(
+                                                session.TrySkipNextAsync().and_then(|op| op.get()),
+                                                Ok(true)
+                                            ),
+                                            NextAction::SeekForward => false,
+                                        };
+                                        if skipped {
+                                            pending_seek = None;
+                                        } else {
+                                            let (start_ticks, raw_cur_ms, dur_ms) =
+                                                read_session_timeline(session);
+                                            let tk_now = key_opt();
+                                            let cur_ms = match tk_now.as_deref() {
+                                                Some(tk) => apply_pending_seek(
+                                                    &mut pending_seek,
+                                                    tk,
+                                                    raw_cur_ms,
+                                                    dur_ms,
+                                                    is_playing_now,
+                                                    Instant::now(),
+                                                ),
+                                                None => raw_cur_ms,
+                                            };
+                                            let target =
+                                                cur_ms.saturating_add(SKIP_FALLBACK_STEP_MS);
+                                            if let Some(clamped) = seek_session_ms(
+                                                session,
+                                                start_ticks,
+                                                dur_ms,
+                                                target,
+                                            ) {
+                                                if let Some(track_key) = tk_now {
+                                                    pending_seek = Some(PendingSeek {
+                                                        track_key,
+                                                        target_ms: clamped,
+                                                        requested_at: Instant::now(),
+                                                    });
+                                                }
+                                            }
+                                        }
+                                    }
+                                    MediaCommand::Previous => {
+                                        let pb_info = session.GetPlaybackInfo().ok();
+                                        let is_playing_now = pb_info
+                                            .as_ref()
+                                            .and_then(|i| i.PlaybackStatus().ok())
+                                            .map(is_status_playing)
+                                            .unwrap_or(false);
+                                        let can_prev = pb_info
+                                            .as_ref()
+                                            .and_then(|i| i.Controls().ok())
+                                            .and_then(|c| c.IsPreviousEnabled().ok())
+                                            .unwrap_or(true);
+                                        let (start_ticks, raw_cur_ms, dur_ms) =
+                                            read_session_timeline(session);
+                                        let tk_now = key_opt();
+                                        let cur_ms = match tk_now.as_deref() {
+                                            Some(tk) => apply_pending_seek(
+                                                &mut pending_seek,
+                                                tk,
+                                                raw_cur_ms,
+                                                dur_ms,
+                                                is_playing_now,
+                                                Instant::now(),
+                                            ),
+                                            None => raw_cur_ms,
+                                        };
+                                        let should_restart =
+                                            match resolve_prev_action(cur_ms, can_prev) {
+                                                PrevAction::RestartTrack => true,
+                                                PrevAction::SkipPreviousOrRestart => {
+                                                    let skipped = matches!(
+                                                        session
+                                                            .TrySkipPreviousAsync()
+                                                            .and_then(|op| op.get()),
+                                                        Ok(true)
+                                                    );
+                                                    if skipped {
+                                                        pending_seek = None;
+                                                        false
+                                                    } else {
+                                                        true
+                                                    }
+                                                }
+                                            };
+                                        if should_restart {
+                                            if let Some(clamped) = seek_session_ms(
+                                                session,
+                                                start_ticks,
+                                                dur_ms,
+                                                0,
+                                            ) {
+                                                if let Some(track_key) = tk_now {
+                                                    pending_seek = Some(PendingSeek {
+                                                        track_key,
+                                                        target_ms: clamped,
+                                                        requested_at: Instant::now(),
+                                                    });
+                                                }
+                                            } else if can_prev
+                                                && cur_ms > RESTART_TRACK_THRESHOLD_MS
+                                            {
+                                                let _ = session
+                                                    .TrySkipPreviousAsync()
+                                                    .and_then(|op| op.get());
+                                                pending_seek = None;
+                                            }
+                                        }
+                                    }
+                                    MediaCommand::Stop => {
+                                        let _ = session.TryStopAsync().and_then(|op| op.get());
+                                        pending_seek = None;
+                                    }
+                                    MediaCommand::ToggleShuffle => {
+                                        let current_shuffle = session
+                                            .GetPlaybackInfo()
+                                            .ok()
+                                            .and_then(|info| info.IsShuffleActive().ok())
+                                            .and_then(|r| r.Value().ok());
+                                        let target_shuffle = match current_shuffle {
+                                            Some(cur) => !cur,
+                                            None => {
+                                                let prev = shuffle_fallback_by_app
+                                                    .get(sess_app_id)
+                                                    .copied()
+                                                    .unwrap_or(false);
+                                                !prev
+                                            }
+                                        };
+                                        if matches!(
+                                            session
+                                                .TryChangeShuffleActiveAsync(target_shuffle)
+                                                .and_then(|op| op.get()),
+                                            Ok(true)
+                                        ) {
+                                            shuffle_fallback_by_app
+                                                .insert(sess_app_id.clone(), target_shuffle);
+                                        }
+                                    }
+                                    MediaCommand::SeekMs(pos_ms) => {
+                                        let (start_ticks, _, dur_ms) =
+                                            read_session_timeline(session);
+                                        if let Some(clamped) = seek_session_ms(
+                                            session,
+                                            start_ticks,
+                                            dur_ms,
+                                            pos_ms,
+                                        ) {
+                                            if let Some(track_key) = key_opt() {
+                                                pending_seek = Some(PendingSeek {
+                                                    track_key,
+                                                    target_ms: clamped,
+                                                    requested_at: Instant::now(),
+                                                });
+                                            }
+                                        }
+                                    }
+                                    MediaCommand::RescanApps => {}
+                                }
+                                force_emit = true;
+                            }
                         }
                     }
                 }
+                cached_pick = active_pick;
             }
 
             if !paused {
@@ -810,8 +1161,13 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
             }
 
             let allowed_snapshot = allowed_clone.lock().unwrap().clone();
-            let next_payload =
-                read_filtered_session(&manager, &allowed_snapshot, &mut thumb_cache);
+            let next_payload = read_filtered_session(
+                &manager,
+                &allowed_snapshot,
+                cached_pick,
+                &mut thumb_cache,
+                &mut pending_seek,
+            );
 
             let want_lyrics = !paused;
             if want_lyrics {
@@ -858,9 +1214,14 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
 fn read_filtered_session(
     manager: &GlobalSystemMediaTransportControlsSessionManager,
     allowed_map: &HashMap<String, bool>,
+    preselected: Option<PickedSession>,
     thumb_cache: &mut ThumbnailCache,
+    pending_seek: &mut Option<PendingSeek>,
 ) -> Option<MediaPayload> {
-    let (session, app_id, app_name, preloaded_props) = pick_allowed_session(manager, allowed_map)?;
+    let (session, app_id, app_name, preloaded_props) = match preselected {
+        Some(p) => p,
+        None => pick_allowed_session(manager, allowed_map)?,
+    };
 
     let playback_info = session.GetPlaybackInfo().ok()?;
     let status = playback_info.PlaybackStatus().ok()?;
@@ -894,26 +1255,23 @@ fn read_filtered_session(
 
     let track_key = format!("{}::{}::{}::{}", app_id, title, artist, album);
     let now = Instant::now();
-    if thumb_cache.should_fetch(&track_key, now) {
+    // Evita che il decoding di una copertina BMP pesante blocchi i comandi di seek/riproduzione
+    if pending_seek.is_none() && thumb_cache.should_fetch(&track_key, now) {
         let fetched = extract_thumbnail_data_url(&props);
         thumb_cache.record_attempt(fetched, now);
     }
 
-    let (position_sec, duration_sec, position_ms, duration_ms) = session
-        .GetTimelineProperties()
-        .ok()
-        .map(|tl| {
-            let pos_ms = tl
-                .Position()
-                .map(|t| (t.Duration / 10_000).max(0) as u64)
-                .unwrap_or(0);
-            let end_ms = tl
-                .EndTime()
-                .map(|t| (t.Duration / 10_000).max(0) as u64)
-                .unwrap_or(0);
-            (pos_ms / 1000, end_ms / 1000, pos_ms, end_ms)
-        })
-        .unwrap_or((0, 0, 0, 0));
+    let (_, reported_pos_ms, duration_ms) = read_session_timeline(&session);
+    let position_ms = apply_pending_seek(
+        pending_seek,
+        &track_key,
+        reported_pos_ms,
+        duration_ms,
+        is_playing,
+        now,
+    );
+    let position_sec = position_ms / 1000;
+    let duration_sec = duration_ms / 1000;
 
     Some(MediaPayload {
         app_id,
@@ -1546,5 +1904,103 @@ mod tests {
         assert_eq!(sniff_image_mime(b"RIFF1234WEBP"), Some("image/webp"));
         assert_eq!(sniff_image_mime(b"BM\x00\x00"), Some("image/bmp"));
         assert_eq!(sniff_image_mime(b"unknown"), None);
+    }
+
+    #[test]
+    fn computes_timeline_offsets_and_seek_ticks_with_nonzero_start() {
+        let start = 10_000 * 10_000_i64;
+        let pos = 25_000 * 10_000_i64;
+        let end = 70_000 * 10_000_i64;
+        let (safe_start, pos_ms, dur_ms) = compute_timeline_ms(start, pos, end);
+        assert_eq!(safe_start, start);
+        assert_eq!(pos_ms, 15_000);
+        assert_eq!(dur_ms, 60_000);
+
+        let (target_ticks, clamped_ms) = compute_seek_target_ticks(safe_start, dur_ms, 99_000);
+        assert_eq!(clamped_ms, 60_000);
+        assert_eq!(target_ticks, end);
+
+        let (zero_ticks, zero_ms) = compute_seek_target_ticks(safe_start, dur_ms, 0);
+        assert_eq!(zero_ms, 0);
+        assert_eq!(zero_ticks, start);
+    }
+
+    #[test]
+    fn resolves_prev_and_next_actions_for_local_tracks() {
+        assert_eq!(resolve_prev_action(12_000, true), PrevAction::RestartTrack);
+        assert_eq!(resolve_prev_action(1_500, false), PrevAction::RestartTrack);
+        assert_eq!(
+            resolve_prev_action(1_500, true),
+            PrevAction::SkipPreviousOrRestart
+        );
+        assert_eq!(resolve_next_action(true), NextAction::SkipNextOrSeekForward);
+        assert_eq!(resolve_next_action(false), NextAction::SeekForward);
+    }
+
+    #[test]
+    fn masks_stale_position_during_pending_seek_until_settled_or_track_changes() {
+        let t0 = Instant::now();
+        let mut ps = Some(PendingSeek {
+            track_key: "zune::So Fine::Guns::UYI".to_string(),
+            target_ms: 0,
+            requested_at: t0,
+        });
+
+        let p1 = apply_pending_seek(
+            &mut ps,
+            "zune::So Fine::Guns::UYI",
+            90_000,
+            240_000,
+            true,
+            t0 + Duration::from_millis(50),
+        );
+        assert_eq!(p1, 50);
+        assert!(ps.is_some());
+
+        let p2 = apply_pending_seek(
+            &mut ps,
+            "zune::So Fine::Guns::UYI",
+            160,
+            240_000,
+            true,
+            t0 + Duration::from_millis(160),
+        );
+        assert_eq!(p2, 160);
+        assert!(ps.is_none());
+
+        let mut ps2 = Some(PendingSeek {
+            track_key: "zune::A".to_string(),
+            target_ms: 45_000,
+            requested_at: t0,
+        });
+        let p3 = apply_pending_seek(
+            &mut ps2,
+            "zune::B",
+            2_000,
+            200_000,
+            true,
+            t0 + Duration::from_millis(100),
+        );
+        assert_eq!(p3, 2_000);
+        assert!(ps2.is_none());
+    }
+
+    #[test]
+    fn drains_and_coalesces_consecutive_seek_commands_preserving_order() {
+        let (tx, rx) = mpsc::channel();
+        let _ = tx.send(MediaCommand::SeekMs(20_000));
+        let _ = tx.send(MediaCommand::SeekMs(35_000));
+        let _ = tx.send(MediaCommand::TogglePlayPause);
+        let _ = tx.send(MediaCommand::SeekMs(80_000));
+        let _ = tx.send(MediaCommand::RescanApps);
+        let _ = tx.send(MediaCommand::RescanApps);
+
+        let first = rx.recv().unwrap();
+        let batch = drain_pending_commands(first, &rx);
+        assert_eq!(batch.len(), 4);
+        assert!(matches!(batch[0], MediaCommand::SeekMs(35_000)));
+        assert!(matches!(batch[1], MediaCommand::TogglePlayPause));
+        assert!(matches!(batch[2], MediaCommand::SeekMs(80_000)));
+        assert!(matches!(batch[3], MediaCommand::RescanApps));
     }
 }

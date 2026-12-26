@@ -10,7 +10,7 @@ const THUMB_WIDTH_ACTIVE = 4.5;
 const THUMB_HEIGHT_IDLE = 14;
 const THUMB_HEIGHT_ACTIVE = 17;
 const END_DOT_RADIUS = 1.75;
-const SAMPLE_STEP_PX = 2;
+const SAMPLE_STEP_PX = 3;
 const WAVE_AMPLITUDE_DET = 2.6;
 const WAVE_AMPLITUDE_LIVE = 2.4;
 const WAVELENGTH_DET_PX = 26;
@@ -20,10 +20,16 @@ const PHASE_SPEED_LIVE = 2.6;
 const AMP_EASE_RATE = 10;
 const MAX_FRAME_DT_SEC = 0.05;
 const AMP_EPSILON = 0.03;
+const SCRUB_NOTIFY_FALLBACK_MS = 50;
 
 function clampUnitRatio(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.min(1, Math.max(0, value));
+}
+
+function ratioFromRect(clientX: number, rect: DOMRect): number {
+  const innerW = Math.max(1, rect.width - TRACK_PAD_X * 2);
+  return clampUnitRatio((clientX - rect.left - TRACK_PAD_X) / innerW);
 }
 
 function buildSineWavePath(
@@ -117,38 +123,189 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pathRef = useRef<SVGPathElement | null>(null);
+  const inactiveLineRef = useRef<SVGLineElement | null>(null);
+  const endDotRef = useRef<SVGCircleElement | null>(null);
+  const thumbRectRef = useRef<SVGRectElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const dragRafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number>(0);
   const phaseRef = useRef<number>(0);
   const ampRef = useRef<number>(0);
 
   const [width, setWidth] = useState<number>(0);
   const [isHovered, setIsHovered] = useState<boolean>(false);
-  const [dragRatio, setDragRatio] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
   const dragRatioRef = useRef<number | null>(null);
+  const dragRectRef = useRef<DOMRect | null>(null);
+  const isDraggingRef = useRef<boolean>(false);
   const activePointerIdRef = useRef<number | null>(null);
+  const lastNotifiedKeyRef = useRef<string | null>(null);
+  const lastNotifyTsRef = useRef<number>(0);
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const canInteract = Boolean(interactive && !isIndeterminate && onSeekRatio);
   const clampedProgressRatio = clampUnitRatio(progressPct / 100);
-  const effectiveRatio = dragRatio !== null && canInteract ? dragRatio : clampedProgressRatio;
   const motionAllowed = animationsEnabled && !prefersReducedMotion;
   const wantWave = isPlaying && motionAllowed;
+  const thumbW = isDragging || isHovered ? THUMB_WIDTH_ACTIVE : THUMB_WIDTH_IDLE;
+  const thumbH = isDragging || isHovered ? THUMB_HEIGHT_ACTIVE : THUMB_HEIGHT_IDLE;
+
+  const waveGeometryRef = useRef({
+    width,
+    clampedProgressRatio,
+    canInteract,
+    isIndeterminate,
+    isPlaying,
+    isBuffering,
+    thumbW,
+  });
+  waveGeometryRef.current = {
+    width,
+    clampedProgressRatio,
+    canInteract,
+    isIndeterminate,
+    isPlaying,
+    isBuffering,
+    thumbW,
+  };
+
+  // Aggiorna SVG direttamente via ref senza re-render React durante il trascinamento
+  const paintGeometry = useCallback((amp: number, phase: number) => {
+    const geom = waveGeometryRef.current;
+    if (geom.width <= 0) return;
+
+    const dragRatio = dragRatioRef.current;
+    const effectiveRatio =
+      dragRatio !== null && geom.canInteract ? dragRatio : geom.clampedProgressRatio;
+    const usableW = Math.max(1, geom.width - TRACK_PAD_X * 2);
+    const thumbX = TRACK_PAD_X + effectiveRatio * usableW;
+    const activeStartX = geom.isIndeterminate ? 2 : TRACK_PAD_X;
+    const activeEndX = geom.isIndeterminate
+      ? Math.max(2, geom.width - 2)
+      : geom.canInteract
+      ? Math.max(TRACK_PAD_X, thumbX - THUMB_GAP_HALF)
+      : thumbX;
+    const inactiveStartX = geom.canInteract ? thumbX + THUMB_GAP_HALF : thumbX;
+    const inactiveEndX = Math.max(TRACK_PAD_X, geom.width - TRACK_PAD_X);
+
+    const pathEl = pathRef.current;
+    if (pathEl) {
+      const d = buildSineWavePath(
+        activeStartX,
+        activeEndX,
+        CENTER_Y,
+        amp,
+        geom.isIndeterminate ? WAVELENGTH_LIVE_PX : WAVELENGTH_DET_PX,
+        phase
+      );
+      pathEl.setAttribute("d", d);
+      const activeOpacity = geom.isIndeterminate
+        ? geom.isPlaying
+          ? "0.95"
+          : geom.isBuffering
+          ? "0.85"
+          : "0.45"
+        : activeEndX - activeStartX > 0.5
+        ? "1"
+        : "0";
+      pathEl.style.opacity = activeOpacity;
+    }
+
+    const lineEl = inactiveLineRef.current;
+    if (lineEl) {
+      const showLine = !geom.isIndeterminate && inactiveEndX - inactiveStartX > 1;
+      if (showLine) {
+        lineEl.setAttribute("x1", inactiveStartX.toFixed(1));
+        lineEl.setAttribute("x2", inactiveEndX.toFixed(1));
+        lineEl.style.opacity = "1";
+      } else {
+        lineEl.style.opacity = "0";
+      }
+    }
+
+    const dotEl = endDotRef.current;
+    if (dotEl) {
+      const showDot =
+        !geom.isIndeterminate && geom.canInteract && inactiveEndX - inactiveStartX > 4;
+      if (showDot) {
+        dotEl.setAttribute("cx", inactiveEndX.toFixed(1));
+        dotEl.style.opacity = "0.78";
+      } else {
+        dotEl.style.opacity = "0";
+      }
+    }
+
+    const thumbEl = thumbRectRef.current;
+    if (thumbEl) {
+      thumbEl.setAttribute("x", (thumbX - geom.thumbW / 2).toFixed(1));
+    }
+  }, []);
+
+  const cancelDragRaf = useCallback(() => {
+    if (dragRafRef.current !== null) {
+      window.cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
+  }, []);
+
+  const scheduleDragPaint = useCallback(() => {
+    // Se il loop wave rAF è già attivo, aggiornerà anche thumb/line al prossimo frame
+    if (rafRef.current !== null || dragRafRef.current !== null) return;
+    dragRafRef.current = window.requestAnimationFrame(() => {
+      dragRafRef.current = null;
+      paintGeometry(ampRef.current, phaseRef.current);
+    });
+  }, [paintGeometry]);
+
+  const notifyScrub = useCallback(
+    (ratio: number, force: boolean) => {
+      if (!onScrubRatioChange) return;
+      const totalSec =
+        typeof ariaValueMax === "number" && ariaValueMax > 0 ? ariaValueMax : 0;
+      if (totalSec > 0) {
+        const key = `${Math.floor(ratio * totalSec)}:${Math.ceil(
+          (1 - ratio) * totalSec
+        )}`;
+        if (!force && lastNotifiedKeyRef.current === key) return;
+        lastNotifiedKeyRef.current = key;
+        lastNotifyTsRef.current = performance.now();
+        onScrubRatioChange(ratio);
+        return;
+      }
+      const now = performance.now();
+      if (!force && now - lastNotifyTsRef.current < SCRUB_NOTIFY_FALLBACK_MS) {
+        return;
+      }
+      lastNotifyTsRef.current = now;
+      onScrubRatioChange(ratio);
+    },
+    [onScrubRatioChange, ariaValueMax]
+  );
+
+  useEffect(() => cancelDragRaf, [cancelDragRaf]);
 
   useEffect(() => {
-    if (!canInteract && dragRatioRef.current !== null) {
+    if (!canInteract && isDraggingRef.current) {
+      cancelDragRaf();
+      isDraggingRef.current = false;
       dragRatioRef.current = null;
+      dragRectRef.current = null;
       activePointerIdRef.current = null;
-      setDragRatio(null);
+      lastNotifiedKeyRef.current = null;
+      setIsDragging(false);
       onScrubRatioChange?.(null);
     }
-  }, [canInteract, onScrubRatioChange]);
+  }, [canInteract, cancelDragRaf, onScrubRatioChange]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const measure = () => {
-      const next = Math.max(0, Math.round(el.getBoundingClientRect().width));
+      const rect = el.getBoundingClientRect();
+      if (isDraggingRef.current) {
+        dragRectRef.current = rect;
+      }
+      const next = Math.max(0, Math.round(rect.width));
       setWidth((prev) => (prev === next ? prev : next));
     };
     measure();
@@ -158,56 +315,24 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     return () => ro.disconnect();
   }, []);
 
-  const usableW = Math.max(1, width - TRACK_PAD_X * 2);
-  const thumbX = TRACK_PAD_X + effectiveRatio * usableW;
-  const activeStartX = isIndeterminate ? 2 : TRACK_PAD_X;
-  const activeEndX = isIndeterminate
-    ? Math.max(2, width - 2)
-    : canInteract
-    ? Math.max(TRACK_PAD_X, thumbX - THUMB_GAP_HALF)
-    : thumbX;
-  const inactiveStartX = canInteract ? thumbX + THUMB_GAP_HALF : thumbX;
-  const inactiveEndX = Math.max(TRACK_PAD_X, width - TRACK_PAD_X);
-
-  const waveGeometryRef = useRef({
-    width,
-    activeStartX,
-    activeEndX,
-    isIndeterminate,
-    wantWave,
-    motionAllowed,
-  });
-  waveGeometryRef.current = {
-    width,
-    activeStartX,
-    activeEndX,
-    isIndeterminate,
-    wantWave,
-    motionAllowed,
-  };
-
-  const paintPath = useCallback((amp: number, phase: number) => {
-    const pathEl = pathRef.current;
-    const geom = waveGeometryRef.current;
-    if (!pathEl || geom.width <= 0) return;
-    const d = buildSineWavePath(
-      geom.activeStartX,
-      geom.activeEndX,
-      CENTER_Y,
-      amp,
-      geom.isIndeterminate ? WAVELENGTH_LIVE_PX : WAVELENGTH_DET_PX,
-      phase
-    );
-    pathEl.setAttribute("d", d);
-  }, []);
-
-  // Sincronizza immediatamente il tracciato quando cambiano progresso, larghezza o drag
+  // Sincronizza immediatamente la geometria SVG su cambio progresso, larghezza o hover
   useEffect(() => {
     if (!motionAllowed && ampRef.current !== 0) {
       ampRef.current = 0;
     }
-    paintPath(ampRef.current, phaseRef.current);
-  }, [width, activeStartX, activeEndX, isIndeterminate, motionAllowed, paintPath]);
+    paintGeometry(ampRef.current, phaseRef.current);
+  }, [
+    width,
+    clampedProgressRatio,
+    canInteract,
+    isIndeterminate,
+    isPlaying,
+    isBuffering,
+    isDragging,
+    thumbW,
+    motionAllowed,
+    paintGeometry,
+  ]);
 
   // Loop rAF senza re-render React: si ferma completamente quando in pausa e appiattito
   useEffect(() => {
@@ -220,7 +345,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
 
     if (!motionAllowed) {
       ampRef.current = 0;
-      paintPath(0, phaseRef.current);
+      paintGeometry(0, phaseRef.current);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -230,7 +355,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
 
     if (targetAmp === 0 && ampRef.current <= AMP_EPSILON) {
       ampRef.current = 0;
-      paintPath(0, phaseRef.current);
+      paintGeometry(0, phaseRef.current);
       return;
     }
 
@@ -250,7 +375,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
         phaseRef.current = (phaseRef.current + dt * speed) % (Math.PI * 2);
       }
 
-      paintPath(ampRef.current, phaseRef.current);
+      paintGeometry(ampRef.current, phaseRef.current);
 
       if (targetAmp === 0 && ampRef.current === 0) {
         rafRef.current = null;
@@ -266,15 +391,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
         rafRef.current = null;
       }
     };
-  }, [width, wantWave, isIndeterminate, motionAllowed, paintPath]);
-
-  const computeRatioFromClientX = useCallback((clientX: number): number => {
-    const el = containerRef.current;
-    if (!el) return 0;
-    const rect = el.getBoundingClientRect();
-    const innerW = Math.max(1, rect.width - TRACK_PAD_X * 2);
-    return clampUnitRatio((clientX - rect.left - TRACK_PAD_X) / innerW);
-  }, []);
+  }, [width, wantWave, isIndeterminate, motionAllowed, paintGeometry]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!canInteract || e.button !== 0) return;
@@ -285,24 +402,35 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     } catch {
       // Alcuni contesti sintetici non espongono capture pointer
     }
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragRectRef.current = rect;
     activePointerIdRef.current = e.pointerId;
-    const ratio = computeRatioFromClientX(e.clientX);
+    isDraggingRef.current = true;
+    const ratio = ratioFromRect(e.clientX, rect);
     dragRatioRef.current = ratio;
-    setDragRatio(ratio);
-    onScrubRatioChange?.(ratio);
+    lastNotifiedKeyRef.current = null;
+    setIsDragging(true);
+    paintGeometry(ampRef.current, phaseRef.current);
+    notifyScrub(ratio, true);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (activePointerIdRef.current !== e.pointerId || !canInteract) return;
-    const ratio = computeRatioFromClientX(e.clientX);
+    let rect = dragRectRef.current;
+    if (!rect || rect.width <= 0) {
+      rect = e.currentTarget.getBoundingClientRect();
+      dragRectRef.current = rect;
+    }
+    const ratio = ratioFromRect(e.clientX, rect);
     dragRatioRef.current = ratio;
-    setDragRatio(ratio);
-    onScrubRatioChange?.(ratio);
+    scheduleDragPaint();
+    notifyScrub(ratio, false);
   };
 
   const finishDrag = (e: React.PointerEvent<HTMLDivElement>, commit: boolean) => {
     if (activePointerIdRef.current !== e.pointerId) return;
     activePointerIdRef.current = null;
+    cancelDragRaf();
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -310,29 +438,23 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     } catch {
       // Ignora release non valido
     }
-    const finalRatio = dragRatioRef.current;
-    dragRatioRef.current = null;
-    setDragRatio(null);
-    onScrubRatioChange?.(null);
+
+    let finalRatio = dragRatioRef.current;
+    const rect = dragRectRef.current;
+    if (commit && Number.isFinite(e.clientX) && rect && rect.width > 0) {
+      finalRatio = ratioFromRect(e.clientX, rect);
+    }
+    dragRectRef.current = null;
+    isDraggingRef.current = false;
+    lastNotifiedKeyRef.current = null;
+
     if (commit && finalRatio !== null && onSeekRatio) {
       onSeekRatio(finalRatio);
     }
+    dragRatioRef.current = null;
+    setIsDragging(false);
+    onScrubRatioChange?.(null);
   };
-
-  const isDragging = dragRatio !== null;
-  const thumbW = isDragging || isHovered ? THUMB_WIDTH_ACTIVE : THUMB_WIDTH_IDLE;
-  const thumbH = isDragging || isHovered ? THUMB_HEIGHT_ACTIVE : THUMB_HEIGHT_IDLE;
-  const showInactiveTrack = !isIndeterminate && inactiveEndX - inactiveStartX > 1;
-  const showEndDot = !isIndeterminate && canInteract && inactiveEndX - inactiveStartX > 4;
-  const activeOpacity = isIndeterminate
-    ? isPlaying
-      ? 0.95
-      : isBuffering
-      ? 0.85
-      : 0.45
-    : activeEndX - activeStartX > 0.5
-    ? 1
-    : 0;
 
   return (
     <div
@@ -348,6 +470,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={(e) => finishDrag(e, true)}
       onPointerCancel={(e) => finishDrag(e, false)}
+      onLostPointerCapture={(e) => finishDrag(e, false)}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onKeyDown={onKeyDown}
@@ -364,25 +487,25 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
           className="h-5 w-full overflow-visible"
         >
           {/* Traccia inattiva lineare (destra) */}
-          {showInactiveTrack && (
+          {!isIndeterminate && (
             <line
-              x1={inactiveStartX}
+              ref={inactiveLineRef}
               y1={CENTER_Y}
-              x2={inactiveEndX}
               y2={CENTER_Y}
               strokeWidth={STROKE_WIDTH}
               strokeLinecap="round"
+              style={{ opacity: 0 }}
               className="stroke-black/14 dark:stroke-white/18"
             />
           )}
 
           {/* Indicatore di fine traccia (firma Material 3 Expressive) */}
-          {showEndDot && (
+          {!isIndeterminate && canInteract && (
             <circle
-              cx={inactiveEndX}
+              ref={endDotRef}
               cy={CENTER_Y}
               r={END_DOT_RADIUS}
-              style={{ fill: accentColor, opacity: 0.78 }}
+              style={{ fill: accentColor, opacity: 0 }}
             />
           )}
 
@@ -395,7 +518,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
             strokeLinejoin="round"
             style={{
               stroke: accentColor,
-              opacity: activeOpacity,
+              opacity: 0,
               transition: "stroke 200ms ease, opacity 180ms ease",
             }}
           />
@@ -403,7 +526,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
           {/* Thumb verticale a pillola (Material 3 Expressive) */}
           {canInteract && (
             <rect
-              x={thumbX - thumbW / 2}
+              ref={thumbRectRef}
               y={CENTER_Y - thumbH / 2}
               width={thumbW}
               height={thumbH}

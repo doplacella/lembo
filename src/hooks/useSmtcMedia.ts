@@ -3,6 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { DetectedMediaApp, LyricsPayload, MediaPayload } from "../types/plugins";
 
+function buildMediaTrackKey(payload: MediaPayload): string {
+  return `${payload.appId}::${payload.title}::${payload.artist}::${payload.album}`;
+}
+
 const EMPTY_LYRICS: LyricsPayload = {
   trackKey: "",
   status: "idle",
@@ -36,9 +40,18 @@ export function useSmtcMedia(options?: {
     isPlaying: false,
     durationMs: 0,
   });
+  const latestMediaRef = useRef<MediaPayload | null>(null);
+  const pendingSeekRef = useRef<{
+    trackKey: string;
+    targetMs: number;
+    requestedAt: number;
+    untilMs: number;
+  } | null>(null);
 
   const syncAnchor = useCallback((payload: MediaPayload | null) => {
+    latestMediaRef.current = payload;
     if (!payload) {
+      pendingSeekRef.current = null;
       anchorRef.current = {
         baseMs: 0,
         anchorTime: performance.now(),
@@ -49,14 +62,35 @@ export function useSmtcMedia(options?: {
       return;
     }
 
-    const reportedMs =
+    let reportedMs =
       payload.positionMs > 0 ? payload.positionMs : payload.positionSec * 1000;
     const durMs =
       payload.durationMs > 0 ? payload.durationMs : payload.durationSec * 1000;
+    const now = performance.now();
+    const ps = pendingSeekRef.current;
+
+    if (ps) {
+      const trackKey = buildMediaTrackKey(payload);
+      if (ps.trackKey !== trackKey || now >= ps.untilMs) {
+        pendingSeekRef.current = null;
+      } else {
+        const elapsed = payload.isPlaying ? Math.max(0, now - ps.requestedAt) : 0;
+        const expectedMs =
+          durMs > 0
+            ? Math.min(durMs, ps.targetMs + elapsed)
+            : ps.targetMs + elapsed;
+        const diff = Math.abs(reportedMs - expectedMs);
+        if (diff <= 800 || (now - ps.requestedAt >= 200 && diff <= 2000)) {
+          pendingSeekRef.current = null;
+        } else {
+          reportedMs = expectedMs;
+        }
+      }
+    }
 
     anchorRef.current = {
       baseMs: reportedMs,
-      anchorTime: performance.now(),
+      anchorTime: now,
       isPlaying: payload.isPlaying,
       durationMs: durMs,
     };
@@ -156,10 +190,32 @@ export function useSmtcMedia(options?: {
   }, []);
 
   const prevTrack = useCallback(() => {
+    const cur = latestMediaRef.current;
+    if (cur) {
+      const now = performance.now();
+      const { baseMs, anchorTime, isPlaying, durationMs } = anchorRef.current;
+      const elapsed = isPlaying ? Math.max(0, now - anchorTime) : 0;
+      const currentMs =
+        durationMs > 0
+          ? Math.min(durationMs, baseMs + elapsed)
+          : baseMs + elapsed;
+      if (currentMs > 3000) {
+        pendingSeekRef.current = {
+          trackKey: buildMediaTrackKey(cur),
+          targetMs: 0,
+          requestedAt: now,
+          untilMs: now + 1600,
+        };
+        anchorRef.current.baseMs = 0;
+        anchorRef.current.anchorTime = now;
+        setLivePositionMs(0);
+      }
+    }
     invoke("media_prev_track").catch(console.error);
   }, []);
 
   const stopPlayback = useCallback(() => {
+    pendingSeekRef.current = null;
     invoke("media_stop").catch(console.error);
   }, []);
 
@@ -172,9 +228,21 @@ export function useSmtcMedia(options?: {
       ?.isShuffle ?? null;
 
   const seekToMs = useCallback((positionMs: number) => {
-    const clamped = Math.max(0, Math.round(positionMs));
+    const durMs = anchorRef.current.durationMs;
+    const raw = Math.max(0, Math.round(positionMs));
+    const clamped = durMs > 0 ? Math.min(durMs, raw) : raw;
+    const now = performance.now();
+    const cur = latestMediaRef.current;
+    if (cur) {
+      pendingSeekRef.current = {
+        trackKey: buildMediaTrackKey(cur),
+        targetMs: clamped,
+        requestedAt: now,
+        untilMs: now + 1600,
+      };
+    }
     anchorRef.current.baseMs = clamped;
-    anchorRef.current.anchorTime = performance.now();
+    anchorRef.current.anchorTime = now;
     setLivePositionMs(clamped);
     invoke("media_seek_ms", { positionMs: clamped }).catch(console.error);
   }, []);
