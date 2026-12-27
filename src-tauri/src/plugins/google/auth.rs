@@ -13,7 +13,7 @@ use chrono::Utc;
 use rand::{distributions::Alphanumeric, Rng};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -118,7 +118,7 @@ pub(super) fn preview_client_id(id: &str) -> String {
 }
 
 pub(super) fn resolve_oauth_credentials_with_source(
-    creds_path: &PathBuf,
+    creds_path: &Path,
 ) -> Result<ResolvedOAuthCredentials, String> {
     if let Some(saved) =
         crate::secure_store::read_json_migrating::<StoredClientCredentials>(creds_path)
@@ -173,13 +173,13 @@ pub(super) fn resolve_oauth_credentials_with_source(
 }
 
 pub(super) fn resolve_oauth_credentials(
-    creds_path: &PathBuf,
+    creds_path: &Path,
 ) -> Result<(String, Option<String>), String> {
     let resolved = resolve_oauth_credentials_with_source(creds_path)?;
     Ok((resolved.client_id, resolved.client_secret))
 }
 
-pub(super) fn build_credentials_info(creds_path: &PathBuf) -> CredentialsUiInfo {
+pub(super) fn build_credentials_info(creds_path: &Path) -> CredentialsUiInfo {
     match resolve_oauth_credentials_with_source(creds_path) {
         Ok(creds) => CredentialsUiInfo {
             has_client_credentials: true,
@@ -207,7 +207,7 @@ pub(super) fn apply_creds_info_to_payload(
 
 pub(super) fn check_token_matches_credentials(
     tok: &StoredTokens,
-    creds_path: &PathBuf,
+    creds_path: &Path,
 ) -> Result<(), String> {
     let Some(ref saved_cid) = tok.client_id else {
         // Token legacy senza client_id registrato: non azzeriamo alla cieca; verrà verificato da refresh/People API
@@ -282,7 +282,7 @@ pub(super) fn clear_session_files_and_state(
 
 pub(super) fn save_userinfo_to_tokens(
     tokens: &Arc<Mutex<Option<StoredTokens>>>,
-    token_path: &PathBuf,
+    token_path: &Path,
     profile: &GoogleUserProfile,
 ) -> Option<GoogleUserProfile> {
     let mut guard = tokens.lock().unwrap();
@@ -319,8 +319,8 @@ pub(super) fn save_userinfo_to_tokens(
 pub(super) async fn ensure_valid_token(
     client: &reqwest::Client,
     tokens: &mut StoredTokens,
-    token_path: &PathBuf,
-    creds_path: &PathBuf,
+    token_path: &Path,
+    creds_path: &Path,
     tokens_arc: &Arc<Mutex<Option<StoredTokens>>>,
 ) -> Result<String, String> {
     let now = Utc::now().timestamp();

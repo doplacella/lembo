@@ -252,13 +252,14 @@ fn decode_id3_frame_size(bytes: &[u8], version: u8) -> Option<usize> {
 }
 
 fn decode_utf16_bytes(bytes: &[u8], big_endian: bool) -> String {
-    let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|c| {
+    let (chunks, _) = bytes.as_chunks::<2>();
+    let units: Vec<u16> = chunks
+        .iter()
+        .map(|&c| {
             if big_endian {
-                u16::from_be_bytes([c[0], c[1]])
+                u16::from_be_bytes(c)
             } else {
-                u16::from_le_bytes([c[0], c[1]])
+                u16::from_le_bytes(c)
             }
         })
         .collect();
