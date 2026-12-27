@@ -868,33 +868,65 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
             })}
           </div>
 
-          {/* Basso: icona folder per aprire file audio (selezione multipla) */}
-          <div className="flex items-center justify-center">
+          {/* Basso: svuota coda, numero tracce e icona folder per aprire file audio */}
+          <div className="flex flex-col items-center justify-center gap-1">
             {localMedia && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPreferredSource("local");
-                  void localMedia.pickFiles();
-                }}
-                title="Apri file audio locali (selezione multipla)"
-                aria-label="Apri file audio locali (selezione multipla)"
-                className="flex h-6.5 w-6.5 items-center justify-center rounded-lg text-zinc-500 opacity-75 transition hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer"
-              >
-                <svg
-                  className="h-3.5 w-3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  viewBox="0 0 24 24"
+              <>
+                {localMedia.items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={localMedia.clearPlaylist}
+                    aria-label="Svuota la coda locale"
+                    title="Svuota la coda locale"
+                    className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-500/10 text-rose-700 transition hover:bg-rose-500/20 dark:text-rose-300 cursor-pointer"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                    </svg>
+                  </button>
+                )}
+
+                <span
+                  title={`${localMedia.items.length} brani nella coda locale`}
+                  className="min-w-5 rounded-md bg-black/6 px-1 py-0.5 text-center text-[9px] font-bold leading-none tabular-nums opacity-75 dark:bg-white/10"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
-                  />
-                </svg>
-              </button>
+                  {localMedia.items.length}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreferredSource("local");
+                    void localMedia.pickFiles();
+                  }}
+                  title="Apri file audio locali (selezione multipla)"
+                  aria-label="Apri file audio locali (selezione multipla)"
+                  className="flex h-6.5 w-6.5 items-center justify-center rounded-lg text-zinc-500 opacity-75 transition hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <svg
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
+                    />
+                  </svg>
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -927,8 +959,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                 setPreferredSource("local");
                 localMedia.playTrackById(id, 0);
               }}
+              onReorderTracks={localMedia.reorderPlaylist}
               onRemoveTrack={localMedia.removeTrack}
-              onClearPlaylist={localMedia.clearPlaylist}
               onDismissNotice={localMedia.dismissNotice}
             />
           ) : (

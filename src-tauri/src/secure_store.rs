@@ -104,8 +104,8 @@ mod win_dpapi {
     }
 
     pub(super) fn unprotect(cipher: &[u8]) -> Result<Vec<u8>, String> {
-        let len = u32::try_from(cipher.len())
-            .map_err(|_| "Blocco DPAPI troppo grande".to_string())?;
+        let len =
+            u32::try_from(cipher.len()).map_err(|_| "Blocco DPAPI troppo grande".to_string())?;
         let in_blob = DataBlob {
             cb_data: len,
             pb_data: cipher.as_ptr().cast_mut(),
@@ -184,8 +184,8 @@ fn decode_envelope_with<F>(raw: &str, unprotect_fn: F) -> Result<String, String>
 where
     F: FnOnce(&[u8]) -> Result<Vec<u8>, String>,
 {
-    let envelope: DpapiEnvelope = serde_json::from_str(raw)
-        .map_err(|e| format!("Envelope DPAPI non valido: {e}"))?;
+    let envelope: DpapiEnvelope =
+        serde_json::from_str(raw).map_err(|e| format!("Envelope DPAPI non valido: {e}"))?;
     if envelope.version != DPAPI_ENVELOPE_VERSION {
         return Err(format!(
             "Versione envelope DPAPI non supportata: {}",

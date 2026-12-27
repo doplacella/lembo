@@ -42,8 +42,7 @@ where
 }
 
 fn is_packaged_msix() -> bool {
-    *IS_PACKAGED_MSIX
-        .get_or_init(|| run_in_mta(|| Ok(Package::Current().is_ok())).unwrap_or(false))
+    *IS_PACKAGED_MSIX.get_or_init(|| run_in_mta(|| Ok(Package::Current().is_ok())).unwrap_or(false))
 }
 
 fn is_startup_task_enabled_state(state: StartupTaskState) -> bool {
@@ -115,9 +114,9 @@ fn set_msix_autostart_enabled(enable: bool) -> Result<(), String> {
                 StartupTaskState::Enabled => task
                     .Disable()
                     .map_err(|e| format!("Impossibile disattivare StartupTask: {e}")),
-                StartupTaskState::EnabledByPolicy => Err(
-                    "Avvio automatico imposto dai criteri di sistema di Windows.".to_string(),
-                ),
+                StartupTaskState::EnabledByPolicy => {
+                    Err("Avvio automatico imposto dai criteri di sistema di Windows.".to_string())
+                }
                 _ => Ok(()),
             }
         }

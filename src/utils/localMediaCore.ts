@@ -130,6 +130,20 @@ export function computeReorderIds(
   return copy;
 }
 
+export function computeDragReorderIds(
+  ids: string[],
+  draggedId: string,
+  targetId: string
+): string[] {
+  const fromIdx = ids.indexOf(draggedId);
+  const toIdx = ids.indexOf(targetId);
+  if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return ids;
+  const copy = [...ids];
+  const [moved] = copy.splice(fromIdx, 1);
+  copy.splice(toIdx, 0, moved);
+  return copy;
+}
+
 export function buildLocalStreamUrl(
   baseUrl: string,
   token: string,

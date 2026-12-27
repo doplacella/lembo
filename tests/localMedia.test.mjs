@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildLocalCoverUrl,
   buildLocalStreamUrl,
+  computeDragReorderIds,
   computeReorderIds,
   cycleRepeatMode,
   isSupportedLocalAudioPath,
@@ -69,4 +70,14 @@ test("normalizes repeat modes, reorders queue, and builds loopback URLs", () => 
     buildLocalCoverUrl("http://127.0.0.1:4100", "tok123", "0123456789abcdef"),
     "http://127.0.0.1:4100/cover/0123456789abcdef?tok=tok123"
   );
+});
+
+test("reorders queue by drag target without dropping items", () => {
+  const base = ["a", "b", "c", "d"];
+  assert.deepEqual(computeDragReorderIds(base, "a", "c"), ["b", "c", "a", "d"]);
+  assert.deepEqual(computeDragReorderIds(base, "d", "b"), ["a", "d", "b", "c"]);
+  assert.equal(computeDragReorderIds(base, "b", "b"), base);
+  assert.equal(computeDragReorderIds(base, "x", "b"), base);
+  assert.equal(computeDragReorderIds(base, "b", "y"), base);
+  assert.deepEqual(base, ["a", "b", "c", "d"]);
 });

@@ -958,7 +958,14 @@ async fn handle_client(mut socket: TcpStream) {
         .ok()
         .and_then(|map| map.get(id).cloned());
     let Some(file_path) = target_path else {
-        write_simple_response(&mut socket, "404 Not Found", "text/plain", b"Unknown id", "").await;
+        write_simple_response(
+            &mut socket,
+            "404 Not Found",
+            "text/plain",
+            b"Unknown id",
+            "",
+        )
+        .await;
         return;
     };
 

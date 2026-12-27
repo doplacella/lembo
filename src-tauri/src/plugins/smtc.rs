@@ -943,9 +943,8 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
                             if let Some((ref session, ref sess_app_id, _, ref preloaded)) =
                                 active_pick
                             {
-                                let key_opt = || {
-                                    session_track_key(sess_app_id, preloaded.as_ref(), session)
-                                };
+                                let key_opt =
+                                    || session_track_key(sess_app_id, preloaded.as_ref(), session);
                                 match other {
                                     MediaCommand::TogglePlayPause => {
                                         let _ = session
@@ -1013,12 +1012,9 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
                                                 }
                                             };
                                         if should_restart {
-                                            if let Some(clamped) = seek_session_ms(
-                                                session,
-                                                start_ticks,
-                                                dur_ms,
-                                                0,
-                                            ) {
+                                            if let Some(clamped) =
+                                                seek_session_ms(session, start_ticks, dur_ms, 0)
+                                            {
                                                 if let Some(track_key) = tk_now {
                                                     pending_seek = Some(PendingSeek {
                                                         track_key,
@@ -1069,12 +1065,9 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
                                     MediaCommand::SeekMs(pos_ms) => {
                                         let (start_ticks, _, dur_ms) =
                                             read_session_timeline(session);
-                                        if let Some(clamped) = seek_session_ms(
-                                            session,
-                                            start_ticks,
-                                            dur_ms,
-                                            pos_ms,
-                                        ) {
+                                        if let Some(clamped) =
+                                            seek_session_ms(session, start_ticks, dur_ms, pos_ms)
+                                        {
                                             if let Some(track_key) = key_opt() {
                                                 pending_seek = Some(PendingSeek {
                                                     track_key,
@@ -1428,15 +1421,9 @@ fn compress_thumbnail_to_jpeg(bytes: &[u8]) -> Option<String> {
             for (x, y, px) in rgba.enumerate_pixels() {
                 let a = (px[3] as f32) / 255.0;
                 let inv = 1.0 - a;
-                let r = (px[0] as f32 * a + 24.0 * inv)
-                    .round()
-                    .clamp(0.0, 255.0) as u8;
-                let g = (px[1] as f32 * a + 24.0 * inv)
-                    .round()
-                    .clamp(0.0, 255.0) as u8;
-                let b = (px[2] as f32 * a + 27.0 * inv)
-                    .round()
-                    .clamp(0.0, 255.0) as u8;
+                let r = (px[0] as f32 * a + 24.0 * inv).round().clamp(0.0, 255.0) as u8;
+                let g = (px[1] as f32 * a + 24.0 * inv).round().clamp(0.0, 255.0) as u8;
+                let b = (px[2] as f32 * a + 27.0 * inv).round().clamp(0.0, 255.0) as u8;
                 out.put_pixel(x, y, Rgb([r, g, b]));
             }
             out

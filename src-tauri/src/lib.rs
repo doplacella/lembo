@@ -61,9 +61,8 @@ use plugins::launcher::{
 use plugins::local_media::{
     add_local_media_paths, add_paths_internal as add_local_media_paths_internal,
     clear_local_media_playlist, get_local_media_state, get_local_media_stream_info,
-    init_local_media, open_local_media_external, pick_local_media_files,
-    pick_local_media_folder, remove_local_media_item, reorder_local_media_playlist,
-    set_local_media_prefs,
+    init_local_media, open_local_media_external, pick_local_media_files, pick_local_media_folder,
+    remove_local_media_item, reorder_local_media_playlist, set_local_media_prefs,
 };
 use plugins::meetings::{
     get_meetings_state, init_meetings, launch_meeting_platform, refresh_meetings_state,

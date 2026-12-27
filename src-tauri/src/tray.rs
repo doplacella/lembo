@@ -34,13 +34,7 @@ pub fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let quit_item = MenuItem::with_id(
-        app,
-        "tray_quit",
-        "Chiudi Lembo",
-        true,
-        None::<&str>,
-    )?;
+    let quit_item = MenuItem::with_id(app, "tray_quit", "Chiudi Lembo", true, None::<&str>)?;
 
     let menu = Menu::with_items(
         app,

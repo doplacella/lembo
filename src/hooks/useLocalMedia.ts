@@ -40,6 +40,25 @@ const EMPTY_LOCAL_LYRICS: LyricsPayload = {
   lines: [],
 };
 
+function applyTrackOrder(
+  items: LocalMediaTrack[],
+  orderedIds: string[]
+): LocalMediaTrack[] {
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const next: LocalMediaTrack[] = [];
+  for (const id of orderedIds) {
+    const found = byId.get(id);
+    if (found) {
+      next.push(found);
+      byId.delete(id);
+    }
+  }
+  for (const rest of byId.values()) {
+    next.push(rest);
+  }
+  return next;
+}
+
 function buildLocalLyricsTrackKey(
   trackId: string,
   title: string,
@@ -849,16 +868,27 @@ export function useLocalMedia(options?: {
       .catch(console.error);
   }, []);
 
-  const moveTrack = useCallback((id: string, direction: -1 | 1) => {
-    const ids = stateRef.current.items.map((it) => it.id);
-    const orderedIds = computeReorderIds(ids, id, direction);
-    if (orderedIds === ids) return;
+  const reorderPlaylist = useCallback((orderedIds: string[]) => {
+    const currentItems = stateRef.current.items;
+    if (orderedIds.length === 0 || currentItems.length <= 1) return;
+    const nextItems = applyTrackOrder(currentItems, orderedIds);
+    setState((prev) => ({ ...prev, items: nextItems }));
     invoke<LocalMediaStatePayload>("reorder_local_media_playlist", {
       orderedIds,
     })
       .then(setState)
-      .catch(console.error);
+      .catch((err) => {
+        console.error(err);
+        setState((prev) => ({ ...prev, items: currentItems }));
+      });
   }, []);
+
+  const moveTrack = useCallback((id: string, direction: -1 | 1) => {
+    const ids = stateRef.current.items.map((it) => it.id);
+    const orderedIds = computeReorderIds(ids, id, direction);
+    if (orderedIds === ids) return;
+    reorderPlaylist(orderedIds);
+  }, [reorderPlaylist]);
 
   const openExternal = useCallback(
     (filePath?: string | null) => {
@@ -957,6 +987,7 @@ export function useLocalMedia(options?: {
     pickFolder,
     removeTrack,
     clearPlaylist,
+    reorderPlaylist,
     moveTrack,
     openExternal,
     dismissNotice,
