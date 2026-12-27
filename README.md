@@ -2,6 +2,8 @@
 
 Barra superiore fluttuante (**ex Win Dynamic Island**) stile *Notch* integrata nella cornice alta del monitor per Windows 10/11, realizzata con backend **Rust / Win32 / WinRT** e frontend **React 19 + TypeScript + Tailwind CSS**.
 
+Disponibile su [**Microsoft Store**](https://apps.microsoft.com/detail/9PGLG0VFZ2R1) (pacchetto MSIX `x64`).
+
 ## Caratteristiche principali
 
 - **Linguetta fluida a larghezza adattiva e overflow `⋯`:** da chiusa occupa solo lo spazio reale delle icone e si espande orizzontalmente/verticalmente solo all'apertura del pannello; supporta cassetto overflow `⋯` e visibilità contestuale per *Riunioni & Privacy*.
@@ -90,7 +92,7 @@ git commit -m "chore(ci): commit lockfiles for reproducible builds"
 - **`src/utils/webRadioCore.ts` + `src/utils/webRadio.ts`:** logica pura Web Radio (preset, merge preferenze, normalizzazione e matching icone TVITALIA) separata da `localStorage` ed emissione eventi Tauri.
 
 ### Distribuzione (solo Microsoft Store · MSIX)
-- **Canale unico di distribuzione:** **Lembo** è distribuito esclusivamente tramite **Microsoft Store** come pacchetto **MSIX (`x64`)**, firmato gratuitamente da Microsoft durante la certificazione (nessun installer `.exe`/`.msi` pubblico, nessuna release GitHub pubblica e nessun pacchetto `winget`).
+- **Canale unico di distribuzione:** **Lembo** è distribuito esclusivamente tramite [**Microsoft Store**](https://apps.microsoft.com/detail/9PGLG0VFZ2R1) come pacchetto **MSIX (`x64`)**, firmato gratuitamente da Microsoft durante la certificazione (nessun installer `.exe`/`.msi` pubblico, nessuna release GitHub pubblica e nessun pacchetto `winget`).
 - **Aggiornamenti:** gestiti e verificati automaticamente dal **Microsoft Store** (la scheda *About* non interroga endpoint esterni).
 - **Sicurezza credenziali (`src-tauri/src/secure_store.rs`):** token Google OAuth (`google_oauth.json`), credenziali client opzionali (`google_client_config.json`) e configurazione Traduttore/DeepL (`translator_config.json`) sono cifrati a riposo con **Windows DPAPI** (`CryptProtectData` / `CryptUnprotectData`), con migrazione automatica dai vecchi file JSON in chiaro.
 - **Packaging MSIX:** script e manifest in `packaging/msix/` (`AppxManifest.xml`, `priconfig.xml`, `build-msix.ps1` e `40` PNG in `Assets/`). In CI il workflow privato `.github/workflows/build-msix.yml` (`workflow_dispatch`) genera `Lembo_<A.B.C.0>_x64.msix` solo come artifact interno GitHub Actions da caricare su Partner Center.

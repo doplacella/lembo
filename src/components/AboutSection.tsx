@@ -16,7 +16,7 @@ const DEFAULT_AUTHOR_INFO: AuthorInfo = {
   name: "Domenico Placella",
   role: "Autore & Sviluppatore · Lembo",
   contact: "domenico.placella@outlook.com",
-  repository: "",
+  repository: "https://apps.microsoft.com/detail/9PGLG0VFZ2R1",
   license: "Distribuzione Microsoft Store",
 };
 
@@ -35,7 +35,15 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
     try {
       const raw = localStorage.getItem(AUTHOR_STORAGE_KEY);
       if (raw) {
-        return { ...DEFAULT_AUTHOR_INFO, ...JSON.parse(raw) };
+        const parsed = JSON.parse(raw) as Partial<AuthorInfo>;
+        return {
+          ...DEFAULT_AUTHOR_INFO,
+          ...parsed,
+          repository:
+            typeof parsed.repository === "string" && parsed.repository.trim()
+              ? parsed.repository.trim()
+              : DEFAULT_AUTHOR_INFO.repository,
+        };
       }
     } catch {
       // Fallback
