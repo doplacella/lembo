@@ -732,7 +732,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openEditor(station)}
-                    title="Modifica URL flusso o scegli icona da TVITALIA"
+                    title="Modifica URL flusso e icona"
                     className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
                       isEditing
                         ? "wdi-accent-border-strong wdi-accent-soft wdi-accent-text"
@@ -745,7 +745,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => deleteCustomStation(station.id)}
-                      title="Elimina stazione personalizzata"
+                      title="Elimina stazione"
                       className="rounded-md px-1.5 py-0.5 text-xs font-bold text-rose-500 hover:bg-rose-500/15 cursor-pointer"
                     >
                       ×

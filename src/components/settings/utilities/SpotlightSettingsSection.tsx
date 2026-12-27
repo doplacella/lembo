@@ -13,12 +13,6 @@ export const SpotlightSettingsSection: React.FC<{ ctx: SettingsSectionsContext }
 
   return (
     <div className="w-full space-y-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-bold">Ricerca Spotlight</h1>
-        </div>
-      </div>
-
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-center justify-between">
           <div>

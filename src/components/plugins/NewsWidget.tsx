@@ -151,7 +151,7 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
             type="button"
             disabled={isLoading}
             onClick={() => onRefresh(true)}
-            title="Aggiorna notizie e giornali radio"
+            title="Aggiorna Notizie e GR"
             aria-label="Aggiorna notizie e giornali radio"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/5 opacity-80 transition wdi-accent-row-hover hover:opacity-100 disabled:opacity-45 dark:bg-white/8 cursor-pointer"
           >

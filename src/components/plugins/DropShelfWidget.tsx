@@ -447,7 +447,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
             <button
               type="button"
               onClick={() => onCopyFilesToClipboard(null)}
-              title="Copia tutti i file negli appunti di Windows per incollarli con Ctrl+V in Gmail, WhatsApp o cartelle"
+              title="Copia tutti i file negli appunti"
               className="wdi-accent-solid flex h-7 min-w-0 flex-1 items-center justify-center truncate rounded-lg px-2 text-[10px] font-bold shadow-xs transition cursor-pointer"
             >
               <span className="truncate">Copia ({count})</span>
@@ -457,7 +457,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
               type="button"
               disabled={isBusy}
               onClick={onCreateZipArchive}
-              title="Crea un archivio .zip sul Desktop con tutti i file della mensola"
+              title="Crea archivio .zip sul Desktop"
               className="wdi-accent-chip wdi-accent-chip-hover flex h-7 shrink-0 items-center justify-center rounded-lg px-2 text-[10px] font-bold transition disabled:opacity-40 cursor-pointer"
             >
               <span>{isBusy ? "ZIP..." : ".zip"}</span>

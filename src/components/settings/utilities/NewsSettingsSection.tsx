@@ -125,7 +125,6 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
     <div className="w-full space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-lg font-bold tracking-tight">News &amp; Giornali Radio</h1>
           <p className="text-xs opacity-65">
             Feed RSS e giornali radio GR on-demand.
           </p>

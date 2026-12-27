@@ -30,7 +30,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
     <div className="w-full space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-bold">Focus (Note & Timer)</h1>
+          <h1 className="text-lg font-bold">Focus (Note e Timer)</h1>
         </div>
       </div>
 
@@ -126,10 +126,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
 
       {/* Elenco completo note */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Elementi Salvati ({notes.items.length})
-          </h2>
+        <div className="flex items-center justify-end">
           {notes.items.some((i) => i.done) && (
             <button
               type="button"
@@ -219,7 +216,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">Timer Pomodoro (Sezione Destra)</h2>
+        <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">Timer Pomodoro</h2>
         <div>
           <div className="mb-2 text-xs font-semibold">
             Durata sessione Focus

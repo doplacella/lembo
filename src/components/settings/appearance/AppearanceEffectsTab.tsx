@@ -29,7 +29,7 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
     <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
       <div>
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Vetro & Acrylic Nativo
+          Effetto vetro Acrylic
         </h2>
       </div>
 
@@ -150,7 +150,7 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
     <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
       <div>
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Effetti GPU & Liquid Morph
+          Effetti GPU e Liquid Morph
         </h2>
         <p className="text-[11px] opacity-60">
           Effetti GPU WebGL2/Canvas 2D e morphing liquido SVG.

@@ -101,7 +101,7 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Stile Superficie Barra
+            Stile Barra
           </h2>
         </div>
         <span
@@ -233,7 +233,7 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Colore d'Accento
+              Colore Accento
             </h2>
             <p className="text-[11px] opacity-60">
               Applicato a barra, anteprima e divisori delle Impostazioni.

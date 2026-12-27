@@ -472,7 +472,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
           onClick={() => setViewMode(isSevenDays ? "today" : "7days")}
           title={
             isSevenDays
-              ? "Torna al meteo di oggi e alle prossime 12 ore"
+              ? "Meteo di oggi e prossime 12 ore"
               : "Mostra previsioni a 7 giorni"
           }
           aria-label={

@@ -700,7 +700,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                   aria-haspopup="menu"
                   aria-expanded={sourceMenuOpen}
                   aria-label="Aggiungi file o cartelle audio"
-                  title="Aggiungi file o cartelle audio"
+                  title="Aggiungi file o cartelle"
                   onClick={() => setSourceMenuOpen((prev) => !prev)}
                   className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
                     sourceMenuOpen
@@ -762,7 +762,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
             role="tablist"
             aria-orientation="vertical"
             aria-label="Sezione colonna destra Media Player"
-            title="Scorri con la rotellina o clicca per cambiare sezione (Karaoke / Coda locale / Web Radio)"
+            title="Scorri per cambiare sezione"
             className="flex flex-col items-center gap-1.5"
           >
             {availableViews.map((view) => {
@@ -805,7 +805,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                     type="button"
                     onClick={localMedia.clearPlaylist}
                     aria-label="Svuota la coda locale"
-                    title="Svuota la coda locale"
+                    title="Svuota coda"
                     className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-500/10 text-rose-700 transition hover:bg-rose-500/20 dark:text-rose-300 cursor-pointer"
                   >
                     <svg
@@ -824,7 +824,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                 )}
 
                 <span
-                  title={`${localMedia.items.length} brani nella coda locale`}
+                  title={`${localMedia.items.length} brani in coda`}
                   className="min-w-5 rounded-md bg-black/6 px-1 py-0.5 text-center text-[9px] font-bold leading-none tabular-nums opacity-75 dark:bg-white/10"
                 >
                   {localMedia.items.length}
@@ -836,7 +836,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                     setPreferredSource("local");
                     void localMedia.pickFiles();
                   }}
-                  title="Apri file audio locali (selezione multipla)"
+                  title="Apri file dal dispositivo"
                   aria-label="Apri file audio locali (selezione multipla)"
                   className="flex h-6.5 w-6.5 items-center justify-center rounded-lg text-zinc-500 opacity-75 transition hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer"
                 >

@@ -154,7 +154,7 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
             title={
               quickActions.airplaneModeActive
                 ? quickActions.airplaneRestoreHint || "Disattiva Modalità Aereo"
-                : "Disattiva temporaneamente le radio attive ricordando lo stato"
+                : "Disattiva temporaneamente le radio attive"
             }
             className={`flex flex-col items-start justify-between rounded-xl p-2 text-left transition cursor-pointer disabled:opacity-40 ${
               quickActions.airplaneModeActive

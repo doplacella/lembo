@@ -29,18 +29,12 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
 
   return (
     <div className="w-full space-y-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-bold">Contatti</h1>
-        </div>
-      </div>
-
       {/* Card Google Contacts (sezione sinistra) */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Rubrica Preferiti (Sezione Sinistra)
+              Contatti Preferiti
             </h2>
             <p className="text-[11px] opacity-60">
               {!google.authenticated
@@ -262,7 +256,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Notifiche WhatsApp (Sezione Destra)
+            Notifiche WhatsApp
           </h2>
           <p className="text-[11px] opacity-60">
             Notifiche di WhatsApp Desktop e Web.

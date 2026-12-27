@@ -109,7 +109,7 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
             onSetBrightness(cur + delta);
           }
         }}
-        title="Scorri la rotellina per regolare la luminosità dello schermo"
+        title="Scorri per regolare la luminosità dello schermo"
         className="mt-2.5"
       >
         <EtchedDivider className="mb-2" />

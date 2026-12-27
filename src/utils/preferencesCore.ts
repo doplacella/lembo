@@ -30,22 +30,22 @@ import {
 
 export const DEFAULT_PLUGINS: PluginConfig[] = [
   { id: "dashboard", label: "Dashboard", enabled: true },
-  { id: "spotlight", label: "Ricerca Spotlight", enabled: true },
+  { id: "spotlight", label: "Spotlight", enabled: true },
   { id: "translator", label: "Traduttore", enabled: true },
-  { id: "news", label: "News & GR", enabled: true },
+  { id: "news", label: "News", enabled: true },
   { id: "media", label: "Media Player", enabled: true },
-  { id: "volume", label: "Controlli Volume", enabled: true },
-  { id: "meetings", label: "Riunioni & Privacy", enabled: true },
+  { id: "volume", label: "Volume", enabled: true },
+  { id: "meetings", label: "Riunioni", enabled: true },
   { id: "calendar", label: "Google Calendar", enabled: true },
-  { id: "drive", label: "File Recenti & Drive", enabled: true },
-  { id: "clipboard", label: "Appunti & Area di Appoggio", enabled: true },
+  { id: "drive", label: "File Recenti e Google Drive", enabled: true },
+  { id: "clipboard", label: "Clipboard", enabled: true },
   { id: "filetools", label: "Strumenti File", enabled: true },
   { id: "whatsapp", label: "Contatti", enabled: true },
   { id: "screenshot", label: "Screenshot", enabled: true },
-  { id: "notes", label: "Focus (Note & Timer)", enabled: true },
-  { id: "weather", label: "Meteo Locale", enabled: true },
-  { id: "quickactions", label: "Azioni Rapide & Connettività", enabled: true },
-  { id: "sysmon", label: "Sistema & Telemetria", enabled: true },
+  { id: "notes", label: "Focus (Note e Timer)", enabled: true },
+  { id: "weather", label: "Meteo", enabled: true },
+  { id: "quickactions", label: "Azioni rapide", enabled: true },
+  { id: "sysmon", label: "Sistema e Batteria", enabled: true },
 ];
 
 export const PLUGIN_STORAGE_KEY = "wdi_plugins_config_v1";

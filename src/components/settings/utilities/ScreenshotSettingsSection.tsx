@@ -32,7 +32,7 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Cartella Screenshot Monitorata
+              Cartella Screenshot
             </h2>
             <p className="truncate text-[11px] font-mono opacity-65 mt-0.5">
               {screenshots.folderPath || "Rilevamento automatico..."}

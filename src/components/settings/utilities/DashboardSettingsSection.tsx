@@ -217,7 +217,7 @@ export const DashboardSettingsSection: React.FC<{
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Profilo Contesto Attivo
+            Profilo Attivo
           </h2>
         </div>
 
@@ -259,7 +259,7 @@ export const DashboardSettingsSection: React.FC<{
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Fasce Orarie Day Progress
+            Fasce Orarie
           </h2>
         </div>
 
@@ -316,7 +316,7 @@ export const DashboardSettingsSection: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Launcher Rapido · Icone Sovrapposte ({customItems.length}/{MAX_CUSTOM_LAUNCHER_ITEMS})
+              Launcher Rapido ({customItems.length}/{MAX_CUSTOM_LAUNCHER_ITEMS})
             </h2>
             <p className="text-[11px] opacity-60">
               Fino a 16 collegamenti su riga singola (carosello oltre 8).

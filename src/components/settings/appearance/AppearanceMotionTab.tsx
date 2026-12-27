@@ -31,7 +31,7 @@ export const AppearanceMotionTab: React.FC<AppearanceMotionTabProps> = ({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Animazione Espansione (Motion)
+            Motion
           </h2>
         </div>
         <button

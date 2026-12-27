@@ -116,10 +116,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
 
   return (
     <div className="w-full space-y-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-bold">Pillole - Modalità Ultra-Compatta</h1>
-        </div>
+      <div className="flex items-center justify-end">
         <span className="shrink-0 rounded-full wdi-accent-chip px-2.5 py-1 text-[11px] font-bold">
           {enabledCount}/8 attive
         </span>
@@ -216,7 +213,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
                     {left.map(renderPreviewBadge)}
                   </div>
                   <span
-                    title="LED privacy sempre al centro"
+                    title="LED privacy centrato"
                     className="flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-1.5 py-0.5"
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />

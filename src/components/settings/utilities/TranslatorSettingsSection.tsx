@@ -81,7 +81,6 @@ export const TranslatorSettingsSection: React.FC<{
   return (
     <div className="w-full space-y-5">
       <div>
-        <h1 className="text-lg font-bold">Traduttore</h1>
         <p className="text-xs opacity-65">
           Motore, lingue e dettatura vocale (Win+H).
         </p>
@@ -236,7 +235,7 @@ export const TranslatorSettingsSection: React.FC<{
       {/* Lingue e comportamento */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Lingue & Comportamento
+          Lingue
         </h2>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

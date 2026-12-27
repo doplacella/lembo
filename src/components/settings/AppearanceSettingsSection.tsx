@@ -49,10 +49,6 @@ export const AppearanceSettingsSection: React.FC<{
 
   return (
     <div className="w-full space-y-4">
-      <div>
-        <h1 className="text-lg font-bold">Aspetto & Motion</h1>
-      </div>
-
       {/* Sotto-linguette navigazione */}
       <div
         role="tablist"

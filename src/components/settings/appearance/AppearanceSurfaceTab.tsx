@@ -99,7 +99,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Trasparenza Barra
+              Trasparenza
             </h2>
           </div>
           <span
@@ -202,7 +202,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Ombra Barra
+            Ombra
           </h2>
         </div>
         <span
@@ -312,7 +312,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Zoom Barra
+            Zoom
           </h2>
           <p className="text-[11px] opacity-60">
             Scala solo la barra via WebView2 (Impostazioni sempre al 100%).

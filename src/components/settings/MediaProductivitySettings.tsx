@@ -52,12 +52,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
         {/* 3. WIDGET: MEDIA PLAYER */}
         {activeSection === "media" && selectedPluginObj && (
           <div className="w-full space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-lg font-bold">Media Player</h1>
-              </div>
-            </div>
-
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -242,7 +236,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <div className="mb-3 flex items-center justify-between">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                    Lettori multimediali rilevati sul PC
+                    Lettori multimediali
                   </h2>
                 </div>
                 <button
@@ -293,12 +287,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
         {/* 4. WIDGET: CONTROLLI VOLUME */}
         {activeSection === "volume" && selectedPluginObj && (
           <div className="w-full space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-lg font-bold">Controlli Volume</h1>
-              </div>
-            </div>
-
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
@@ -359,12 +347,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
         {/* 4B. WIDGET: RIUNIONI & PRIVACY */}
         {activeSection === "meetings" && selectedPluginObj && (
           <div className="w-full space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-lg font-bold">Riunioni & Privacy</h1>
-              </div>
-            </div>
-
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[11px] opacity-65">
@@ -445,12 +427,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
         {/* 5. WIDGET: GOOGLE CALENDAR */}
         {activeSection === "calendar" && selectedPluginObj && (
           <div className="w-full space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-lg font-bold">Google Calendar</h1>
-              </div>
-            </div>
-
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between">
                 <div>
@@ -594,12 +570,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
         {/* 6. WIDGET: FILE RECENTI & GOOGLE DRIVE (CON SOTTOMENU GOOGLE DRIVE) */}
         {activeSection === "drive" && selectedPluginObj && (
           <div className="w-full space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-lg font-bold">File Recenti & Drive</h1>
-              </div>
-            </div>
-
             {/* Selettore unico condiviso per File Recenti Windows e Google Drive */}
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-2.5 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between">

@@ -150,7 +150,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
             type="button"
             onClick={() => setMirrorOpen((v) => !v)}
             aria-pressed={mirrorOpen}
-            title={mirrorOpen ? "Chiudi specchio webcam" : "Apri specchio webcam pre-call"}
+            title={mirrorOpen ? "Chiudi webcam" : "Apri webcam pre-call"}
             className={`flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold transition cursor-pointer ${
               mirrorOpen
                 ? "wdi-accent-solid shadow-2xs"

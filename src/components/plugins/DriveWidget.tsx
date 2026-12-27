@@ -297,7 +297,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                             e.stopPropagation();
                             onAddToShelf(file.filePath);
                           }}
-                          title="Aggiungi alla mensola Appunti & Area di Appoggio"
+                          title="Aggiungi in Appunti & Area di Appoggio"
                           className="rounded px-1 py-0.5 text-[10px] font-bold wdi-accent-text wdi-accent-soft-hover opacity-0 transition group-hover:opacity-90 hover:opacity-100! cursor-pointer"
                         >
                           +
@@ -309,7 +309,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                           e.stopPropagation();
                           onOpenRecentLocation(file.filePath);
                         }}
-                        title="Apri cartella contenitore"
+                        title="Apri cartella"
                         className="rounded p-0.5 opacity-0 transition hover:bg-black/10 group-hover:opacity-80 hover:opacity-100! dark:hover:bg-white/15 cursor-pointer"
                       >
                         <svg

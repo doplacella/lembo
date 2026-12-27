@@ -104,7 +104,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
             <button
               type="button"
               onClick={onClearHistory}
-              title="Svuota cronologia non fissata"
+              title="Svuota cronologia"
               aria-label="Svuota cronologia appunti non fissata"
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-rose-600 opacity-80 transition hover:bg-rose-500/15 hover:opacity-100 dark:text-rose-400 cursor-pointer"
             >

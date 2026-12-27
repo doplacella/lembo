@@ -148,7 +148,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
         <div className="pt-1">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Informazioni Autore
+              Autore
             </div>
             <button
               type="button"
@@ -287,12 +287,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
         </div>
       </section>
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div>
-          <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Cerchi istruzioni o scorciatoie?
-          </h2>
-        </div>
+      <section className="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <button
           type="button"
           onClick={() => onNavigateSection("guide")}

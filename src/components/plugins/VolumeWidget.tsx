@@ -99,7 +99,7 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      title={`Usa la rotellina del mouse per regolare il volume (±${wheelStep}%)`}
+      title={`Scorri per regolare il volume (±${wheelStep}%)`}
       className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] items-stretch gap-2.5 px-0.5"
     >
       {/* SEZIONE DI SINISTRA: Equalizzatore grafico e volume master */}

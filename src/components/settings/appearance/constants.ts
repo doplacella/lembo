@@ -14,22 +14,22 @@ export const APPEARANCE_SUBTABS: {
 }[] = [
   {
     id: "theme",
-    label: "Tema & Stile",
-    title: "Tema, Stile superficie e Colore d'accento",
+    label: "Tema e Stile",
+    title: "Tema, Stile e Colore",
   },
   {
     id: "surface",
-    label: "Trasparenza & Ombra",
-    title: "Trasparenza barra, visibilità icone e Ombra",
+    label: "Trasparenza e Ombra",
+    title: "Trasparenza, visibilità icone e Ombra",
   },
   {
     id: "effects",
-    label: "Effetti GPU",
-    title: "Vetro, Acrylic nativo ed effetti GPU",
+    label: "Effetti",
+    title: "Vetro, Acrylic ed effetti GPU",
   },
   {
     id: "motion",
     label: "Animazione",
-    title: "Animazione di espansione e fisica Motion",
+    title: "Motion",
   },
 ];

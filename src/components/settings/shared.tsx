@@ -10,19 +10,19 @@ export const WIDGET_GROUPS: { title: string; ids: PluginId[] }[] = [
     ids: ["dashboard", "news"],
   },
   {
-    title: "Multimedia & Audio",
+    title: "Multimedia",
     ids: ["media", "volume"],
   },
   {
-    title: "Produttività & Cloud",
+    title: "Produttività",
     ids: ["meetings", "calendar", "drive", "clipboard", "filetools", "whatsapp", "notes"],
   },
   {
-    title: "Utilità & Cattura",
+    title: "Utilità",
     ids: ["spotlight", "translator", "screenshot"],
   },
   {
-    title: "Sistema & Ambiente",
+    title: "Sistema",
     ids: ["weather", "quickactions", "sysmon"],
   },
 ];

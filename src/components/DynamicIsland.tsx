@@ -2335,7 +2335,7 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           {/* Icona Modalità riposo Ultra-compatta (spegne i widget per risparmiare memoria) */}
           <button
             type="button"
-            title="Modalità riposo Ultra-compatta (spegne i widget)"
+            title="Modalità Ultra-compatta"
             aria-label="Modalità Ultra-compatta"
             onMouseEnter={() => {
               clearCloseTimer();

@@ -846,7 +846,7 @@ export const UltraCompactPill: React.FC<{
           e.preventDefault();
           beginSmoothExpandToNormal();
         }}
-        title="Modalità Ultra-compatta attiva · Clicca, tasto destro o scorri giù per riaprire la barra"
+        title="Modalità Ultra-compatta attiva"
         style={
           {
             "--wdi-bar-fill-opacity": String(surfaceVisuals.fillOpacity),

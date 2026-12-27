@@ -25,10 +25,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
         {/* 1. SEZIONE: BARRA & MONITOR */}
         {activeSection === "bar" && (
           <div className="w-full space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-lg font-bold">Barra & Monitor</h1>
-              </div>
+            <div className="flex items-center justify-end">
               <span className="shrink-0 rounded-full wdi-accent-chip px-2.5 py-1 text-[11px] font-bold">
                 {activeWidgetsCount}/{plugins.length} attivi
               </span>
@@ -39,7 +36,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                    Ordine Icone
+                    Modifica ordine
                   </h2>
                   <p className="text-[11px] opacity-60">
                     Trascina le tile per riordinare.
@@ -146,10 +143,6 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
 
             {/* Card Schermo & Comportamento Finestra */}
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                Monitor & Visibilità a Schermo Intero
-              </h2>
-
               {settings.monitors.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="text-xs font-medium opacity-75">
@@ -207,9 +200,6 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
             {/* Card Overflow & Visibilità Contestuale Barra */}
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
               <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                  Larghezza Adattiva, Overflow & Privacy
-                </h2>
                 <p className="text-[11px] opacity-60">
                   Le icone eccedenti vengono raccolte nel cassetto ⋯.
                 </p>

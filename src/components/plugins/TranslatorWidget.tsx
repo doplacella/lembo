@@ -159,7 +159,7 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
             onClick={() => setHistoryOpen((v) => !v)}
             aria-expanded={historyOpen}
             aria-controls="wdi-translator-history"
-            title="Cronologia ultime traduzioni"
+            title="Cronologia traduzioni"
             aria-label="Cronologia ultime traduzioni"
             className={`flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold transition cursor-pointer ${
               historyOpen

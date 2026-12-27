@@ -251,7 +251,7 @@ export const SysMonExpandedCard: React.FC<{
         <button
           type="button"
           onClick={() => onSelectTab?.("network")}
-          title="Apri dettagli connessione e latenza"
+          title="Apri dettagli connessione"
           className="group min-w-0 rounded-lg text-left transition hover:opacity-100 cursor-pointer"
         >
           <div className="flex items-center gap-1 text-[10px] font-medium opacity-60 group-hover:opacity-85">

@@ -127,7 +127,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={() => stepCover(-1)}
-                    title="Screenshot precedente"
+                    title="Precedente"
                     aria-label="Screenshot precedente"
                     className="absolute left-1.5 z-30 flex h-6.5 w-6.5 items-center justify-center rounded-full bg-black/68 text-xs font-bold text-white shadow transition hover:bg-black/80 cursor-pointer"
                   >
@@ -136,7 +136,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={() => stepCover(1)}
-                    title="Screenshot successivo"
+                    title="Successivo"
                     aria-label="Screenshot successivo"
                     className="absolute right-1.5 z-30 flex h-6.5 w-6.5 items-center justify-center rounded-full bg-black/68 text-xs font-bold text-white shadow transition hover:bg-black/80 cursor-pointer"
                   >
@@ -246,7 +246,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                         type="button"
                         disabled={ocrBusy}
                         onClick={() => onExtractText(currentItem.filePath)}
-                        title="Estrai testo offline (Windows OCR) e copia negli appunti"
+                        title="Estrai testo e copia negli appunti"
                         className="rounded-lg bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 transition hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300 cursor-pointer"
                       >
                         {ocrBusy ? "OCR…" : "OCR"}
@@ -290,7 +290,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                         <button
                           type="button"
                           onClick={() => setConfirmDeletePath(currentItem.filePath)}
-                          title="Elimina screenshot (o tasto Canc)"
+                          title="Elimina (Canc)"
                           aria-label="Elimina screenshot"
                           className="rounded-lg bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-bold text-rose-600 transition hover:bg-rose-500/25 dark:text-rose-400 cursor-pointer"
                         >
@@ -323,7 +323,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
           <button
             type="button"
             onClick={onCaptureNow}
-            title="Avvia Strumento di cattura (Win + Shift + S)"
+            title="Cattura (Win + Shift + S)"
             className="wdi-accent-soft wdi-accent-soft-hover group col-span-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition active:scale-99 cursor-pointer"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl wdi-accent-solid shadow-sm transition-transform group-hover:scale-105">

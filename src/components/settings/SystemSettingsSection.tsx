@@ -20,13 +20,13 @@ export const SystemSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> =
         {activeSection === "system" && (
           <div className="w-full space-y-5">
             <div>
-              <h1 className="text-lg font-bold">Avvio, Risparmio & Backup</h1>
+              <h1 className="text-lg font-bold">Avvio, Risparmio e Backup</h1>
             </div>
 
             {/* Card Avvio & Risparmio Memoria */}
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
               <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                Avvio & Consumo Risorse
+                Avvio
               </h2>
 
               <div className="flex items-center justify-between">

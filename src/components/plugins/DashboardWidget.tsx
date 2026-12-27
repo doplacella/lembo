@@ -304,7 +304,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                 activeProfile: profile === "work" ? "personal" : "work",
               })
             }
-            title="Cambia profilo contesto (Lavoro / Personale)"
+            title="Cambia profilo (Lavoro / Personale)"
             className="flex shrink-0 items-center gap-1 rounded-full bg-black/6 px-2 py-0.5 text-[10px] font-bold transition hover:bg-black/10 dark:bg-white/9 dark:hover:bg-white/15 cursor-pointer"
           >
             <span
@@ -703,7 +703,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                     <button
                       type="button"
                       onClick={() => stepCarousel(-1)}
-                      title="Scorri indietro (o usa la rotella del mouse)"
+                      title="Scorri indietro"
                       aria-label="Elemento precedente nel Launcher"
                       className="flex h-6 w-5 shrink-0 items-center justify-center rounded-full bg-black/5 opacity-60 transition hover:bg-black/12 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/15 cursor-pointer"
                     >
@@ -804,7 +804,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                     <button
                       type="button"
                       onClick={() => stepCarousel(1)}
-                      title="Scorri avanti (o usa la rotella del mouse)"
+                      title="Scorri avanti"
                       aria-label="Elemento successivo nel Launcher"
                       className="flex h-6 w-5 shrink-0 items-center justify-center rounded-full bg-black/5 opacity-60 transition hover:bg-black/12 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/15 cursor-pointer"
                     >

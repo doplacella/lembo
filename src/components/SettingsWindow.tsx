@@ -1190,7 +1190,7 @@ export const SettingsWindow: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <span className="truncate">Accedi a </span>
+                  <span className="truncate">Accesso </span>
                   <GoogleBrandIcon className="h-4 w-4 shrink-0" />
                 </>
               )}
@@ -1204,7 +1204,7 @@ export const SettingsWindow: React.FC = () => {
           <div className="space-y-0.5">
             {renderSidebarSystemItem(
               "bar",
-              "Barra & Monitor",
+              "Barra e Monitor",
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -1219,7 +1219,7 @@ export const SettingsWindow: React.FC = () => {
 
             {renderSidebarSystemItem(
               "pills",
-              "Pillole Ultra-compatta",
+              "Pillole",
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -1236,7 +1236,7 @@ export const SettingsWindow: React.FC = () => {
 
             {renderSidebarSystemItem(
               "appearance",
-              "Aspetto & Motion",
+              "Aspetto e Motion",
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -1258,7 +1258,7 @@ export const SettingsWindow: React.FC = () => {
 
             {renderSidebarSystemItem(
               "automation",
-              "Automazioni & Scorciatoie",
+              "Automazioni e Scorciatoie",
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -1276,7 +1276,7 @@ export const SettingsWindow: React.FC = () => {
 
             {renderSidebarSystemItem(
               "system",
-              "Avvio, Risparmio & Backup",
+              "Avvio, Risparmio e Backup",
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -1391,7 +1391,7 @@ export const SettingsWindow: React.FC = () => {
                         </button>
                       </div>
 
-                      {group.title === "Multimedia & Audio" &&
+                      {group.title === "Multimedia" &&
                         plugin.id === "media" &&
                         renderSidebarSystemItem(
                           "radio",
@@ -1427,7 +1427,7 @@ export const SettingsWindow: React.FC = () => {
             onClick={() => invoke("quit_app")}
             className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-400 cursor-pointer"
           >
-            <span>Chiudi Lembo</span>
+            <span>Chiudi</span>
           </button>
         </div>
       </aside>

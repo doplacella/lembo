@@ -234,7 +234,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
     <div className="w-full space-y-5 pb-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-bold">Guida all'utilizzo</h1>
+          <h1 className="text-lg font-bold">Guida</h1>
         </div>
         <span className="shrink-0 rounded-full wdi-accent-chip px-2.5 py-1 text-[11px] font-bold">
           {GUIDE_CHAPTERS.length} capitoli
@@ -246,7 +246,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Scorciatoie Globali Attive
+              Scorciatoie attive
             </h2>
           </div>
           <button
@@ -296,7 +296,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Guida all'utilizzo dell'App
+              Guida dell'App
             </h2>
           </div>
           <span className="rounded-full bg-black/5 px-2.5 py-0.5 text-[10.5px] font-semibold dark:bg-white/10">

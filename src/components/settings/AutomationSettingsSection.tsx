@@ -23,7 +23,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
         {activeSection === "automation" && (
           <div className="w-full space-y-5">
             <div>
-              <h1 className="text-lg font-bold">Automazioni & Scorciatoie</h1>
+              <h1 className="text-lg font-bold">Automazioni e Scorciatoie</h1>
             </div>
 
             {/* Card Live Activities */}
@@ -128,7 +128,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                    Scorciatoie da Tastiera Globali
+                    Scorciatoie da Tastiera
                   </h2>
                 </div>
                 <button
