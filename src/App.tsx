@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useWindowsTheme } from "./hooks/useWindowsTheme";
 import { DynamicIsland } from "./components/DynamicIsland";
 import { SettingsWindow } from "./components/SettingsWindow";
+import { GlobalTooltip } from "./components/ui/GlobalTooltip";
 
 type WindowRoute = "main" | "settings";
 
@@ -28,10 +29,20 @@ export function App() {
   }, [route]);
 
   if (route === "settings") {
-    return <SettingsWindow />;
+    return (
+      <>
+        <SettingsWindow />
+        <GlobalTooltip />
+      </>
+    );
   }
 
-  return <DynamicIsland effectiveTheme={effectiveTheme} />;
+  return (
+    <>
+      <DynamicIsland effectiveTheme={effectiveTheme} />
+      <GlobalTooltip />
+    </>
+  );
 }
 
 export default App;

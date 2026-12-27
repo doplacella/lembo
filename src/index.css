@@ -833,3 +833,93 @@ html.no-animations .wdi-karaoke-wave {
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     inset 0 0 0 1px rgba(14, 165, 233, 0.32);
 }
+
+/* Tooltip globali in stile pillola HUD (come la notifica Volume), coerenti col tema della superficie */
+.wdi-tooltip-pill {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(296px, calc(100vw - 16px));
+  padding: 5px 11px;
+  border-radius: 16px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  border: 1px solid transparent;
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+}
+
+.wdi-tooltip-pill--dark {
+  background-color: rgba(24, 24, 27, 0.94);
+  color: #fafafa;
+  border-color: color-mix(in srgb, var(--wdi-tooltip-accent, #0ea5e9) 30%, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.42),
+    0 2px 6px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.wdi-tooltip-pill--light {
+  background-color: rgba(255, 255, 255, 0.94);
+  color: #18181b;
+  border-color: color-mix(in srgb, var(--wdi-tooltip-accent, #0ea5e9) 28%, rgba(0, 0, 0, 0.1));
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.16),
+    0 2px 6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.wdi-tooltip-pill--liquid.wdi-tooltip-pill--dark {
+  background-color: rgba(18, 22, 30, 0.88);
+  border-color: color-mix(in srgb, var(--wdi-tooltip-accent, #0ea5e9) 38%, rgba(224, 242, 254, 0.26));
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.wdi-tooltip-pill--liquid.wdi-tooltip-pill--light {
+  background-color: rgba(255, 255, 255, 0.88);
+  border-color: color-mix(in srgb, var(--wdi-tooltip-accent, #0ea5e9) 34%, rgba(255, 255, 255, 0.9));
+  box-shadow:
+    0 12px 26px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.wdi-tooltip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background-color: var(--wdi-tooltip-accent, #0ea5e9);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--wdi-tooltip-accent, #0ea5e9) 55%, transparent);
+}
+
+@keyframes wdi-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.wdi-tooltip-pill--ready {
+  animation: wdi-tooltip-in 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.no-animations .wdi-tooltip-pill--ready {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wdi-tooltip-pill--ready {
+    animation: none !important;
+  }
+}
