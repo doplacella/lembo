@@ -142,11 +142,43 @@
       color: #09090B;
     }
 
+    /* Hero laptop mockup (transparent PNG, no border) */
+    .hero-laptop {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      margin: 0 auto 14px;
+    }
+
+    .hero-laptop::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      width: min(440px, 88vw);
+      height: 220px;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(ellipse at center, rgba(14, 165, 233, 0.18) 0%, transparent 68%);
+      pointer-events: none;
+    }
+
+    .hero-laptop img {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      max-width: 320px;
+      height: auto;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+
     /* Decorative top notch preview */
     .notch-banner {
       display: flex;
       justify-content: center;
-      margin-bottom: 28px;
+      margin-bottom: 22px;
     }
 
     .notch-pill {
@@ -172,7 +204,7 @@
 
     /* Hero */
     .hero {
-      padding: 72px 0 48px;
+      padding: 28px 0 48px;
       text-align: center;
     }
 
@@ -559,7 +591,7 @@
         grid-template-columns: 1fr;
       }
       .hero {
-        padding: 52px 0 36px;
+        padding: 22px 0 36px;
       }
     }
   </style>
@@ -594,6 +626,10 @@
   <main id="top">
     <section class="hero">
       <div class="container">
+        <div class="hero-laptop">
+          <img src="screenshots/Laptop.png" width="640" height="355" decoding="async" alt="Lembo su Windows" />
+        </div>
+
         <div class="notch-banner">
           <div class="notch-pill">
             <span class="notch-dot" aria-hidden="true"></span>
