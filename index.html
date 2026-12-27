@@ -1,8 +1,8 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="it">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lembo — Barra di produttività fluttuante per Windows 10/11</title>
   <meta name="description" content="Lembo raccoglie 17 widget di produttività, controlli media e audio per app, appunti intelligenti, OCR offline, strumenti file/PDF e condivisione Wi-Fi/QR lungo il bordo superiore di Windows 10 e 11." />
   <meta property="og:title" content="Lembo — Barra di produttività per Windows 10/11" />
@@ -307,8 +307,16 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: 50% 0%;
+      transform: scale(1.75);
+      transform-origin: 50% 0%;
+      transition: transform 0.28s ease;
       display: block;
       cursor: zoom-in;
+    }
+
+    .shot-card:hover .shot-frame img {
+      transform: scale(1.79);
     }
 
     .shot-placeholder {
@@ -551,27 +559,9 @@
       }
     }
   </style>
-    <script>
-      (function () {
-        try {
-          var isSettings = window.location.search.indexOf("window=settings") !== -1;
-          var root = document.documentElement;
-          if (isSettings) {
-            root.classList.add("window-settings");
-            var prefersDark =
-              window.matchMedia &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches;
-            root.classList.toggle("dark", Boolean(prefersDark));
-            root.style.colorScheme = prefersDark ? "dark" : "light";
-          } else {
-            root.classList.add("window-main");
-          }
-        } catch (e) {}
-      })();
-    </script>
-  </head>
-  <body>
-    <header>
+</head>
+<body>
+  <header>
     <div class="container nav">
       <a class="brand" href="#top" aria-label="Lembo Home">
         <!-- Logo SVG provvisorio a barra curva: puoi sostituirlo con il tuo src-tauri/icons/icon.svg -->
@@ -650,79 +640,79 @@
             <span data-lang="en">Application screenshots</span>
           </h2>
           <p data-lang="it">
-            Clicca su un'immagine per ingrandirla. (Salva i tuoi screenshot reali 1920×1080 senza dati personali nella cartella <code>screenshots/</code>.)
+            Vista ravvicinata dei pannelli reali di Lembo su Windows. Clicca su uno screenshot per aprirlo a schermo intero.
           </p>
           <p data-lang="en">
-            Click any image to enlarge it. (Save your real 1920×1080 screenshots without personal data inside the <code>screenshots/</code> folder.)
+            Close-up views of Lembo running on Windows. Click any screenshot to view it full-screen.
           </p>
         </div>
 
         <div class="gallery">
           <figure class="shot-card">
             <div class="shot-frame">
-              <img src="screenshots/01-dashboard.png" alt="Lembo — Dashboard e pannello principale" loading="lazy" />
+              <img src="screenshots/01-dashboard.jpg" alt="Lembo — Dashboard Lavoro con riunioni, meteo, Day Progress e launcher" loading="lazy" />
               <div class="shot-placeholder">
-                <span data-lang="it">Inserisci il tuo screenshot qui:</span>
-                <span data-lang="en">Place your screenshot here:</span>
-                <code>screenshots/01-dashboard.png</code>
+                <span data-lang="it">Screenshot non trovato:</span>
+                <span data-lang="en">Screenshot not found:</span>
+                <code>screenshots/01-dashboard.jpg</code>
               </div>
             </div>
             <figcaption class="shot-caption">
               <strong data-lang="it">Dashboard &amp; Launcher</strong>
               <strong data-lang="en">Dashboard &amp; Launcher</strong>
-              <span data-lang="it">Riunioni, To-Do, meteo compatto, Day Progress, Pomodoro e scorciatoie rapide.</span>
-              <span data-lang="en">Meetings, To-Dos, compact weather, Day Progress, Pomodoro, and quick launcher.</span>
+              <span data-lang="it">Riunioni, To-Do, meteo locale, barra Day Progress, launcher app e toggle rapidi.</span>
+              <span data-lang="en">Meetings, To-Dos, local weather, Day Progress bar, app launcher, and quick toggles.</span>
             </figcaption>
           </figure>
 
           <figure class="shot-card">
             <div class="shot-frame">
-              <img src="screenshots/02-media.png" alt="Lembo — Media Player, Karaoke e Web Radio" loading="lazy" />
+              <img src="screenshots/02-media.jpg" alt="Lembo — Media Player SMTC con Spotify, barra ondulata e testi Karaoke sincronizzati" loading="lazy" />
               <div class="shot-placeholder">
-                <span data-lang="it">Inserisci il tuo screenshot qui:</span>
-                <span data-lang="en">Place your screenshot here:</span>
-                <code>screenshots/02-media.png</code>
+                <span data-lang="it">Screenshot non trovato:</span>
+                <span data-lang="en">Screenshot not found:</span>
+                <code>screenshots/02-media.jpg</code>
               </div>
             </div>
             <figcaption class="shot-caption">
-              <strong data-lang="it">Media Player &amp; Web Radio</strong>
-              <strong data-lang="en">Media Player &amp; Web Radio</strong>
-              <span data-lang="it">Controlli SMTC con copertine dinamiche, testi Karaoke sincronizzati e radio italiane.</span>
-              <span data-lang="en">SMTC media controls with dynamic artwork, synced Karaoke lyrics, and Italian radio stations.</span>
+              <strong data-lang="it">Media Player &amp; Karaoke</strong>
+              <strong data-lang="en">Media Player &amp; Karaoke</strong>
+              <span data-lang="it">Controlli SMTC con copertina dinamica, timeline ondulata e testi sincronizzati (LYRICS SYNC).</span>
+              <span data-lang="en">SMTC controls with dynamic artwork, wavy timeline, and synced lyrics (LYRICS SYNC).</span>
             </figcaption>
           </figure>
 
           <figure class="shot-card">
             <div class="shot-frame">
-              <img src="screenshots/03-volume-system.png" alt="Lembo — Mixer Volume e Telemetria PC" loading="lazy" />
+              <img src="screenshots/03-volume.jpg" alt="Lembo — Spettro audio live, controllo volume master e mixer per applicazione" loading="lazy" />
               <div class="shot-placeholder">
-                <span data-lang="it">Inserisci il tuo screenshot qui:</span>
-                <span data-lang="en">Place your screenshot here:</span>
-                <code>screenshots/03-volume-system.png</code>
+                <span data-lang="it">Screenshot non trovato:</span>
+                <span data-lang="en">Screenshot not found:</span>
+                <code>screenshots/03-volume.jpg</code>
               </div>
             </div>
             <figcaption class="shot-caption">
-              <strong data-lang="it">Volume per app &amp; Sistema</strong>
-              <strong data-lang="en">Per-app Volume &amp; System</strong>
-              <span data-lang="it">Spettro audio live, mixer indipendente, stato CPU/RAM/rete e batterie Bluetooth.</span>
-              <span data-lang="en">Live audio spectrum, per-app mixer, CPU/RAM/network health, and Bluetooth battery levels.</span>
+              <strong data-lang="it">Volume &amp; Mixer per app</strong>
+              <strong data-lang="en">Volume &amp; Per-app Mixer</strong>
+              <span data-lang="it">Spettro audio live, selezione uscita audio e slider indipendenti per ogni app attiva.</span>
+              <span data-lang="en">Live audio spectrum, output device picker, and independent sliders for each active app.</span>
             </figcaption>
           </figure>
 
           <figure class="shot-card">
             <div class="shot-frame">
-              <img src="screenshots/04-clipboard-tools.png" alt="Lembo — Appunti sicuri, Drop Shelf e Strumenti File" loading="lazy" />
+              <img src="screenshots/04-clipboard.jpg" alt="Lembo — Cronologia appunti con ricerca e Area di Appoggio drag-and-drop" loading="lazy" />
               <div class="shot-placeholder">
-                <span data-lang="it">Inserisci il tuo screenshot qui:</span>
-                <span data-lang="en">Place your screenshot here:</span>
-                <code>screenshots/04-clipboard-tools.png</code>
+                <span data-lang="it">Screenshot non trovato:</span>
+                <span data-lang="en">Screenshot not found:</span>
+                <code>screenshots/04-clipboard.jpg</code>
               </div>
             </div>
             <figcaption class="shot-caption">
-              <strong data-lang="it">Appunti sicuri, Wi-Fi/QR &amp; File Tools</strong>
-              <strong data-lang="en">Smart Clipboard, Wi-Fi/QR &amp; File Tools</strong>
-              <span data-lang="it">Mascheramento OTP/chiavi, drag-out OLE, OCR offline e utility immagini/PDF/ZIP.</span>
-              <span data-lang="en">OTP/key masking, native OLE drag-out, offline OCR, and local image/PDF/ZIP tools.</span>
+              <strong data-lang="it">Appunti &amp; Area di Appoggio</strong>
+              <strong data-lang="en">Clipboard &amp; Drop Shelf</strong>
+              <span data-lang="it">Cronologia ricercabile di testi e immagini, invio rapido alla mensola e drag-and-drop file.</span>
+              <span data-lang="en">Searchable text and image history, quick send to the shelf, and drag-and-drop file staging.</span>
             </figcaption>
           </figure>
         </div>
@@ -908,5 +898,5 @@
       });
     })();
   </script>
-  </body>
+</body>
 </html>
