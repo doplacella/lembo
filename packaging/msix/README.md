@@ -22,10 +22,10 @@ powershell.exe -ExecutionPolicy Bypass -File ".\packaging\msix\build-msix.ps1" `
   -IdentityName "12345DomenicoPlacella.Lembo" `
   -Publisher "CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" `
   -PublisherDisplayName "Domenico Placella" `
-  -Version "0.77.2.0"
+  -Version "0.77.3.0"
 ```
 
-*(L'output viene salvato in `packaging\msix\out\Lembo_0.77.2.0_x64.msix`. Non firmare questo file: Microsoft lo firma automaticamente dopo l'upload su Partner Center. L'ultima cifra della versione per lo Store deve restare `0`.)*
+*(L'output viene salvato in `packaging\msix\out\Lembo_0.77.3.0_x64.msix`. Non firmare questo file: Microsoft lo firma automaticamente dopo l'upload su Partner Center. L'ultima cifra della versione per lo Store deve restare `0`.)*
 
 ## 3. Test locale tramite sideload (prima dell'upload)
 
@@ -50,10 +50,10 @@ Installa il file `.cer` indicato nello script in `TrustedPeople` (da PowerShell 
 
 Incolla questo testo in inglese in **Notes for certification** (insieme alla nota sulla lingua UI attualmente in italiano):
 
-> Lembo is a desktop productivity bar built with Tauri v2 (Rust + Win32/WinRT + WebView2). It requires the `runFullTrust` capability to operate as a transparent, always-on-top curved overlay anchored to the top edge of the monitor using DirectComposition Acrylic blur (`HostBackdropBrush`), global hotkeys, Win32 clipboard monitoring (`AddClipboardFormatListener`), native file drag-and-drop (`SHDoDragDrop`), WASAPI audio controls/spectrum, WinRT radio toggles (Wi-Fi/Bluetooth/Airplane Mode), offline OCR (`Windows.Media.Ocr`), and Windows DPAPI encryption for optional local credentials. No developer servers, ads, or telemetry are used. The installer/package is available for Windows 10/11 (x64); the app UI is currently in Italian, with English UI localization planned.
+> Lembo is a desktop productivity bar built with Tauri v2 (Rust + Win32/WinRT + WebView2). It requires the `runFullTrust` capability to operate as a transparent, always-on-top curved overlay anchored to the top edge of the monitor using DirectComposition Acrylic blur (`HostBackdropBrush`), global hotkeys, Win32 clipboard monitoring (`AddClipboardFormatListener`), native file drag-and-drop (`SHDoDragDrop`), WASAPI audio controls/spectrum, WinRT radio toggles (Wi-Fi/Bluetooth/Airplane Mode), offline OCR (`Windows.Media.Ocr`), local audio playback over an authenticated loopback server (`127.0.0.1` with per-session random token), and Windows DPAPI encryption (`CryptProtectData` / `CryptUnprotectData`, envelope `__wdiDpapiV1`) for optional local credentials. No developer servers, ads, or telemetry are used. The installer/package is available for Windows 10/11 (x64); the app UI is currently in Italian, with English UI localization planned.
 
-## 5. Modifiche consigliate al codice prima della sottomissione finale (`v214`)
+## 5. Stato requisiti Store (completati da `v217`–`v218`)
 
-1. **Disabilitare l'auto-updater GitHub dentro MSIX (`updater.rs` + `AboutSection.tsx`):** rilevare a runtime la presenza di identità pacchetto via `GetCurrentPackageFullName` (Win32) e mostrare `"Aggiornamenti gestiti dal Microsoft Store"`, bloccando `check_for_updates` e `install_available_update` (in linea con le policy Store per gli aggiornamenti MSIX).
-2. **Avvio automatico nativo MSIX (`src-tauri/src/autostart.rs`):** quando il processo gira in un pacchetto MSIX, usare `Windows.ApplicationModel.StartupTask::GetAsync("LemboStartupTask")` al posto di scrivere in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (perché il percorso in `WindowsApps\<PackageFullName>` cambia a ogni aggiornamento).
-3. **Includere la nuova icona a barra curva (`win-dynamic-island-icons-lembo.zip`):** estrarla in `C:\Dev` prima di compilare `win-dynamic-island.exe`, così icona finestra/tray ed asset MSIX coincidono.
+- **Auto-updater GitHub rimosso (`v217`):** `tauri-plugin-updater`, `@tauri-apps/plugin-updater` e `updater.rs` sono stati rimossi; gli aggiornamenti passano esclusivamente dal Microsoft Store.
+- **Avvio automatico nativo MSIX (`v217`):** `src-tauri/src/autostart.rs` utilizza `Windows.ApplicationModel.StartupTask` (`LemboStartupTask`).
+- **Icona definitiva e DPAPI (`v217`–`v218`):** icona a barra curva allineata tra app e asset MSIX; `src-tauri/src/secure_store.rs` cifra a riposo con Windows DPAPI `google_oauth.json`, `google_client_config.json` e `translator_config.json`.

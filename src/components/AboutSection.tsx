@@ -29,7 +29,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
   onNavigateSection,
   onOpenExternalUrl,
 }) => {
-  const [appVersion, setAppVersion] = useState<string>("0.77.2");
+  const [appVersion, setAppVersion] = useState<string>("0.77.3");
 
   const [authorInfo, setAuthorInfo] = useState<AuthorInfo>(() => {
     try {
