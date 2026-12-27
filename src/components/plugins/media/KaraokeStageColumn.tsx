@@ -209,8 +209,10 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
 
   return (
     <div
-      className={`relative flex h-full min-h-0 min-w-0 flex-col justify-between overflow-hidden p-2.5 ${
-        transparentSurface ? "" : "wdi-accent-card rounded-2xl"
+      className={`relative flex h-full min-h-0 min-w-0 flex-col justify-between overflow-hidden ${
+        transparentSurface
+          ? "py-2.5 pl-1.5 pr-2.5"
+          : "wdi-accent-card rounded-2xl p-2.5"
       }`}
     >
       {!hideAmbientBackdrop && dynamicMediaBackground && ambientCover && (

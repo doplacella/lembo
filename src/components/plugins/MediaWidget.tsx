@@ -640,7 +640,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
         )
       )}
 
-      <div className="relative z-10 grid h-64 min-h-0 w-full grid-cols-[minmax(232px,0.74fr)_auto_minmax(0,1.26fr)] items-stretch gap-2">
+      <div className="relative z-10 grid h-64 min-h-0 w-full grid-cols-[minmax(236px,0.78fr)_auto_minmax(0,1.22fr)] items-stretch gap-0">
         {/* COLONNA SINISTRA: Player fisso */}
         <MediaPlayerColumn
           media={activeMediaForColumn}
@@ -932,7 +932,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
         </div>
 
         {/* COLONNA DESTRA: Karaoke / Coda locale / Web Radio */}
-        <div className={`min-w-0 min-h-0 h-full ${rightView === "lyrics" ? "" : "p-2.5"}`}>
+        <div className={`min-w-0 min-h-0 h-full ${rightView === "lyrics" ? "" : "py-1.5 pl-0.5 pr-1"}`}>
           {rightView === "radio" ? (
             <WebRadioColumn
               radioStations={radioStations}

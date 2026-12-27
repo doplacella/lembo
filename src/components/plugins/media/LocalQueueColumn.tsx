@@ -251,7 +251,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
       }`}
     >
       {isDragOver && items.length > 0 && (
-        <div className="shrink-0 rounded-lg bg-sky-500/15 px-2 py-1 text-center text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+        <div className="mx-1 mt-1 shrink-0 rounded-lg bg-sky-500/15 px-2 py-1 text-center text-[10px] font-semibold text-sky-700 dark:text-sky-300">
           Rilascia qui file o cartelle audio
         </div>
       )}
@@ -259,7 +259,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
       {/* Lista tracce o stato vuoto con dropzone */}
       {items.length === 0 ? (
         <div
-          className={`flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-3 text-center transition ${
+          className={`mx-1 my-1 flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-3 text-center transition ${
             isDragOver
               ? "border-sky-500/75 bg-sky-500/10"
               : "border-black/15 bg-black/2 dark:border-white/15 dark:bg-white/3"
@@ -277,7 +277,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
       ) : (
         <div
           ref={listRef}
-          className="min-h-0 flex-1 space-y-1 overflow-y-auto py-1 pl-1.5 pr-1.5"
+          className="min-h-0 flex-1 space-y-1 overflow-y-auto py-1 pl-1 pr-1.5"
         >
           {displayedItems.map((track) => {
             const isSelected = track.id === activeTrackId;
@@ -389,7 +389,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
       {/* Banner errori o avvisi */}
       {bannerText && (
         <div
-          className={`flex shrink-0 items-center justify-between gap-1.5 rounded-xl border px-2 py-1 text-[9.5px] font-medium leading-snug ${
+          className={`mx-1 mb-1 flex shrink-0 items-center justify-between gap-1.5 rounded-xl border px-2 py-1 text-[9.5px] font-medium leading-snug ${
             errorMsg
               ? "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300"
               : "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300"

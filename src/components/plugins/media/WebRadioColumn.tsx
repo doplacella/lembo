@@ -33,7 +33,7 @@ export const WebRadioColumn: React.FC<WebRadioColumnProps> = ({
 
   if (radioStations.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center rounded-xl bg-black/3 px-3 py-5 text-center text-[11px] opacity-70 dark:bg-white/4">
+      <div className="m-1 flex h-full items-center justify-center rounded-xl bg-black/3 px-3 py-5 text-center text-[11px] opacity-70 dark:bg-white/4">
         Nessuna stazione abilitata. Configurale da Impostazioni → Radio.
       </div>
     );
@@ -41,7 +41,7 @@ export const WebRadioColumn: React.FC<WebRadioColumnProps> = ({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-1.5">
-      <div className="grid min-h-0 flex-1 content-start grid-cols-4 gap-1.5 overflow-y-auto p-0.5 pr-1">
+      <div className="grid min-h-0 flex-1 content-start grid-cols-4 gap-1.5 overflow-y-auto py-1 pl-1 pr-1.5">
         {radioStations.map((st) => {
           const isSelected = radioActiveStation?.id === st.id;
           const isLive = isSelected && radioIsPlaying;
@@ -106,7 +106,7 @@ export const WebRadioColumn: React.FC<WebRadioColumnProps> = ({
       {radioError && (
         <div
           title={radioError}
-          className="shrink-0 line-clamp-2 wrap-break-word rounded-xl border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-[10px] font-medium leading-snug text-rose-700 dark:text-rose-300"
+          className="mx-1 mb-1 shrink-0 line-clamp-2 wrap-break-word rounded-xl border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-[10px] font-medium leading-snug text-rose-700 dark:text-rose-300"
         >
           {radioError}
         </div>
