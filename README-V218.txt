@@ -9,7 +9,7 @@ Ordine di estrazione consigliato (in C:\Dev):
    (lib.rs incluso in questa patch contiene gia' `mod secure_store;`, quindi
     non sovrascrive ne' perde la patch DPAPI).
 
-File inclusi (12):
+File inclusi (19 — pacchetto completo DPAPI + Media locali + pulizia intestazioni UI):
 - [NEW] src-tauri/src/plugins/local_media.rs
     Playlist persistente (local_media_playlist.json, avvio silenzioso in pausa,
     pulizia file rimossi), scansione ricorsiva cartelle, parser ID3v2.3/v2.4
@@ -40,8 +40,8 @@ Invariati (non inclusi in questa patch):
 - Cargo.toml, Cargo.lock, package.json, package-lock.json
 - webradio.rs, smtc.rs, MediaPlayerColumn.tsx, IslandExpandedPanel.tsx,
   UltraCompactPills.tsx, AppxManifest.xml
-- NotesWidget.tsx / CalendarWidget.tsx (non presenti nei file allegati:
-  inviarli separatamente per rimuovere le etichette "NOTE & TO-DO" e "Calendario")
+- (Inclusi invece in questa versione completa: NotesWidget.tsx senza "Note & To-Do"
+  e CalendarWidget.tsx senza titolo "Calendario" nell'intestazione)
 
 Verifica consigliata su Windows (dentro C:\Dev\win-dynamic-island):
   npm run typecheck
@@ -54,3 +54,10 @@ Conteggi Rust attesi (con DPAPI + v218):
   - Comandi generate_handler!: 175 univoci (165 + 10)
   - Test Rust --lib: 145 (v217) + 4 (secure_store) + 6 (local_media) = 155
   - Test frontend: +5 rispetto al totale precedente (localMedia.test.mjs)
+
+Pulizia intestazioni UI inclusa:
+- [MOD] src/components/plugins/NotesWidget.tsx (rimossa etichetta "Note & To-Do";
+  riga intestazione resa condizionale quando vuota per evitare spazio inutile)
+- [MOD] src/components/plugins/CalendarWidget.tsx (rimosso titolo "Calendario"
+  nell'intestazione; invariati aria-label/label dei campi filtro e form evento)
+  (FocusWidget.tsx non richiede modifiche: contiene solo un commento JSX)

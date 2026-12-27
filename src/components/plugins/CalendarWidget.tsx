@@ -498,12 +498,9 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
       onClick={(e) => e.stopPropagation()}
       className="flex flex-col px-1.5 pb-0 pt-0.5"
     >
-      {/* INTESTAZIONE MINIMALE: titolo, pillola Oggi, mese/anno e icone vista/ricerca */}
+      {/* INTESTAZIONE MINIMALE: pillola Oggi, mese/anno e icone vista/ricerca */}
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="text-[14px] font-bold tracking-tight text-zinc-950 dark:text-white">
-            Calendario
-          </span>
           <button
             type="button"
             onClick={resetToToday}

@@ -92,42 +92,51 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
       onClick={(e) => e.stopPropagation()}
       className="flex h-full min-w-0 flex-col justify-between border-r wdi-accent-divider pr-3"
     >
-      <div className="flex items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
-            Note & To-Do
-          </span>
-          {pendingTodosCount > 0 && (
-            <span className="shrink-0 rounded wdi-accent-chip px-1.5 py-0.2 text-[10px] font-bold tabular-nums">
-              {pendingTodosCount}
-            </span>
-          )}
-        </div>
+      {(pendingTodosCount > 0 || visibleItems.length > 0 || completedCount > 0) && (
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {pendingTodosCount > 0 && (
+              <span
+                title={`${pendingTodosCount} attività da completare`}
+                className="shrink-0 rounded wdi-accent-chip px-1.5 py-0.2 text-[10px] font-bold tabular-nums"
+              >
+                {pendingTodosCount}
+              </span>
+            )}
+          </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {visibleItems.length > 0 && (
-            <button
-              type="button"
-              onClick={handleCopyList}
-              title="Copia elenco negli appunti"
-              className="rounded-lg bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold opacity-80 transition hover:opacity-100 dark:bg-white/10 cursor-pointer"
-            >
-              {copiedList ? "Copiato!" : "Copia"}
-            </button>
-          )}
-          {completedCount > 0 && (
-            <button
-              type="button"
-              onClick={onClearCompleted}
-              className="rounded-lg px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 opacity-80 transition hover:bg-rose-500/15 hover:opacity-100 dark:text-rose-400 cursor-pointer"
-            >
-              Pulisci ({completedCount})
-            </button>
-          )}
+          <div className="flex items-center gap-1 shrink-0">
+            {visibleItems.length > 0 && (
+              <button
+                type="button"
+                onClick={handleCopyList}
+                title="Copia elenco negli appunti"
+                className="rounded-lg bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold opacity-80 transition hover:opacity-100 dark:bg-white/10 cursor-pointer"
+              >
+                {copiedList ? "Copiato!" : "Copia"}
+              </button>
+            )}
+            {completedCount > 0 && (
+              <button
+                type="button"
+                onClick={onClearCompleted}
+                className="rounded-lg px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 opacity-80 transition hover:bg-rose-500/15 hover:opacity-100 dark:text-rose-400 cursor-pointer"
+              >
+                Pulisci ({completedCount})
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      <form onSubmit={handleSubmit} className="mt-1.5 flex items-center gap-1">
+      <form
+        onSubmit={handleSubmit}
+        className={`${
+          pendingTodosCount > 0 || visibleItems.length > 0 || completedCount > 0
+            ? "mt-1.5"
+            : ""
+        } flex items-center gap-1`}
+      >
         <button
           type="button"
           onClick={() => setIsTodo((v) => !v)}
