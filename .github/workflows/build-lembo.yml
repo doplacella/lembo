@@ -1,0 +1,146 @@
+name: Build Lembo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-lembo:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.1.0
+
+      - name: Locate Tauri project root
+        id: locate
+        shell: pwsh
+        run: |
+          $conf = Get-ChildItem -Recurse -Filter "tauri.conf.json" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $conf) {
+            Write-Host "::error::File tauri.conf.json non trovato nel repository!"
+            exit 1
+          }
+          $projectDir = $conf.Directory.Parent.FullName
+          "dir=$projectDir" >> $env:GITHUB_OUTPUT
+
+      - name: Check lockfiles
+        id: lockfiles
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: pwsh
+        run: |
+          $hasNpm = Test-Path "package-lock.json"
+          $hasCargo = Test-Path "src-tauri/Cargo.lock"
+          "has_npm_lock=$($hasNpm.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "has_cargo_lock=$($hasCargo.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          if (-not $hasNpm) {
+            Write-Host "::warning::package-lock.json non presente nel repository: fallback a npm install. Scarica l'artifact lembo-lockfiles (o esegui scripts/generate-lockfiles.ps1) e committalo per usare npm ci."
+          }
+          if (-not $hasCargo) {
+            Write-Host "::warning::src-tauri/Cargo.lock non presente nel repository: i comandi Cargo non useranno --locked. Scarica l'artifact lembo-lockfiles (o esegui scripts/generate-lockfiles.ps1) e committalo."
+          }
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6.5.0
+        with:
+          node-version: 22
+
+      - name: Install frontend dependencies
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: pwsh
+        run: |
+          if ("${{ steps.lockfiles.outputs.has_npm_lock }}" -eq "true") {
+            npm ci
+          } else {
+            npm install
+          }
+
+      - name: TypeScript typecheck
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: npm run typecheck
+
+      - name: Frontend unit tests
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: npm test
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: src-tauri
+
+      - name: Verify Rust lockfile
+        if: ${{ steps.lockfiles.outputs.has_cargo_lock == 'true' }}
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: cargo fetch --manifest-path src-tauri/Cargo.toml --locked
+
+      - name: Rust format check (advisory)
+        working-directory: ${{ steps.locate.outputs.dir }}
+        continue-on-error: true
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+
+      - name: Rust unit tests
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: pwsh
+        run: |
+          if ("${{ steps.lockfiles.outputs.has_cargo_lock }}" -eq "true") {
+            cargo test --manifest-path src-tauri/Cargo.toml --lib --locked
+          } else {
+            cargo test --manifest-path src-tauri/Cargo.toml --lib
+          }
+
+      - name: Rust Clippy (strict)
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: pwsh
+        run: |
+          if ("${{ steps.lockfiles.outputs.has_cargo_lock }}" -eq "true") {
+            cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+          } else {
+            cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          }
+
+      - name: Build Tauri Windows app
+        working-directory: ${{ steps.locate.outputs.dir }}
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: npm run tauri build
+
+      - name: Stage generated lockfiles (when missing from repo)
+        if: ${{ steps.lockfiles.outputs.has_npm_lock != 'true' || steps.lockfiles.outputs.has_cargo_lock != 'true' }}
+        working-directory: ${{ steps.locate.outputs.dir }}
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "lembo-lockfiles"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          if (Test-Path "package-lock.json") {
+            Copy-Item "package-lock.json" (Join-Path $stage "package-lock.json") -Force
+          }
+          if (Test-Path "src-tauri/Cargo.lock") {
+            New-Item -ItemType Directory -Force -Path (Join-Path $stage "src-tauri") | Out-Null
+            Copy-Item "src-tauri/Cargo.lock" (Join-Path $stage "src-tauri/Cargo.lock") -Force
+          }
+
+      - name: Upload generated lockfiles
+        if: ${{ steps.lockfiles.outputs.has_npm_lock != 'true' || steps.lockfiles.outputs.has_cargo_lock != 'true' }}
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: lembo-lockfiles
+          path: ${{ runner.temp }}/lembo-lockfiles
+          if-no-files-found: warn
+
+      - name: Upload Windows executable and installers
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: lembo-windows-x64
+          path: |
+            **/src-tauri/target/release/win-dynamic-island.exe
+            **/src-tauri/target/release/bundle/msi/*.msi
+            **/src-tauri/target/release/bundle/nsis/*.exe

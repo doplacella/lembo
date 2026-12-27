@@ -57,7 +57,7 @@
      - Righe `1476-1495`: estendere `framesAtTarget < 3` -> `framesAtTarget < 12` e aggiungere `activePlugin` alle dipendenze di `syncGeometry`.
      - Riga `2061`: tornare a `className="w-full overflow-hidden rounded-b-[28px]"` (rimuovere `flex justify-center`).
 2. **Rust format check (advisory CI):** eseguire in locale `cargo fmt --manifest-path src-tauri/Cargo.toml` e committare `src-tauri/src`.
-3. **CI GitHub Actions (`actions.lock`):** mantenere allineati i tag in `.github/workflows/build-windows.yml` con `.github/workflows/actions.lock` (le versioni in `actions.lock` erano `@v6.1.0`, `@v6.5.0`, `@v6.0.0`, `@v2.9.3` contro i tag mobili `@v6`/`@v2` del workflow; inoltre controllare l'indentazione YAML sotto `workflows:`).
+3. **CI GitHub Actions (`actions.lock`):** mantenere allineati i tag in `.github/workflows/build-lembo.yml` con `.github/workflows/actions.lock` (le versioni in `actions.lock` erano `@v6.1.0`, `@v6.5.0`, `@v6.0.0`, `@v2.9.3` contro i tag mobili `@v6`/`@v2` del workflow; inoltre controllare l'indentazione YAML sotto `workflows:`).
 4. **Build CI & Google Secrets:** ricordare di aggiornare `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` nei *Repository secrets* su GitHub prima di affidarsi a nuove build CI.
 5. **Backlog opzionale (non avviato):** pulsante `⤢` per calendario esteso (`Events | Reminders`), Launcher personalizzabile con app esterne, dock pill flottante opzionale sotto il pannello espanso, verifica `out.push_str(&format!(...))` preesistente in `webradio.rs:121`.
 

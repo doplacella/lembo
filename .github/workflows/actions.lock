@@ -3,7 +3,7 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
-    '.github/workflows/build-windows.yml':
+    '.github/workflows/build-lembo.yml':
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-node@v6.5.0'
         - 'actions/upload-artifact@v6.0.0'
