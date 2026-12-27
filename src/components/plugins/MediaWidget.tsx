@@ -16,9 +16,9 @@ import { KaraokeStageColumn } from "./media/KaraokeStageColumn";
 import { WebRadioColumn } from "./media/WebRadioColumn";
 import { LocalQueueColumn } from "./media/LocalQueueColumn";
 
-type MediaViewMode = "player" | "queue" | "radio";
+type MediaRightView = "lyrics" | "queue" | "radio";
 type ActiveSourceMode = "local" | "radio" | "smtc" | "idle";
-const VIEW_ORDER: readonly MediaViewMode[] = ["player", "queue", "radio"];
+const RIGHT_VIEW_ORDER: readonly MediaRightView[] = ["lyrics", "queue", "radio"];
 const LAST_MEDIA_VIEW_KEY = "wdi_media_last_view_v1";
 const MEDIA_VIEW_WHEEL_THRESHOLD = 20;
 const MEDIA_VIEW_WHEEL_COOLDOWN_MS = 300;
@@ -121,17 +121,72 @@ interface MediaExpandedCardProps {
   localMedia?: LocalMediaController;
 }
 
+const RightViewIcon: React.FC<{ view: MediaRightView }> = ({ view }) => {
+  if (view === "lyrics") {
+    return (
+      <svg
+        className="h-3.5 w-3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        viewBox="0 0 24 24"
+      >
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h12M4 11h9M4 16h7" />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M17 18V9l4-1v8"
+        />
+        <circle cx="15.5" cy="18" r="1.5" />
+      </svg>
+    );
+  }
+  if (view === "queue") {
+    return (
+      <svg
+        className="h-3.5 w-3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        viewBox="0 0 24 24"
+      >
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M18 15v6M21 18h-6" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      className="h-3.5 w-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      viewBox="0 0 24 24"
+    >
+      <circle cx="12" cy="12" r="2" />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"
+      />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"
+      />
+    </svg>
+  );
+};
+
 export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   media,
   lyrics,
   livePositionMs,
-  showLyrics,
   karaokeHighlightMode = "fill",
   karaokeFontSize = "md",
   lyricsOffsetMs = 0,
   dynamicMediaBackground = true,
   animationsEnabled = true,
-  onToggleLyrics,
   isShuffleActive = null,
   onToggleShuffle,
   onStopMedia,
@@ -167,11 +222,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   const isRadioLive = radioIsPlaying || radioIsBuffering;
   const isMediaLive = Boolean(media?.isPlaying);
   const hasLocalTrack = Boolean(localMedia?.activeTrack);
-  const setLocalLyricsEnabled = localMedia?.setLyricsEnabled;
-
-  useEffect(() => {
-    setLocalLyricsEnabled?.(showLyrics);
-  }, [setLocalLyricsEnabled, showLyrics]);
 
   const [preferredSource, setPreferredSource] = useState<
     "local" | "radio" | "smtc" | null
@@ -179,18 +229,32 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   const [sourceMenuOpen, setSourceMenuOpen] = useState<boolean>(false);
   const sourceMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const [activeView, setActiveView] = useState<MediaViewMode>(() => {
-    if (isLocalLive || isRadioLive || isMediaLive) return "player";
+  const [rightView, setRightView] = useState<MediaRightView>(() => {
     try {
       const saved = localStorage.getItem(LAST_MEDIA_VIEW_KEY);
-      if (saved === "radio" || saved === "queue") return saved;
-      return "player";
+      if (saved === "radio" || (saved === "queue" && Boolean(localMedia))) {
+        return saved;
+      }
+      return "lyrics";
     } catch {
-      return "player";
+      return "lyrics";
     }
   });
 
-  // Quando parte una sorgente esterna o locale torna alla vista Player (con pausa reciproca)
+  // Se localMedia non è disponibile mentre era selezionata la coda, ripiega su Karaoke
+  useEffect(() => {
+    if (rightView === "queue" && !localMedia) {
+      setRightView("lyrics");
+    }
+  }, [rightView, localMedia]);
+
+  // Attiva la ricerca testi locali solo quando la vista destra è Karaoke
+  const setLocalLyricsEnabled = localMedia?.setLyricsEnabled;
+  useEffect(() => {
+    setLocalLyricsEnabled?.(rightView === "lyrics");
+  }, [setLocalLyricsEnabled, rightView]);
+
+  // Quando parte una sorgente esterna o locale passa alla vista Karaoke nella colonna destra
   const prevMediaLiveRef = useRef(isMediaLive);
   const prevLocalLiveRef = useRef(isLocalLive);
   useEffect(() => {
@@ -199,7 +263,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
     if (!wasMedia && isMediaLive) {
       localMedia?.pauseForOtherSource();
       setPreferredSource("smtc");
-      setActiveView("player");
+      setRightView("lyrics");
     }
   }, [isMediaLive, localMedia]);
 
@@ -208,7 +272,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
     prevLocalLiveRef.current = isLocalLive;
     if (!wasLocal && isLocalLive) {
       setPreferredSource("local");
-      setActiveView("player");
+      setRightView("lyrics");
     }
   }, [isLocalLive]);
 
@@ -258,6 +322,10 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   const showLocalInPlayer = activeSource === "local" && Boolean(localMedia);
   const showRadioInPlayer = activeSource === "radio" && Boolean(radioActiveStation);
 
+  const availableViews: readonly MediaRightView[] = localMedia
+    ? RIGHT_VIEW_ORDER
+    : (["lyrics", "radio"] as const);
+
   const wheelAccumRef = useRef<number>(0);
   const wheelCooldownUntilRef = useRef<number>(0);
   const wheelResetTimerRef = useRef<number | null>(null);
@@ -270,8 +338,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
     };
   }, []);
 
-  const switchView = (next: MediaViewMode) => {
-    setActiveView(next);
+  const switchRightView = (next: MediaRightView) => {
+    setRightView(next);
     setSourceMenuOpen(false);
     try {
       localStorage.setItem(LAST_MEDIA_VIEW_KEY, next);
@@ -280,11 +348,11 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
     }
   };
 
-  const handlePillWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+  const handleRailWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     const scale = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 360 : 1;
-    const dx = e.deltaX * scale;
     const dy = normalizeWheelDeltaY(e);
-    const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+    const dx = e.deltaX * scale;
+    const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
     if (delta === 0) return;
 
     e.stopPropagation();
@@ -314,9 +382,9 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
       const dir = wheelAccumRef.current > 0 ? 1 : -1;
       wheelAccumRef.current = 0;
       wheelCooldownUntilRef.current = nowMs + MEDIA_VIEW_WHEEL_COOLDOWN_MS;
-      const idx = VIEW_ORDER.indexOf(activeView);
-      const nextIdx = (idx + dir + VIEW_ORDER.length) % VIEW_ORDER.length;
-      switchView(VIEW_ORDER[nextIdx]);
+      const idx = Math.max(0, availableViews.indexOf(rightView));
+      const nextIdx = (idx + dir + availableViews.length) % availableViews.length;
+      switchRightView(availableViews[nextIdx]);
     }
   };
 
@@ -399,190 +467,403 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="relative flex flex-col gap-1.5"
+      className="relative"
     >
-      <div className="relative h-54 min-h-0 w-full">
-        {activeView === "radio" ? (
-          <WebRadioColumn
-            radioStations={radioStations}
-            radioActiveStation={radioActiveStation}
-            radioIsPlaying={radioIsPlaying}
-            radioIsBuffering={radioIsBuffering}
-            radioError={radioError}
-            radioNowPlaying={radioNowPlaying}
-            onSelectRadioStation={(station) => {
-              setPreferredSource("radio");
-              onSelectRadioStation(station);
-            }}
-            onStopRadio={onStopRadio}
-          />
-        ) : activeView === "queue" && localMedia ? (
-          <LocalQueueColumn
-            items={localMedia.items}
-            activeTrackId={localMedia.activeTrack?.id ?? null}
-            isPlaying={localMedia.isPlaying}
-            shuffle={localMedia.shuffle}
-            repeatMode={localMedia.repeatMode}
-            errorMsg={localMedia.errorMsg}
-            noticeMsg={localMedia.noticeMsg}
-            unsupportedPath={localMedia.unsupportedPath}
-            getCoverUrl={localMedia.getCoverUrl}
-            onPlayTrack={(id) => {
-              setPreferredSource("local");
-              localMedia.playTrackById(id, 0);
-            }}
-            onPickFiles={() => {
-              setPreferredSource("local");
-              void localMedia.pickFiles();
-            }}
-            onPickFolder={() => {
-              setPreferredSource("local");
-              void localMedia.pickFolder();
-            }}
-            onToggleShuffle={localMedia.toggleShuffle}
-            onCycleRepeat={localMedia.cycleRepeat}
-            onMoveTrack={localMedia.moveTrack}
-            onRemoveTrack={localMedia.removeTrack}
-            onClearPlaylist={localMedia.clearPlaylist}
-            onOpenExternal={localMedia.openExternal}
-            onDismissNotice={localMedia.dismissNotice}
-          />
-        ) : (
+      <div className="relative grid h-54 min-h-0 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2">
+        {/* COLONNA SINISTRA: Player fisso */}
+        <MediaPlayerColumn
+          media={activeMediaForColumn}
+          leftCardTitle={leftCardTitle}
+          subtitleText={subtitleText}
+          durationMs={durationMs}
+          elapsedSec={elapsedSec}
+          remainingSec={remainingSec}
+          progressPct={progressPct}
+          showLyrics={rightView === "lyrics"}
+          dynamicMediaBackground={dynamicMediaBackground}
+          animationsEnabled={animationsEnabled}
+          isRadioMode={showRadioInPlayer}
+          radioStation={showRadioInPlayer ? radioActiveStation : null}
+          radioIsPlaying={radioIsPlaying}
+          radioIsBuffering={radioIsBuffering}
+          radioNowPlaying={radioNowPlaying}
+          radioError={radioError}
+          radioIsFinite={showRadioInPlayer && radioIsFinite}
+          radioPositionMs={radioPositionMs}
+          radioDurationMs={radioDurationMs}
+          radioCanSeek={showRadioInPlayer && radioCanSeek}
+          onSeekRadioMs={onSeekRadioMs}
+          isShuffleActive={
+            showLocalInPlayer ? localMedia?.shuffle ?? false : isShuffleActive
+          }
+          canShuffleRadio={radioStations.length >= 2}
+          onToggleShuffle={
+            showLocalInPlayer ? localMedia?.toggleShuffle : onToggleShuffle
+          }
+          onShuffleRadio={onShuffleRadioStation}
+          onStop={showLocalInPlayer ? localMedia?.stopPlayback : onStopMedia}
+          onStopRadio={onStopRadio}
+          onToggleLyrics={() => switchRightView("lyrics")}
+          onTogglePlayPause={
+            showLocalInPlayer && localMedia
+              ? localMedia.togglePlayPause
+              : showRadioInPlayer && onTogglePlayPauseRadio
+              ? () => {
+                  if (!isRadioLive) localMedia?.pauseForOtherSource();
+                  onTogglePlayPauseRadio();
+                }
+              : () => {
+                  if (!isMediaLive) localMedia?.pauseForOtherSource();
+                  onTogglePlayPause();
+                }
+          }
+          onNext={
+            showLocalInPlayer && localMedia
+              ? localMedia.nextTrack
+              : showRadioInPlayer &&
+                radioIsFinite &&
+                radioCanSeek &&
+                onSeekRadioMs
+              ? () =>
+                  onSeekRadioMs(
+                    radioDurationMs > 0
+                      ? Math.min(radioDurationMs, radioPositionMs + 10_000)
+                      : radioPositionMs + 10_000
+                  )
+              : showRadioInPlayer && onSkipRadioStation
+              ? () => onSkipRadioStation(1)
+              : onNext
+          }
+          onPrev={
+            showLocalInPlayer && localMedia
+              ? localMedia.prevTrack
+              : showRadioInPlayer &&
+                radioIsFinite &&
+                radioCanSeek &&
+                onSeekRadioMs
+              ? () => onSeekRadioMs(Math.max(0, radioPositionMs - 10_000))
+              : showRadioInPlayer && onSkipRadioStation
+              ? () => onSkipRadioStation(-1)
+              : onPrev
+          }
+          onSeekMs={
+            showLocalInPlayer && localMedia ? localMedia.seekToMs : onSeekMs
+          }
+        />
+
+        {/* COLONNA CENTRALE VERTICALE: sorgente, switch viste (Karaoke / Coda / Radio), apri file */}
+        <div
+          onWheel={handleRailWheel}
+          className="relative flex w-8 shrink-0 flex-col items-center justify-between border-x border-black/6 py-1 dark:border-white/8"
+        >
+          {/* Alto: menu sorgente compatto */}
+          <div ref={sourceMenuRef} className="relative flex items-center justify-center">
+            {localMedia && (
+              <>
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={sourceMenuOpen}
+                  aria-label={`Sorgente attiva: ${sourceChipLabel}`}
+                  title={`Sorgente: ${sourceChipLabel} (clicca per opzioni)`}
+                  onClick={() => setSourceMenuOpen((prev) => !prev)}
+                  className={`relative flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
+                    sourceMenuOpen
+                      ? "wdi-accent-soft wdi-accent-text"
+                      : "text-zinc-500 opacity-75 hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10"
+                  }`}
+                >
+                  <svg
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    viewBox="0 0 24 24"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    <circle cx="8" cy="6" r="1.5" fill="currentColor" stroke="none" />
+                    <circle cx="16" cy="12" r="1.5" fill="currentColor" stroke="none" />
+                    <circle cx="10" cy="18" r="1.5" fill="currentColor" stroke="none" />
+                  </svg>
+                  {activeSource !== "idle" && (
+                    <span
+                      className={`pointer-events-none absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full ${
+                        activeSource === "local"
+                          ? "bg-emerald-500"
+                          : activeSource === "radio"
+                          ? "bg-rose-500"
+                          : "bg-sky-500"
+                      }`}
+                    />
+                  )}
+                </button>
+
+                {sourceMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute top-0 left-9 z-40 w-48 space-y-0.5 rounded-xl border border-black/10 bg-white/95 p-1 shadow-xl backdrop-blur-md dark:border-white/12 dark:bg-zinc-900/95"
+                  >
+                    <div className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider opacity-55">
+                      {`Sorgente: ${sourceChipLabel}`}
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setSourceMenuOpen(false);
+                        setPreferredSource("local");
+                        void localMedia.pickFiles();
+                      }}
+                      className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
+                    >
+                      <span>Apri file audio…</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setSourceMenuOpen(false);
+                        setPreferredSource("local");
+                        void localMedia.pickFolder();
+                      }}
+                      className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
+                    >
+                      <span>Apri cartella…</span>
+                    </button>
+
+                    {localMedia.items.length > 0 && (
+                      <>
+                        <div className="my-0.5 h-px bg-black/8 dark:bg-white/10" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            localMedia.cycleRepeat();
+                          }}
+                          className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
+                        >
+                          <span>Ripetizione</span>
+                          <span className="text-[9.5px] opacity-65">
+                            {formatRepeatModeLabel(localMedia.repeatMode)}
+                          </span>
+                        </button>
+                      </>
+                    )}
+
+                    {(localMedia.activeTrack || localMedia.unsupportedPath) && (
+                      <>
+                        <div className="my-0.5 h-px bg-black/8 dark:bg-white/10" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setSourceMenuOpen(false);
+                            localMedia.openExternal(
+                              localMedia.unsupportedPath ??
+                                localMedia.activeTrack?.filePath
+                            );
+                          }}
+                          className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
+                        >
+                          <span>Apri con app esterna</span>
+                          <span className="text-[9.5px] opacity-60">↗</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Centro: 3 icone verticali per la colonna destra (Karaoke / Coda locale / Web Radio) */}
           <div
-            className={`grid h-full min-h-0 items-stretch gap-2.5 ${
-              showLyrics ? "grid-cols-2" : "grid-cols-1"
-            }`}
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label="Sezione colonna destra Media Player"
+            title="Scorri con la rotellina o clicca per cambiare sezione (Karaoke / Coda locale / Web Radio)"
+            className="flex flex-col items-center gap-1.5"
           >
-            <MediaPlayerColumn
-              media={activeMediaForColumn}
-              leftCardTitle={leftCardTitle}
-              subtitleText={subtitleText}
-              durationMs={durationMs}
-              elapsedSec={elapsedSec}
-              remainingSec={remainingSec}
-              progressPct={progressPct}
-              showLyrics={showLyrics}
-              dynamicMediaBackground={dynamicMediaBackground}
-              animationsEnabled={animationsEnabled}
-              isRadioMode={showRadioInPlayer}
-              radioStation={showRadioInPlayer ? radioActiveStation : null}
+            {availableViews.map((view) => {
+              const isActive = rightView === view;
+              const isRadioDotLive =
+                view === "radio" && isRadioLive && !isActive;
+              const isLocalDotLive =
+                view === "queue" && isLocalLive && !isActive;
+              const showQueueAlert = view === "queue" && hasLocalAlert;
+              const label =
+                view === "lyrics"
+                  ? "Karaoke / Testi"
+                  : view === "queue"
+                  ? `Coda locale (${localMedia?.items.length ?? 0})`
+                  : "Web Radio";
+              return (
+                <button
+                  key={view}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={label}
+                  title={
+                    showQueueAlert
+                      ? `${label} · ${localMedia?.errorMsg || localMedia?.noticeMsg}`
+                      : label
+                  }
+                  onClick={() => switchRightView(view)}
+                  className={`relative flex h-7 w-7 items-center justify-center rounded-lg ${
+                    animationsEnabled ? "transition" : ""
+                  } cursor-pointer ${
+                    isActive
+                      ? "wdi-accent-soft wdi-accent-text"
+                      : "text-zinc-500 opacity-75 hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10"
+                  }`}
+                >
+                  <RightViewIcon view={view} />
+                  {showQueueAlert && (
+                    <span
+                      className={`pointer-events-none absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full ${
+                        localMedia?.errorMsg ? "bg-rose-500" : "bg-amber-500"
+                      }`}
+                    />
+                  )}
+                  {isRadioDotLive && (
+                    <span className="pointer-events-none absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
+                  )}
+                  {isLocalDotLive && (
+                    <span className="pointer-events-none absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Basso: icona folder per aprire file audio (selezione multipla) */}
+          <div className="flex items-center justify-center">
+            {localMedia && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPreferredSource("local");
+                  void localMedia.pickFiles();
+                }}
+                title="Apri file audio locali (selezione multipla)"
+                aria-label="Apri file audio locali (selezione multipla)"
+                className="flex h-6.5 w-6.5 items-center justify-center rounded-lg text-zinc-500 opacity-75 transition hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer"
+              >
+                <svg
+                  className="h-3.5 w-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
+                  />
+                </svg>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* COLONNA DESTRA: Karaoke / Coda locale / Web Radio */}
+        <div className="min-w-0 min-h-0 h-full">
+          {rightView === "radio" ? (
+            <WebRadioColumn
+              radioStations={radioStations}
+              radioActiveStation={radioActiveStation}
               radioIsPlaying={radioIsPlaying}
               radioIsBuffering={radioIsBuffering}
-              radioNowPlaying={radioNowPlaying}
               radioError={radioError}
-              radioIsFinite={showRadioInPlayer && radioIsFinite}
-              radioPositionMs={radioPositionMs}
-              radioDurationMs={radioDurationMs}
-              radioCanSeek={showRadioInPlayer && radioCanSeek}
-              onSeekRadioMs={onSeekRadioMs}
-              isShuffleActive={
-                showLocalInPlayer ? localMedia?.shuffle ?? false : isShuffleActive
-              }
-              canShuffleRadio={radioStations.length >= 2}
-              onToggleShuffle={
-                showLocalInPlayer ? localMedia?.toggleShuffle : onToggleShuffle
-              }
-              onShuffleRadio={onShuffleRadioStation}
-              onStop={showLocalInPlayer ? localMedia?.stopPlayback : onStopMedia}
+              radioNowPlaying={radioNowPlaying}
+              onSelectRadioStation={(station) => {
+                setPreferredSource("radio");
+                onSelectRadioStation(station);
+              }}
               onStopRadio={onStopRadio}
-              onToggleLyrics={onToggleLyrics}
-              onTogglePlayPause={
+            />
+          ) : rightView === "queue" && localMedia ? (
+            <LocalQueueColumn
+              items={localMedia.items}
+              activeTrackId={localMedia.activeTrack?.id ?? null}
+              isPlaying={localMedia.isPlaying}
+              shuffle={localMedia.shuffle}
+              repeatMode={localMedia.repeatMode}
+              errorMsg={localMedia.errorMsg}
+              noticeMsg={localMedia.noticeMsg}
+              unsupportedPath={localMedia.unsupportedPath}
+              getCoverUrl={localMedia.getCoverUrl}
+              onPlayTrack={(id) => {
+                setPreferredSource("local");
+                localMedia.playTrackById(id, 0);
+              }}
+              onPickFiles={() => {
+                setPreferredSource("local");
+                void localMedia.pickFiles();
+              }}
+              onPickFolder={() => {
+                setPreferredSource("local");
+                void localMedia.pickFolder();
+              }}
+              onToggleShuffle={localMedia.toggleShuffle}
+              onCycleRepeat={localMedia.cycleRepeat}
+              onMoveTrack={localMedia.moveTrack}
+              onRemoveTrack={localMedia.removeTrack}
+              onClearPlaylist={localMedia.clearPlaylist}
+              onOpenExternal={localMedia.openExternal}
+              onDismissNotice={localMedia.dismissNotice}
+            />
+          ) : (
+            <KaraokeStageColumn
+              media={showLocalInPlayer ? activeMediaForColumn : media}
+              showingRadioInLeftCard={showRadioInPlayer}
+              activeLyrics={
                 showLocalInPlayer && localMedia
-                  ? localMedia.togglePlayPause
-                  : showRadioInPlayer && onTogglePlayPauseRadio
-                  ? () => {
-                      if (!isRadioLive) localMedia?.pauseForOtherSource();
-                      onTogglePlayPauseRadio();
-                    }
-                  : () => {
-                      if (!isMediaLive) localMedia?.pauseForOtherSource();
-                      onTogglePlayPause();
-                    }
+                  ? localMedia.lyrics
+                  : showRadioInPlayer && radioLyrics
+                  ? radioLyrics
+                  : lyrics
               }
-              onNext={
-                showLocalInPlayer && localMedia
-                  ? localMedia.nextTrack
-                  : showRadioInPlayer &&
-                    radioIsFinite &&
-                    radioCanSeek &&
-                    onSeekRadioMs
-                  ? () =>
-                      onSeekRadioMs(
-                        radioDurationMs > 0
-                          ? Math.min(radioDurationMs, radioPositionMs + 10_000)
-                          : radioPositionMs + 10_000
-                      )
-                  : showRadioInPlayer && onSkipRadioStation
-                  ? () => onSkipRadioStation(1)
-                  : onNext
+              effectivePosMs={
+                showRadioInPlayer ? radioLivePositionMs : effectivePosMs
               }
-              onPrev={
-                showLocalInPlayer && localMedia
-                  ? localMedia.prevTrack
-                  : showRadioInPlayer &&
-                    radioIsFinite &&
-                    radioCanSeek &&
-                    onSeekRadioMs
-                  ? () => onSeekRadioMs(Math.max(0, radioPositionMs - 10_000))
-                  : showRadioInPlayer && onSkipRadioStation
-                  ? () => onSkipRadioStation(-1)
-                  : onPrev
+              durationMs={showRadioInPlayer ? 0 : durationMs}
+              lyricsOffsetMs={lyricsOffsetMs}
+              karaokeHighlightMode={karaokeHighlightMode}
+              karaokeFontSize={karaokeFontSize}
+              dynamicMediaBackground={dynamicMediaBackground}
+              hasKaraokeTarget={
+                showLocalInPlayer
+                  ? Boolean(activeMediaForColumn)
+                  : showRadioInPlayer
+                  ? Boolean(radioActiveStation)
+                  : Boolean(media)
               }
+              canSeekKaraokeLine={!showRadioInPlayer && durationMs > 0}
+              radioActiveStation={showRadioInPlayer ? radioActiveStation : null}
+              radioIsPlaying={showRadioInPlayer && radioIsPlaying}
+              radioIsBuffering={showRadioInPlayer && radioIsBuffering}
+              radioNowPlaying={showRadioInPlayer ? radioNowPlaying : null}
+              radioLivePositionMs={showRadioInPlayer ? radioLivePositionMs : 0}
               onSeekMs={
                 showLocalInPlayer && localMedia ? localMedia.seekToMs : onSeekMs
               }
+              onChangeOffsetMs={onChangeOffsetMs}
+              onSeekRadioLyricsMs={
+                showRadioInPlayer ? onSeekRadioLyricsMs : undefined
+              }
+              activeRetryHandler={
+                showLocalInPlayer && localMedia
+                  ? localMedia.retryLyrics
+                  : showRadioInPlayer
+                  ? onRetryRadioLyrics
+                  : onRetryLyrics
+              }
             />
-
-            {showLyrics && (
-              <KaraokeStageColumn
-                media={showLocalInPlayer ? activeMediaForColumn : media}
-                showingRadioInLeftCard={showRadioInPlayer}
-                activeLyrics={
-                  showLocalInPlayer && localMedia
-                    ? localMedia.lyrics
-                    : showRadioInPlayer && radioLyrics
-                    ? radioLyrics
-                    : lyrics
-                }
-                effectivePosMs={
-                  showRadioInPlayer ? radioLivePositionMs : effectivePosMs
-                }
-                durationMs={showRadioInPlayer ? 0 : durationMs}
-                lyricsOffsetMs={lyricsOffsetMs}
-                karaokeHighlightMode={karaokeHighlightMode}
-                karaokeFontSize={karaokeFontSize}
-                dynamicMediaBackground={dynamicMediaBackground}
-                hasKaraokeTarget={
-                  showLocalInPlayer
-                    ? Boolean(activeMediaForColumn)
-                    : showRadioInPlayer
-                    ? Boolean(radioActiveStation)
-                    : Boolean(media)
-                }
-                canSeekKaraokeLine={!showRadioInPlayer && durationMs > 0}
-                radioActiveStation={showRadioInPlayer ? radioActiveStation : null}
-                radioIsPlaying={showRadioInPlayer && radioIsPlaying}
-                radioIsBuffering={showRadioInPlayer && radioIsBuffering}
-                radioNowPlaying={showRadioInPlayer ? radioNowPlaying : null}
-                radioLivePositionMs={showRadioInPlayer ? radioLivePositionMs : 0}
-                onSeekMs={
-                  showLocalInPlayer && localMedia ? localMedia.seekToMs : onSeekMs
-                }
-                onChangeOffsetMs={onChangeOffsetMs}
-                onSeekRadioLyricsMs={
-                  showRadioInPlayer ? onSeekRadioLyricsMs : undefined
-                }
-                activeRetryHandler={
-                  showLocalInPlayer && localMedia
-                    ? localMedia.retryLyrics
-                    : showRadioInPlayer
-                    ? onRetryRadioLyrics
-                    : onRetryLyrics
-                }
-              />
-            )}
-          </div>
-        )}
+          )}
+        </div>
 
         {/* Overlay visivo Drag & Drop file o cartelle audio */}
         {localMedia?.isDragOver && (
@@ -595,204 +876,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
             </div>
           </div>
         )}
-      </div>
-
-      {/* Barra inferiore: menu Sorgente · pill-and-dot (Player | Coda | Web Radio) · azione rapida */}
-      <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2 pt-0.5">
-        <div ref={sourceMenuRef} className="relative flex items-center justify-start">
-          {localMedia && (
-            <>
-              <button
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={sourceMenuOpen}
-                onClick={() => setSourceMenuOpen((prev) => !prev)}
-                title="Scegli sorgente o apri media locali"
-                className="flex h-4.5 max-w-30 items-center gap-1 rounded-full bg-black/5 px-2 text-[9.5px] font-semibold opacity-75 transition hover:bg-black/10 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
-              >
-                <span className="truncate">{sourceChipLabel}</span>
-                <span aria-hidden="true" className="text-[8px] opacity-75">
-                  ▾
-                </span>
-              </button>
-
-              {sourceMenuOpen && (
-                <div
-                  role="menu"
-                  className="absolute bottom-6 left-0 z-40 w-48 space-y-0.5 rounded-xl border border-black/10 bg-white/95 p-1 shadow-xl backdrop-blur-md dark:border-white/12 dark:bg-zinc-900/95"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setSourceMenuOpen(false);
-                      setPreferredSource("local");
-                      void localMedia.pickFiles();
-                    }}
-                    className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
-                  >
-                    <span>Apri file audio…</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setSourceMenuOpen(false);
-                      setPreferredSource("local");
-                      void localMedia.pickFolder();
-                    }}
-                    className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
-                  >
-                    <span>Apri cartella…</span>
-                  </button>
-
-                  <div className="my-0.5 h-px bg-black/8 dark:bg-white/10" />
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => switchView("queue")}
-                    className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
-                  >
-                    <span>Coda locale</span>
-                    <span className="text-[9.5px] tabular-nums opacity-60">
-                      {localMedia.items.length}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => switchView("radio")}
-                    className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
-                  >
-                    <span>Web Radio</span>
-                    <span className="text-[9.5px] tabular-nums opacity-60">
-                      {radioStations.length}
-                    </span>
-                  </button>
-
-                  {localMedia.items.length > 0 && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        localMedia.cycleRepeat();
-                      }}
-                      className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
-                    >
-                      <span>Ripetizione</span>
-                      <span className="text-[9.5px] opacity-65">
-                        {formatRepeatModeLabel(localMedia.repeatMode)}
-                      </span>
-                    </button>
-                  )}
-
-                  {(localMedia.activeTrack || localMedia.unsupportedPath) && (
-                    <>
-                      <div className="my-0.5 h-px bg-black/8 dark:bg-white/10" />
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setSourceMenuOpen(false);
-                          localMedia.openExternal(
-                            localMedia.unsupportedPath ??
-                              localMedia.activeTrack?.filePath
-                          );
-                        }}
-                        className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
-                      >
-                        <span>Apri con app esterna</span>
-                        <span className="text-[9.5px] opacity-60">↗</span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Indicatori pill-and-dot inferiori: Player | Coda | Web Radio (clic o rotellina mouse) */}
-        <div
-          role="tablist"
-          aria-label="Modalità Media Player"
-          title="Scorri con la rotellina o clicca per cambiare sezione (Player / Coda / Web Radio)"
-          onWheel={handlePillWheel}
-          className="flex w-fit items-center justify-center gap-1 px-2"
-        >
-          {(localMedia ? VIEW_ORDER : (["player", "radio"] as const)).map(
-            (view) => {
-              const isActive = activeView === view;
-              const isRadioDotLive =
-                view === "radio" && isRadioLive && !isActive;
-              const isLocalDotLive =
-                view === "queue" && isLocalLive && !isActive;
-              const label =
-                view === "player"
-                  ? "Player"
-                  : view === "queue"
-                  ? "Coda locale"
-                  : "Web Radio";
-              return (
-                <button
-                  key={view}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={label}
-                  title={label}
-                  onClick={() => switchView(view)}
-                  className="flex h-4 items-center justify-center px-0.5 cursor-pointer"
-                >
-                  <span
-                    className={`block h-1.5 rounded-full ${
-                      animationsEnabled
-                        ? "transition-all duration-200 ease-out"
-                        : ""
-                    } ${
-                      isActive
-                        ? "w-6 wdi-accent-bg"
-                        : isRadioDotLive
-                        ? "w-1.5 animate-pulse bg-rose-500"
-                        : isLocalDotLive
-                        ? "w-1.5 animate-pulse bg-emerald-500"
-                        : "w-1.5 bg-black/22 hover:bg-black/40 dark:bg-white/28 dark:hover:bg-white/50"
-                    }`}
-                  />
-                </button>
-              );
-            }
-          )}
-        </div>
-
-        <div className="flex items-center justify-end gap-1">
-          {localMedia && hasLocalAlert && (
-            <button
-              type="button"
-              onClick={() => switchView("queue")}
-              title={localMedia.errorMsg || localMedia.noticeMsg || "Avviso coda locale"}
-              aria-label="Mostra avviso coda locale"
-              className={`h-2 w-2 rounded-full cursor-pointer ${
-                localMedia.errorMsg ? "bg-rose-500" : "bg-amber-500"
-              }`}
-            />
-          )}
-          {localMedia && (
-            <button
-              type="button"
-              onClick={() => {
-                setPreferredSource("local");
-                void localMedia.pickFiles();
-              }}
-              title="Apri file audio locali"
-              aria-label="Apri file audio locali"
-              className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-black/5 text-[11px] font-bold leading-none opacity-70 transition hover:bg-black/10 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
-            >
-              +
-            </button>
-          )}
-        </div>
       </div>
     </div>
   );

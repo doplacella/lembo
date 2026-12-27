@@ -1402,7 +1402,7 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const getTabWidth = (pluginId: PluginId): number =>
     getPluginTabWidth(
       pluginId,
-      mediaPrefs,
+      pluginId === "media" ? { ...mediaPrefs, showLyrics: true } : mediaPrefs,
       Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8)
     );
 

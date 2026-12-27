@@ -52,71 +52,160 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-1.5">
-      {/* Barra azioni compatta coda locale */}
-      <div className="flex shrink-0 items-center justify-between gap-1.5 px-0.5">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-[10.5px] font-bold uppercase tracking-wider opacity-70">
-            Coda locale
-          </span>
-          <span className="rounded-md bg-black/6 px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums opacity-75 dark:bg-white/10">
-            {items.length}
-          </span>
-        </div>
+      {/* Barra azioni compatta a icone per la colonna destra */}
+      <div className="flex shrink-0 items-center justify-between gap-1 px-0.5">
+        <span
+          title={`${items.length} brani nella coda locale`}
+          className="rounded-md bg-black/6 px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums opacity-75 dark:bg-white/10"
+        >
+          {items.length}
+        </span>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             onClick={onPickFiles}
-            title="Aggiungi file audio locali"
-            className="rounded-lg bg-black/5 px-2 py-0.5 text-[10px] font-semibold transition hover:bg-black/10 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
+            aria-label="Aggiungi file audio"
+            title="Aggiungi file audio (selezione multipla)"
+            className="flex h-6 w-6 items-center justify-center rounded-lg bg-black/5 opacity-80 transition hover:bg-black/10 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
           >
-            + File
+            <svg
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+              />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M14 2v6h6M12 12v6M9 15h6" />
+            </svg>
           </button>
+
           <button
             type="button"
             onClick={onPickFolder}
+            aria-label="Aggiungi cartella audio"
             title="Aggiungi una cartella di file audio"
-            className="rounded-lg bg-black/5 px-2 py-0.5 text-[10px] font-semibold transition hover:bg-black/10 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
+            className="flex h-6 w-6 items-center justify-center rounded-lg bg-black/5 opacity-80 transition hover:bg-black/10 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
           >
-            + Cartella
+            <svg
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
+              />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 11v6M9 14h6" />
+            </svg>
           </button>
+
           {items.length > 1 && (
             <button
               type="button"
               onClick={onToggleShuffle}
               aria-pressed={shuffle}
+              aria-label={shuffle ? "Disattiva casuale" : "Attiva casuale"}
               title={shuffle ? "Casuale attivo" : "Attiva riproduzione casuale"}
-              className={`rounded-lg px-1.5 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
+              className={`flex h-6 w-6 items-center justify-center rounded-lg transition cursor-pointer ${
                 shuffle
                   ? "wdi-accent-chip"
-                  : "bg-black/5 opacity-70 hover:opacity-100 dark:bg-white/8"
+                  : "bg-black/5 opacity-75 hover:bg-black/10 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/14"
               }`}
             >
-              Shuffle
+              <svg
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"
+                />
+              </svg>
             </button>
           )}
+
           {items.length > 0 && (
             <button
               type="button"
               onClick={onCycleRepeat}
-              title="Cambia modalità ripetizione (Off / Tutte / Singola)"
-              className={`rounded-lg px-1.5 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
+              aria-label={`Ripetizione: ${formatRepeatModeLabel(repeatMode)}`}
+              title={`Ripetizione: ${formatRepeatModeLabel(repeatMode)} (clicca per cambiare)`}
+              className={`relative flex h-6 w-6 items-center justify-center rounded-lg transition cursor-pointer ${
                 repeatMode !== "off"
                   ? "wdi-accent-chip"
-                  : "bg-black/5 opacity-70 hover:opacity-100 dark:bg-white/8"
+                  : "bg-black/5 opacity-75 hover:bg-black/10 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/14"
               }`}
             >
-              {`Rip: ${formatRepeatModeLabel(repeatMode)}`}
+              <svg
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M17 1l4 4-4 4"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 11V9a4 4 0 0 1 4-4h14"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M7 23l-4-4 4-4"
+                />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 13v2a4 4 0 0 1-4 4H3"
+                />
+              </svg>
+              {repeatMode === "one" && (
+                <span className="absolute right-0.5 bottom-0 text-[7px] font-black leading-none">
+                  1
+                </span>
+              )}
             </button>
           )}
+
           {items.length > 0 && (
             <button
               type="button"
               onClick={onClearPlaylist}
+              aria-label="Svuota la coda locale"
               title="Svuota la coda locale"
-              className="rounded-lg bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-500/20 dark:text-rose-300 cursor-pointer"
+              className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-500/10 text-rose-700 transition hover:bg-rose-500/20 dark:text-rose-300 cursor-pointer"
             >
-              Svuota
+              <svg
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"
+                />
+              </svg>
             </button>
           )}
         </div>
@@ -124,28 +213,27 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
 
       {/* Lista tracce o stato vuoto con dropzone */}
       {items.length === 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-black/15 bg-black/2 px-5 text-center dark:border-white/15 dark:bg-white/3">
-          <div className="text-[11.5px] font-semibold opacity-80">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-black/15 bg-black/2 px-3 text-center dark:border-white/15 dark:bg-white/3">
+          <div className="text-[11px] font-semibold opacity-80">
             Trascina qui file o cartelle audio
           </div>
-          <div className="text-[10px] leading-snug opacity-55">
-            MP3, WAV, M4A, AAC, OGG, Opus, FLAC, WebM · salvati tra un riavvio e
-            l&apos;altro
+          <div className="text-[9.5px] leading-snug opacity-55">
+            MP3, WAV, M4A, AAC, OGG, Opus, FLAC, WebM · salvati al riavvio
           </div>
-          <div className="mt-1 flex items-center gap-1.5">
+          <div className="mt-0.5 flex flex-wrap items-center justify-center gap-1.5">
             <button
               type="button"
               onClick={onPickFiles}
-              className="wdi-accent-solid rounded-lg px-2.5 py-1 text-[10.5px] font-semibold transition hover:opacity-90 cursor-pointer"
+              className="wdi-accent-solid rounded-lg px-2.5 py-1 text-[10px] font-semibold transition hover:opacity-90 cursor-pointer"
             >
               Apri file…
             </button>
             <button
               type="button"
               onClick={onPickFolder}
-              className="rounded-lg bg-black/6 px-2.5 py-1 text-[10.5px] font-semibold transition hover:bg-black/12 dark:bg-white/10 dark:hover:bg-white/16 cursor-pointer"
+              className="rounded-lg bg-black/6 px-2.5 py-1 text-[10px] font-semibold transition hover:bg-black/12 dark:bg-white/10 dark:hover:bg-white/16 cursor-pointer"
             >
-              Apri cartella…
+              Cartella…
             </button>
           </div>
         </div>
@@ -157,7 +245,6 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
             const coverUrl = getCoverUrl(track);
             const metaParts = [
               track.artist || "",
-              track.album || "",
               track.ext.toUpperCase(),
               formatFileSizeCompact(track.sizeBytes),
             ].filter(Boolean);
@@ -165,7 +252,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
             return (
               <div
                 key={track.id}
-                className={`group flex items-center gap-2 rounded-xl px-2 py-1.5 transition ${
+                className={`group flex items-center gap-1.5 rounded-xl px-1.5 py-1 transition ${
                   isSelected
                     ? "wdi-accent-soft wdi-accent-ring"
                     : "bg-black/3 hover:bg-black/7 dark:bg-white/4 dark:hover:bg-white/9"
@@ -174,26 +261,26 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
                 <button
                   type="button"
                   onClick={() => onPlayTrack(track.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-pointer"
                   title={`Riproduci ${track.title}`}
                 >
                   {coverUrl ? (
                     <img
                       src={coverUrl}
                       alt=""
-                      className="h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-black/10 dark:ring-white/15"
+                      className="h-7 w-7 shrink-0 rounded-lg object-cover ring-1 ring-black/10 dark:ring-white/15"
                     />
                   ) : (
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/8 text-[10px] font-bold uppercase opacity-75 dark:bg-white/10">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/8 text-[8.5px] font-bold uppercase opacity-75 dark:bg-white/10">
                       {track.ext.slice(0, 4)}
                     </span>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[11px] font-semibold leading-tight">
+                    <div className="truncate text-[10.5px] font-semibold leading-tight">
                       {track.title || track.fileName}
                     </div>
-                    <div className="mt-0.5 truncate text-[9.5px] opacity-60 leading-tight">
+                    <div className="mt-0.5 truncate text-[9px] opacity-60 leading-tight">
                       {metaParts.join(" · ")}
                     </div>
                   </div>
@@ -201,27 +288,27 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
                   {isTrackLive && (
                     <span
                       aria-hidden="true"
-                      className="flex h-3 shrink-0 items-end gap-[1.5px] pr-1"
+                      className="flex h-2.5 shrink-0 items-end gap-[1.5px] pr-0.5"
                     >
                       {[0, 0.18, 0.36].map((d, i) => (
                         <span
                           key={i}
                           style={{ animationDelay: `${d}s` }}
-                          className="wdi-eq-active wdi-accent-bg h-2.5 w-[2px] rounded-full"
+                          className="wdi-eq-active wdi-accent-bg h-2 w-[2px] rounded-full"
                         />
                       ))}
                     </span>
                   )}
                 </button>
 
-                <div className="flex shrink-0 items-center gap-0.5 opacity-70 transition group-hover:opacity-100">
+                <div className="flex shrink-0 items-center gap-0.5 opacity-65 transition group-hover:opacity-100">
                   <button
                     type="button"
                     disabled={idx === 0}
                     onClick={() => onMoveTrack(track.id, -1)}
                     aria-label="Sposta su"
                     title="Sposta su"
-                    className="rounded px-1 py-0.5 text-[10px] hover:bg-black/8 disabled:opacity-25 dark:hover:bg-white/12 cursor-pointer disabled:cursor-default"
+                    className="rounded px-0.5 py-0.5 text-[9.5px] hover:bg-black/8 disabled:opacity-25 dark:hover:bg-white/12 cursor-pointer disabled:cursor-default"
                   >
                     ↑
                   </button>
@@ -231,7 +318,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
                     onClick={() => onMoveTrack(track.id, 1)}
                     aria-label="Sposta giù"
                     title="Sposta giù"
-                    className="rounded px-1 py-0.5 text-[10px] hover:bg-black/8 disabled:opacity-25 dark:hover:bg-white/12 cursor-pointer disabled:cursor-default"
+                    className="rounded px-0.5 py-0.5 text-[9.5px] hover:bg-black/8 disabled:opacity-25 dark:hover:bg-white/12 cursor-pointer disabled:cursor-default"
                   >
                     ↓
                   </button>
@@ -240,7 +327,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
                     onClick={() => onOpenExternal(track.filePath)}
                     aria-label="Apri con app esterna"
                     title="Apri con player predefinito di Windows"
-                    className="rounded px-1 py-0.5 text-[10px] hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
+                    className="rounded px-0.5 py-0.5 text-[9.5px] hover:bg-black/8 dark:hover:bg-white/12 cursor-pointer"
                   >
                     ↗
                   </button>
@@ -249,7 +336,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
                     onClick={() => onRemoveTrack(track.id)}
                     aria-label="Rimuovi dalla coda"
                     title="Rimuovi dalla coda"
-                    className="rounded px-1 py-0.5 text-[10px] text-rose-600 hover:bg-rose-500/15 dark:text-rose-300 cursor-pointer"
+                    className="rounded px-0.5 py-0.5 text-[9.5px] text-rose-600 hover:bg-rose-500/15 dark:text-rose-300 cursor-pointer"
                   >
                     ×
                   </button>
@@ -263,7 +350,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
       {/* Banner errori o file non supportati */}
       {bannerText && (
         <div
-          className={`flex shrink-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-1 text-[10px] font-medium leading-snug ${
+          className={`flex shrink-0 items-center justify-between gap-1.5 rounded-xl border px-2 py-1 text-[9.5px] font-medium leading-snug ${
             errorMsg
               ? "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300"
               : "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300"
@@ -277,16 +364,16 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenExternal(unsupportedPath)}
-                className="rounded bg-black/8 px-1.5 py-0.5 text-[9.5px] font-semibold hover:bg-black/14 dark:bg-white/12 dark:hover:bg-white/20 cursor-pointer"
+                className="rounded bg-black/8 px-1.5 py-0.5 text-[9px] font-semibold hover:bg-black/14 dark:bg-white/12 dark:hover:bg-white/20 cursor-pointer"
               >
-                Apri esterno
+                Esterno
               </button>
             )}
             <button
               type="button"
               onClick={onDismissNotice}
               aria-label="Chiudi avviso"
-              className="rounded px-1 py-0.5 text-[10px] opacity-70 hover:opacity-100 cursor-pointer"
+              className="rounded px-0.5 py-0.5 text-[9.5px] opacity-70 hover:opacity-100 cursor-pointer"
             >
               ×
             </button>

@@ -9,7 +9,7 @@ Ordine di estrazione consigliato (in C:\Dev):
    (lib.rs incluso in questa patch contiene gia' `mod secure_store;`, quindi
     non sovrascrive ne' perde la patch DPAPI).
 
-File inclusi (19 — pacchetto completo DPAPI + Media locali + pulizia intestazioni UI):
+File inclusi (20 — pacchetto completo DPAPI + Media locali + pulizia intestazioni UI):
 - [NEW] src-tauri/src/plugins/local_media.rs
     Playlist persistente (local_media_playlist.json, avvio silenzioso in pausa,
     pulizia file rimossi), scansione ricorsiva cartelle, parser ID3v2.3/v2.4
@@ -61,3 +61,12 @@ Pulizia intestazioni UI inclusa:
 - [MOD] src/components/plugins/CalendarWidget.tsx (rimosso titolo "Calendario"
   nell'intestazione; invariati aria-label/label dei campi filtro e form evento)
   (FocusWidget.tsx non richiede modifiche: contiene solo un commento JSX)
+
+Layout verticale pannello Media (r4):
+- [MOD] MediaWidget.tsx: layout fisso Player | colonna verticale (menu sorgente,
+  icone Karaoke / Coda locale / Web Radio, folder file multipli) | vista destra
+- [MOD] WebRadioColumn.tsx: 2 colonne compatte, grafica tile uniforme anche
+  da selezionata/attiva, rimossi equalizzatore e pallino buffering
+- [MOD] LocalQueueColumn.tsx: toolbar compatta a sole icone per mezza larghezza
+- [MOD] DynamicIsland.tsx: forza sempre larghezza 2 colonne sul pannello media
+- NOTA: MediaPlayerColumn.tsx non allegato — inviarlo per rimuovere l'icona Karaoke interna
