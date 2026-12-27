@@ -741,7 +741,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                   aria-label="Aggiungi file o cartelle audio"
                   title="Aggiungi file o cartelle audio"
                   onClick={() => setSourceMenuOpen((prev) => !prev)}
-                  className={`relative flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
+                  className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
                     sourceMenuOpen
                       ? "wdi-accent-soft wdi-accent-text"
                       : "text-zinc-500 opacity-75 hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10"
@@ -759,17 +759,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                     <circle cx="16" cy="12" r="1.5" fill="currentColor" stroke="none" />
                     <circle cx="10" cy="18" r="1.5" fill="currentColor" stroke="none" />
                   </svg>
-                  {activeSource !== "idle" && (
-                    <span
-                      className={`pointer-events-none absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full ${
-                        activeSource === "local"
-                          ? "bg-emerald-500"
-                          : activeSource === "radio"
-                          ? "bg-rose-500"
-                          : "bg-sky-500"
-                      }`}
-                    />
-                  )}
                 </button>
 
                 {sourceMenuOpen && (
