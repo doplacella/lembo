@@ -947,7 +947,6 @@ export const SettingsWindow: React.FC = () => {
     selectedPluginObj,
     plugins,
     activeWidgetsCount,
-    togglePlugin,
     enableAllPlugins,
     resetPluginOrder,
     draggingTileId,

@@ -19,6 +19,7 @@ pub(super) const CALENDAR_EVENTS_BASE_URL: &str =
     "https://www.googleapis.com/calendar/v3/calendars";
 
 pub(super) fn encode_path_segment(raw: &str) -> String {
+    const HEX_UPPER: &[u8; 16] = b"0123456789ABCDEF";
     let mut out = String::with_capacity(raw.len());
     for b in raw.bytes() {
         match b {
@@ -27,7 +28,8 @@ pub(super) fn encode_path_segment(raw: &str) -> String {
             }
             _ => {
                 out.push('%');
-                out.push_str(&format!("{b:02X}"));
+                out.push(HEX_UPPER[(b >> 4) as usize] as char);
+                out.push(HEX_UPPER[(b & 0x0F) as usize] as char);
             }
         }
     }

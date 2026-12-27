@@ -52,7 +52,6 @@ export interface SettingsSectionsContext {
   selectedPluginObj: PluginConfig | null;
   plugins: PluginConfig[];
   activeWidgetsCount: number;
-  togglePlugin: (id: PluginId) => void;
   enableAllPlugins: () => void;
   resetPluginOrder: () => void;
   draggingTileId: PluginId | null;

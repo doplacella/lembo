@@ -119,7 +119,6 @@ export function useWindowsTheme() {
     html.classList.toggle("no-animations", !appearance.animationsEnabled);
     html.classList.toggle("wdi-glass-enabled", appearance.glassEffects ?? true);
     html.classList.toggle("wdi-no-glass-effects", !(appearance.glassEffects ?? true));
-    html.classList.remove("wdi-native-vibrancy");
     if (isSettingsWin) {
       html.style.colorScheme = documentTheme;
     } else {

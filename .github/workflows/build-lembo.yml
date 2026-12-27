@@ -81,9 +81,8 @@ jobs:
         working-directory: ${{ steps.locate.outputs.dir }}
         run: cargo fetch --manifest-path src-tauri/Cargo.toml --locked
 
-      - name: Rust format check (advisory)
+      - name: Rust format check (strict)
         working-directory: ${{ steps.locate.outputs.dir }}
-        continue-on-error: true
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
 
       - name: Rust unit tests
