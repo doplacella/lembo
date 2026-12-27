@@ -108,6 +108,8 @@ interface KaraokeStageColumnProps {
   onChangeOffsetMs?: (nextOffsetMs: number) => void;
   onSeekRadioLyricsMs?: (positionMs: number) => void;
   activeRetryHandler?: (customTitle?: string, customArtist?: string) => void;
+  hideAmbientBackdrop?: boolean;
+  transparentSurface?: boolean;
 }
 
 export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
@@ -131,6 +133,8 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
   onChangeOffsetMs,
   onSeekRadioLyricsMs,
   activeRetryHandler,
+  hideAmbientBackdrop = false,
+  transparentSurface = false,
 }) => {
   const [showManualSearch, setShowManualSearch] = useState(false);
   const [queryTitle, setQueryTitle] = useState("");
@@ -204,8 +208,12 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
     : media?.thumbnail || null;
 
   return (
-    <div className="wdi-accent-card relative flex h-full min-h-0 min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-2.5">
-      {dynamicMediaBackground && ambientCover && (
+    <div
+      className={`relative flex h-full min-h-0 min-w-0 flex-col justify-between overflow-hidden p-2.5 ${
+        transparentSurface ? "" : "wdi-accent-card rounded-2xl"
+      }`}
+    >
+      {!hideAmbientBackdrop && dynamicMediaBackground && ambientCover && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
@@ -222,16 +230,6 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
       {hasKaraokeTarget && (
       <div className="relative z-10 mb-1 flex items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          {activeLyrics.lines.length > 0 && (
-            <span className="text-[10px] font-semibold uppercase tracking-wider opacity-75">
-              LYRICS
-            </span>
-          )}
-          {activeLyrics.status === "synced" && !activeLyrics.instrumental && (
-            <span className="rounded bg-emerald-500/20 px-1 py-0.2 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-              SYNC
-            </span>
-          )}
           {activeLyrics.status === "plain" && (
             <span
               title="Testo non temporizzato: scorrimento stimato sulla durata del brano"

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   KaraokeFontSize,
@@ -9,6 +9,7 @@ import {
   WebRadioStation,
 } from "../../types/plugins";
 import type { LocalMediaController } from "../../hooks/useLocalMedia";
+import { useCoverAccent, useIsDarkSurface } from "../../hooks/useCoverAccent";
 import { formatRepeatModeLabel } from "../../utils/localMediaCore";
 import { normalizeWheelDeltaY } from "../island/constants";
 import { MediaPlayerColumn } from "./media/MediaPlayerColumn";
@@ -22,6 +23,84 @@ const RIGHT_VIEW_ORDER: readonly MediaRightView[] = ["lyrics", "queue", "radio"]
 const LAST_MEDIA_VIEW_KEY = "wdi_media_last_view_v1";
 const MEDIA_VIEW_WHEEL_THRESHOLD = 20;
 const MEDIA_VIEW_WHEEL_COOLDOWN_MS = 300;
+
+function parseAccentHexRgb(hex: string): [number, number, number] | null {
+  const clean = hex.replace("#", "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+function mixHexChannel(channel: number, target: number, ratio: number): number {
+  return Math.max(0, Math.min(255, Math.round(channel + (target - channel) * ratio)));
+}
+
+function buildPanelAccentStyle(
+  hex: string | null | undefined
+): React.CSSProperties | undefined {
+  if (!hex) return undefined;
+  const rgb = parseAccentHexRgb(hex);
+  if (!rgb) return undefined;
+  const [r, g, b] = rgb;
+  const rgba = (a: number) => `rgba(${r}, ${g}, ${b}, ${a})`;
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const onSolid = luminance > 0.36 ? "#09090b" : "#ffffff";
+  const onSolidSoft =
+    luminance > 0.36 ? "rgba(9, 9, 11, 0.14)" : "rgba(255, 255, 255, 0.22)";
+  const toHex = (nr: number, ng: number, nb: number) =>
+    `#${[nr, ng, nb].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+  const strongHex = toHex(
+    mixHexChannel(r, 0, 0.18),
+    mixHexChannel(g, 0, 0.18),
+    mixHexChannel(b, 0, 0.18)
+  );
+  const hoverHex = toHex(
+    mixHexChannel(r, 255, 0.16),
+    mixHexChannel(g, 255, 0.16),
+    mixHexChannel(b, 255, 0.16)
+  );
+
+  const vars: Record<string, string> = {
+    "--wdi-accent": hex,
+    "--wdi-accent-soft": rgba(0.18),
+    "--wdi-accent-strong": strongHex,
+    "--wdi-accent-text": hex,
+    "--wdi-accent-text-light": strongHex,
+    "--wdi-accent-text-dark": hoverHex,
+    "--wdi-accent-icon": hex,
+    "--wdi-accent-icon-light": strongHex,
+    "--wdi-accent-icon-dark": hoverHex,
+    "--wdi-accent-surface": rgba(0.08),
+    "--wdi-accent-surface-light": rgba(0.07),
+    "--wdi-accent-surface-dark": rgba(0.11),
+    "--wdi-accent-surface-strong": rgba(0.16),
+    "--wdi-accent-surface-strong-light": rgba(0.14),
+    "--wdi-accent-surface-strong-dark": rgba(0.22),
+    "--wdi-accent-surface-hover": rgba(0.24),
+    "--wdi-accent-surface-hover-light": rgba(0.2),
+    "--wdi-accent-surface-hover-dark": rgba(0.28),
+    "--wdi-accent-border": rgba(0.22),
+    "--wdi-accent-border-light": rgba(0.22),
+    "--wdi-accent-border-dark": rgba(0.28),
+    "--wdi-accent-border-strong": rgba(0.45),
+    "--wdi-accent-border-strong-light": rgba(0.42),
+    "--wdi-accent-border-strong-dark": rgba(0.5),
+    "--wdi-accent-on-solid": onSolid,
+    "--wdi-accent-on-solid-soft": onSolidSoft,
+    "--wdi-accent-solid-hover": hoverHex,
+  };
+  return vars as React.CSSProperties;
+}
 
 interface MediaCompactProps {
   media: MediaPayload | null;
@@ -464,12 +543,114 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
 
   const hasLocalAlert = Boolean(localMedia?.errorMsg || localMedia?.noticeMsg);
 
+  // Colore accento e sfondo ambientale unificato sull'intero pannello Media
+  const activeArtSrc = showRadioInPlayer
+    ? radioActiveStation?.iconUrl?.trim() || null
+    : activeMediaForColumn?.thumbnail || null;
+  const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
+  const [prevArtSrc, setPrevArtSrc] = useState<string | null>(null);
+  const [curArtSrc, setCurArtSrc] = useState<string | null>(activeArtSrc);
+  const [artFadeIn, setArtFadeIn] = useState<boolean>(true);
+  const [ambientFailed, setAmbientFailed] = useState<boolean>(false);
+  const handleAmbientError = useCallback(() => setAmbientFailed(true), []);
+
+  useEffect(() => {
+    setAmbientFailed(false);
+    if (activeArtSrc === curArtSrc) return;
+    setPrevArtSrc(curArtSrc);
+    setCurArtSrc(activeArtSrc);
+    setArtFadeIn(false);
+    const raf = window.requestAnimationFrame(() => setArtFadeIn(true));
+    const timer = window.setTimeout(() => setPrevArtSrc(null), 700);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [activeArtSrc, curArtSrc]);
+
+  const isDarkSurface = useIsDarkSurface(rootEl);
+  const coverAccentPair = useCoverAccent(ambientFailed ? null : activeArtSrc);
+  const adaptiveCoverHex = coverAccentPair
+    ? isDarkSurface
+      ? coverAccentPair.dark
+      : coverAccentPair.light
+    : null;
+  const panelAccentHex = showRadioInPlayer
+    ? radioActiveStation?.accentHex?.trim() || adaptiveCoverHex
+    : adaptiveCoverHex;
+  const panelAccentStyle = useMemo(
+    () => buildPanelAccentStyle(panelAccentHex),
+    [panelAccentHex]
+  );
+  const panelAccentRgb = panelAccentHex ? parseAccentHexRgb(panelAccentHex) : null;
+  const panelTintBg = panelAccentRgb
+    ? `radial-gradient(ellipse 90% 95% at 18% 30%, rgba(${panelAccentRgb[0]}, ${panelAccentRgb[1]}, ${panelAccentRgb[2]}, ${
+        isDarkSurface ? 0.3 : 0.2
+      }) 0%, transparent 72%), radial-gradient(ellipse 75% 85% at 88% 72%, rgba(${panelAccentRgb[0]}, ${panelAccentRgb[1]}, ${panelAccentRgb[2]}, ${
+        isDarkSurface ? 0.18 : 0.12
+      }) 0%, transparent 74%)`
+    : undefined;
+  const isAnyPlayingLive = showRadioInPlayer
+    ? radioIsPlaying
+    : Boolean(activeMediaForColumn?.isPlaying);
+
   return (
     <div
+      ref={setRootEl}
+      style={panelAccentStyle}
       onClick={(e) => e.stopPropagation()}
-      className="relative"
+      className="wdi-accent-card relative overflow-hidden rounded-2xl"
     >
-      <div className="relative grid h-54 min-h-0 w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2">
+      {/* Sfondo ambientale e tinta accento unificati su tutto il pannello */}
+      {dynamicMediaBackground ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
+        >
+          {panelTintBg && (
+            <div
+              style={{ background: panelTintBg }}
+              className="absolute inset-0 transition-opacity duration-500"
+            />
+          )}
+          {prevArtSrc && (
+            <img
+              src={prevArtSrc}
+              alt=""
+              referrerPolicy="no-referrer"
+              className={`absolute inset-0 h-full w-full scale-125 object-cover blur-3xl saturate-150 transition-opacity duration-700 ${
+                artFadeIn ? "opacity-0" : "opacity-50 dark:opacity-45"
+              }`}
+            />
+          )}
+          {curArtSrc && !ambientFailed && (
+            <img
+              src={curArtSrc}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={handleAmbientError}
+              className={`absolute inset-0 h-full w-full object-cover blur-3xl saturate-150 transition-opacity duration-700 ${
+                artFadeIn ? "opacity-55 dark:opacity-50" : "opacity-0"
+              } ${
+                isAnyPlayingLive && animationsEnabled
+                  ? "wdi-cover-breathe"
+                  : "scale-124"
+              }`}
+            />
+          )}
+          <div className="absolute inset-0 bg-linear-to-b from-white/76 via-white/62 to-white/82 dark:from-zinc-950/72 dark:via-zinc-950/58 dark:to-zinc-950/80" />
+        </div>
+      ) : (
+        panelTintBg && (
+          <div
+            aria-hidden="true"
+            style={{ background: panelTintBg }}
+            className="pointer-events-none absolute inset-0 rounded-2xl transition-opacity duration-500"
+          />
+        )
+      )}
+
+      <div className="relative z-10 grid h-64 min-h-0 w-full grid-cols-[minmax(224px,0.72fr)_auto_minmax(0,1.28fr)] items-stretch gap-2">
         {/* COLONNA SINISTRA: Player fisso */}
         <MediaPlayerColumn
           media={activeMediaForColumn}
@@ -479,8 +660,10 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           elapsedSec={elapsedSec}
           remainingSec={remainingSec}
           progressPct={progressPct}
-          showLyrics={rightView === "lyrics"}
           dynamicMediaBackground={dynamicMediaBackground}
+          hideAmbientBackdrop
+          transparentSurface
+          accentColorOverride={panelAccentHex}
           animationsEnabled={animationsEnabled}
           isRadioMode={showRadioInPlayer}
           radioStation={showRadioInPlayer ? radioActiveStation : null}
@@ -503,7 +686,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           onShuffleRadio={onShuffleRadioStation}
           onStop={showLocalInPlayer ? localMedia?.stopPlayback : onStopMedia}
           onStopRadio={onStopRadio}
-          onToggleLyrics={() => switchRightView("lyrics")}
           onTogglePlayPause={
             showLocalInPlayer && localMedia
               ? localMedia.togglePlayPause
@@ -554,7 +736,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
         {/* COLONNA CENTRALE VERTICALE: sorgente, switch viste (Karaoke / Coda / Radio), apri file */}
         <div
           onWheel={handleRailWheel}
-          className="relative flex w-8 shrink-0 flex-col items-center justify-between border-x border-black/6 py-1 dark:border-white/8"
+          className="relative flex w-8 shrink-0 flex-col items-center justify-between py-2"
         >
           {/* Alto: menu sorgente compatto */}
           <div ref={sourceMenuRef} className="relative flex items-center justify-center">
@@ -769,7 +951,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
         </div>
 
         {/* COLONNA DESTRA: Karaoke / Coda locale / Web Radio */}
-        <div className="min-w-0 min-h-0 h-full">
+        <div className={`min-w-0 min-h-0 h-full ${rightView === "lyrics" ? "" : "p-2.5"}`}>
           {rightView === "radio" ? (
             <WebRadioColumn
               radioStations={radioStations}
@@ -861,6 +1043,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                   ? onRetryRadioLyrics
                   : onRetryLyrics
               }
+              hideAmbientBackdrop
+              transparentSurface
             />
           )}
         </div>
