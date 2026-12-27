@@ -196,6 +196,41 @@ export interface MediaPreferences {
   lyricsOffsetMs: number;
 }
 
+export type LocalMediaRepeatMode = "off" | "all" | "one";
+
+export interface LocalMediaTrack {
+  id: string;
+  filePath: string;
+  fileName: string;
+  ext: string;
+  title: string;
+  artist: string;
+  album: string;
+  sizeBytes: number;
+  hasCover: boolean;
+}
+
+export interface LocalMediaStatePayload {
+  items: LocalMediaTrack[];
+  activeId: string | null;
+  lastPositionMs: number;
+  shuffle: boolean;
+  repeatMode: LocalMediaRepeatMode;
+  volumePercent: number;
+}
+
+export interface LocalMediaAddResult {
+  state: LocalMediaStatePayload;
+  addedIds: string[];
+  skippedCount: number;
+  firstUnsupportedPath: string | null;
+}
+
+export interface LocalMediaStreamInfo {
+  baseUrl: string;
+  token: string;
+}
+
 export interface WebRadioStation {
   id: string;
   name: string;

@@ -5,6 +5,7 @@ mod hit_test;
 mod hotkeys;
 mod http_client;
 mod plugins;
+mod secure_store;
 mod tray;
 mod vibrancy;
 
@@ -56,6 +57,13 @@ use plugins::lan_share::{
 };
 use plugins::launcher::{
     get_launcher_icons, launch_custom_target, list_suggested_launcher_apps, pick_launcher_target,
+};
+use plugins::local_media::{
+    add_local_media_paths, add_paths_internal as add_local_media_paths_internal,
+    clear_local_media_playlist, get_local_media_state, get_local_media_stream_info,
+    init_local_media, open_local_media_external, pick_local_media_files,
+    pick_local_media_folder, remove_local_media_item, reorder_local_media_playlist,
+    set_local_media_prefs,
 };
 use plugins::meetings::{
     get_meetings_state, init_meetings, launch_meeting_platform, refresh_meetings_state,
@@ -117,7 +125,7 @@ use serde::{Deserialize, Serialize};
 use std::ffi::c_void;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{
     AppHandle, DragDropEvent, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, RunEvent,
@@ -202,7 +210,10 @@ static LOCKED_X: AtomicI32 = AtomicI32::new(0);
 static LOCKED_Y: AtomicI32 = AtomicI32::new(0);
 static PREV_WNDPROC: AtomicIsize = AtomicIsize::new(0);
 static WIDGETS_PAUSED: AtomicBool = AtomicBool::new(false);
-static DROP_TO_FILETOOLS: AtomicBool = AtomicBool::new(false);
+const DROP_TARGET_DROPSHELF: u8 = 0;
+const DROP_TARGET_FILETOOLS: u8 = 1;
+const DROP_TARGET_MEDIA: u8 = 2;
+static ACTIVE_DROP_TARGET: AtomicU8 = AtomicU8::new(DROP_TARGET_DROPSHELF);
 static ALLOW_UNCLIP_CLEAR: AtomicBool = AtomicBool::new(false);
 static IN_FRAME_GUARD: AtomicBool = AtomicBool::new(false);
 static CLEAR_RETRY_REMAINING: AtomicI32 = AtomicI32::new(0);
@@ -451,7 +462,12 @@ unsafe fn schedule_deferred_frame_clear(hwnd: HWND) {
 
 #[tauri::command]
 fn set_active_drop_target(target: String) {
-    DROP_TO_FILETOOLS.store(target == "filetools", Ordering::SeqCst);
+    let code = match target.as_str() {
+        "filetools" => DROP_TARGET_FILETOOLS,
+        "media" => DROP_TARGET_MEDIA,
+        _ => DROP_TARGET_DROPSHELF,
+    };
+    ACTIVE_DROP_TARGET.store(code, Ordering::SeqCst);
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1300,6 +1316,16 @@ pub fn run() {
             get_detected_media_apps,
             scan_media_apps,
             set_media_app_enabled,
+            get_local_media_state,
+            pick_local_media_files,
+            pick_local_media_folder,
+            add_local_media_paths,
+            remove_local_media_item,
+            clear_local_media_playlist,
+            reorder_local_media_playlist,
+            set_local_media_prefs,
+            get_local_media_stream_info,
+            open_local_media_external,
             media_toggle_play_pause,
             media_next_track,
             media_prev_track,
@@ -1465,6 +1491,9 @@ pub fn run() {
             let smtc_state = init_smtc(app.handle());
             app.manage(smtc_state);
 
+            let local_media_state = init_local_media(app.handle());
+            app.manage(local_media_state);
+
             let sysmon_state = init_sysmon(app.handle().clone());
             app.manage(sysmon_state);
 
@@ -1561,38 +1590,60 @@ pub fn run() {
             }
             WindowEvent::DragDrop(drag_event) if window.label() == "main" => {
                 let app = window.app_handle();
-                let to_filetools = DROP_TO_FILETOOLS.load(Ordering::SeqCst);
+                let drop_target = ACTIVE_DROP_TARGET.load(Ordering::SeqCst);
                 match drag_event {
                     DragDropEvent::Enter { .. } => {
                         if is_widgets_paused() {
                             set_widgets_paused_state(app, false);
                         }
-                        if to_filetools {
-                            let _ = app.emit("filetools:drag-over", true);
-                        } else {
-                            let _ = app.emit("dropshelf:drag-over", true);
+                        match drop_target {
+                            DROP_TARGET_FILETOOLS => {
+                                let _ = app.emit("filetools:drag-over", true);
+                            }
+                            DROP_TARGET_MEDIA => {
+                                let _ = app.emit("localmedia:drag-over", true);
+                            }
+                            _ => {
+                                let _ = app.emit("dropshelf:drag-over", true);
+                            }
                         }
                     }
                     DragDropEvent::Over { .. } => {}
                     DragDropEvent::Drop { paths, .. } => {
                         let _ = app.emit("filetools:drag-over", false);
                         let _ = app.emit("dropshelf:drag-over", false);
+                        let _ = app.emit("localmedia:drag-over", false);
                         if !paths.is_empty() {
-                            if to_filetools {
-                                let str_paths: Vec<String> = paths
-                                    .iter()
-                                    .map(|p| p.to_string_lossy().to_string())
-                                    .collect();
-                                let _ = app.emit("filetools:files-dropped", str_paths);
-                            } else {
-                                let _ = append_paths_internal(app, paths);
-                                let _ = app.emit("dropshelf:open", ());
+                            match drop_target {
+                                DROP_TARGET_FILETOOLS => {
+                                    let str_paths: Vec<String> = paths
+                                        .iter()
+                                        .map(|p| p.to_string_lossy().to_string())
+                                        .collect();
+                                    let _ = app.emit("filetools:files-dropped", str_paths);
+                                }
+                                DROP_TARGET_MEDIA => {
+                                    let app_clone = app.clone();
+                                    let paths_owned = paths.clone();
+                                    tauri::async_runtime::spawn_blocking(move || {
+                                        let res = add_local_media_paths_internal(
+                                            &app_clone,
+                                            &paths_owned,
+                                        );
+                                        let _ = app_clone.emit("localmedia:dropped", res);
+                                    });
+                                }
+                                _ => {
+                                    let _ = append_paths_internal(app, paths);
+                                    let _ = app.emit("dropshelf:open", ());
+                                }
                             }
                         }
                     }
                     DragDropEvent::Leave => {
                         let _ = app.emit("filetools:drag-over", false);
                         let _ = app.emit("dropshelf:drag-over", false);
+                        let _ = app.emit("localmedia:drag-over", false);
                     }
                     _ => {}
                 }

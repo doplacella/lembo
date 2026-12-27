@@ -120,21 +120,21 @@ pub(super) fn preview_client_id(id: &str) -> String {
 pub(super) fn resolve_oauth_credentials_with_source(
     creds_path: &PathBuf,
 ) -> Result<ResolvedOAuthCredentials, String> {
-    if let Ok(raw_json) = fs::read_to_string(creds_path) {
-        if let Ok(saved) = serde_json::from_str::<StoredClientCredentials>(&raw_json) {
-            let id = clean_credential(&saved.client_id);
-            if !id.is_empty() {
-                let secret = saved
-                    .client_secret
-                    .map(|s| clean_credential(&s))
-                    .filter(|s| !s.is_empty());
-                return Ok(ResolvedOAuthCredentials {
-                    client_id: id,
-                    client_secret: secret,
-                    source: "local_file",
-                    source_label: "File locale (google_client_config.json)",
-                });
-            }
+    if let Some(saved) =
+        crate::secure_store::read_json_migrating::<StoredClientCredentials>(creds_path)
+    {
+        let id = clean_credential(&saved.client_id);
+        if !id.is_empty() {
+            let secret = saved
+                .client_secret
+                .map(|s| clean_credential(&s))
+                .filter(|s| !s.is_empty());
+            return Ok(ResolvedOAuthCredentials {
+                client_id: id,
+                client_secret: secret,
+                source: "local_file",
+                source_label: "File locale (google_client_config.json)",
+            });
         }
     }
 
@@ -307,9 +307,7 @@ pub(super) fn save_userinfo_to_tokens(
         }
     }
     if changed {
-        if let Ok(serialized) = serde_json::to_string_pretty(&*tok) {
-            let _ = fs::write(token_path, serialized);
-        }
+        let _ = crate::secure_store::write_json_protected(token_path, &*tok);
     }
     Some(GoogleUserProfile {
         email: tok.email.clone(),
@@ -373,9 +371,7 @@ pub(super) async fn ensure_valid_token(
     }
     tokens.client_id = Some(client_id);
 
-    if let Ok(serialized) = serde_json::to_string_pretty(&tokens) {
-        let _ = fs::write(token_path, serialized);
-    }
+    let _ = crate::secure_store::write_json_protected(token_path, &*tokens);
     *tokens_arc.lock().unwrap() = Some(tokens.clone());
 
     Ok(tokens.access_token.clone())
@@ -429,8 +425,7 @@ pub(super) fn save_google_credentials(
         client_secret: clean_secret,
     };
 
-    let json = serde_json::to_string_pretty(&stored).map_err(|e| e.to_string())?;
-    fs::write(&state.creds_path, json)
+    crate::secure_store::write_json_protected(&state.creds_path, &stored)
         .map_err(|e| format!("Errore salvataggio credenziali: {e}"))?;
 
     // Se è stato inserito un Client ID/progetto diverso, rimuove subito token e cache contatti del progetto precedente
@@ -688,9 +683,7 @@ pub(super) async fn start_google_oauth(
 
         match result {
             Ok(stored) => {
-                if let Ok(json) = serde_json::to_string_pretty(&stored) {
-                    let _ = fs::write(&token_path, json);
-                }
+                let _ = crate::secure_store::write_json_protected(&token_path, &stored);
                 let has_contacts_scope =
                     token_grants_contacts_scope(stored.granted_scopes.as_deref());
                 let has_gmail_scope = token_grants_gmail_scope(stored.granted_scopes.as_deref());

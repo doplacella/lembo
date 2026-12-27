@@ -6,6 +6,7 @@ pub mod filetools;
 pub mod google;
 pub mod lan_share;
 pub mod launcher;
+pub mod local_media;
 pub mod lyrics;
 pub mod meetings;
 pub mod network;

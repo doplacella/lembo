@@ -241,9 +241,8 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
     let calendar_filter_path = data_dir.join("google_calendar_filter.json");
     let contacts_path = data_dir.join("google_contacts_cache.json");
 
-    let mut initial_tokens: Option<StoredTokens> = fs::read_to_string(&token_path)
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok());
+    let mut initial_tokens: Option<StoredTokens> =
+        crate::secure_store::read_json_migrating::<StoredTokens>(&token_path);
     let mut token_reset_notice: Option<String> = None;
 
     if let Some(ref tok) = initial_tokens {

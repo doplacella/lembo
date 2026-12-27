@@ -26,6 +26,7 @@
     "src/utils/calendarCore.ts",
     "src/utils/mp3FrameCore.ts",
     "src/utils/newsCore.ts",
+    "src/utils/localMediaCore.ts",
     "src/components/plugins/media/mediaUtils.ts"
   ]
 }

@@ -166,9 +166,7 @@ fn build_config_status(cfg: &StoredTranslatorConfig) -> TranslatorConfigStatus {
 }
 
 fn persist_config(path: &Path, cfg: &StoredTranslatorConfig) {
-    if let Ok(json) = serde_json::to_string_pretty(cfg) {
-        let _ = fs::write(path, json);
-    }
+    let _ = crate::secure_store::write_json_protected(path, cfg);
 }
 
 pub fn init_translator(app: &AppHandle) -> TranslatorState {
@@ -178,10 +176,9 @@ pub fn init_translator(app: &AppHandle) -> TranslatorState {
         .unwrap_or_else(|_| std::env::temp_dir());
     let _ = fs::create_dir_all(&data_dir);
     let config_path = data_dir.join("translator_config.json");
-    let config: StoredTranslatorConfig = fs::read_to_string(&config_path)
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default();
+    let config: StoredTranslatorConfig =
+        crate::secure_store::read_json_migrating::<StoredTranslatorConfig>(&config_path)
+            .unwrap_or_default();
 
     TranslatorState {
         config_path,
