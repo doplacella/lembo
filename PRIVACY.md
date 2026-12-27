@@ -1,6 +1,6 @@
 # Privacy Policy for Lembo
 
-**Last Updated:** December 26, 2026  
+**Last Updated:** December 27, 2026  
 **Application:** Lembo (formerly *Win Dynamic Island*) for Windows 10/11  
 **Developer / Data Controller:** Domenico Placella  
 **Distribution:** Microsoft Store (Windows 10/11)  
@@ -43,7 +43,7 @@ If you choose to connect your Google account via OAuth 2.0, Lembo communicates d
 - `https://www.googleapis.com/auth/gmail.readonly` — retrieve your unread Gmail count.
 - `https://www.googleapis.com/auth/userinfo.email` and `https://www.googleapis.com/auth/userinfo.profile` — display your connected account email and profile picture.
 
-OAuth tokens (and any custom OAuth Client ID/Secret you enter) are stored locally on your device in `google_oauth.json` and `google_client_config.json` inside `%APPDATA%\com.architect.dynamicisland\`, encrypted with **Windows DPAPI** bound to your Windows user profile. They are never sent to the developer.
+OAuth tokens (and any custom OAuth Client ID/Secret you enter) are stored locally on your device in `google_oauth.json` and `google_client_config.json` inside `%APPDATA%\com.architect.dynamicisland\` (protected by your Windows user account permissions and OS-level disk encryption such as BitLocker, if enabled). They are never sent to the developer.
 
 **Google API Services User Data Policy — Limited Use:**  
 Lembo's use and transfer to any other app of information received from Google APIs will adhere to the **Google API Services User Data Policy**, including the **Limited Use** requirements. Specifically:
@@ -65,7 +65,7 @@ When you use online widgets, your device sends requests directly to the respecti
   - If Windows Location is unavailable and no custom city is set, Lembo falls back (with user consent) to IP geolocation providers (`get.geojs.io`, `ipwho.is`, `ipapi.co`).
   - Coordinates or manually entered city names are sent to **Open-Meteo** (`api.open-meteo.com`, `geocoding-api.open-meteo.com`) to fetch forecasts.
 - **Translator:**
-  - Text you choose to translate is sent to **MyMemory** (default, no API key required; optional user-provided email) or **DeepL API** (only if you enter your own API key, encrypted locally with Windows DPAPI in `translator_config.json`).
+  - Text you choose to translate is sent to **MyMemory** (default, no API key required; optional user-provided email) or **DeepL API** (only if you enter your own API key, stored locally in `translator_config.json` on your device).
   - Voice dictation invokes the built-in Windows dictation feature (`Win + H`), which is processed by Microsoft Windows according to Microsoft's privacy terms.
 - **Media Lyrics, Web Radio & Station Logos:**
   - Track titles and artists (plus optional album and duration metadata) are sent to **LRCLIB** (`lrclib.net`) to look up synchronized lyrics.
@@ -84,8 +84,8 @@ Each third-party service processes data under its own privacy policy.
 ## 5. Data Security
 
 - **Encryption in transit:** Connections to Google APIs, Open-Meteo, LRCLIB, Radio-Browser, and HTTPS translation/news services use **HTTPS/TLS**.
-- **Encryption at rest for credentials:** Sensitive local credential files — `google_oauth.json` (OAuth tokens), `google_client_config.json` (optional custom OAuth Client ID/Secret), and `translator_config.json` (optional DeepL API key and MyMemory email) — are encrypted at rest using **Windows Data Protection API (DPAPI)** (`CryptProtectData` / `CryptUnprotectData`), tied to your Windows user account. Any legacy plaintext JSON copies from older builds are automatically migrated to DPAPI on first read.
-- **Other local files:** Non-credential configuration and cache files (such as `settings.json`, `google_contacts_cache.json`, `clipboard_history.json` with automatic sensitive-pattern masking, and WebView2 `localStorage`) rely on your Windows user account permissions and OS-level disk encryption (such as BitLocker, if enabled).
+- **Local credential storage:** Optional local credential files — `google_oauth.json` (OAuth tokens), `google_client_config.json` (optional custom OAuth Client ID/Secret), and `translator_config.json` (optional DeepL API key and MyMemory email) — are stored locally inside your Windows user profile's app data folder (`%APPDATA%\com.architect.dynamicisland\`, virtualized under the MSIX package folder) and rely on your Windows user account permissions and OS-level disk encryption (such as BitLocker, if enabled).
+- **Other local files:** Configuration and cache files (such as `settings.json`, `google_contacts_cache.json`, `clipboard_history.json` with automatic sensitive-pattern masking, and WebView2 `localStorage`) likewise rely on your Windows user account permissions and OS-level disk encryption (such as BitLocker, if enabled).
 - Keep your Windows user account password-protected and avoid running the temporary local Wi-Fi Share feature on untrusted public networks.
 
 ---
