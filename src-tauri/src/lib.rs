@@ -94,8 +94,9 @@ use plugins::screenshot::{
 };
 use plugins::smtc::{
     get_detected_media_apps, get_media_lyrics, get_media_state, init_smtc, media_next_track,
-    media_pause, media_prev_track, media_seek_ms, media_stop, media_toggle_play_pause, media_toggle_shuffle,
-    retry_media_lyrics, scan_media_apps, set_media_app_enabled, set_smtc_live_in_ultra,
+    media_pause, media_prev_track, media_seek_ms, media_stop, media_toggle_play_pause,
+    media_toggle_shuffle, retry_media_lyrics, scan_media_apps, set_media_app_enabled,
+    set_smtc_live_in_ultra,
 };
 use plugins::sysmon::{get_sysmon_state, init_sysmon, kill_process, set_sysmon_detailed_active};
 use plugins::translator::{

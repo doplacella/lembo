@@ -181,21 +181,23 @@ export const NetworkExpandedCard: React.FC<NetworkExpandedCardProps> = ({
 
       {/* Totali sessione */}
       {prefs.showSessionTotals && network && (
-        <EtchedDivider className="mt-1.5" />
-        <div className="flex items-center justify-between pt-1.5 text-[10px] tabular-nums opacity-75">
-          <span>
-            Sessione: ↓{formatBytesTotal(network.sessionDownloadBytes)} · ↑
-            {formatBytesTotal(network.sessionUploadBytes)}
-          </span>
-          <button
-            type="button"
-            onClick={onResetSession}
-            title="Azzera contatore sessione"
-            className="wdi-accent-text font-semibold hover:underline cursor-pointer"
-          >
-            Reset
-          </button>
-        </div>
+        <>
+          <EtchedDivider className="mt-1.5" />
+          <div className="flex items-center justify-between pt-1.5 text-[10px] tabular-nums opacity-75">
+            <span>
+              Sessione: ↓{formatBytesTotal(network.sessionDownloadBytes)} · ↑
+              {formatBytesTotal(network.sessionUploadBytes)}
+            </span>
+            <button
+              type="button"
+              onClick={onResetSession}
+              title="Azzera contatore sessione"
+              className="wdi-accent-text font-semibold hover:underline cursor-pointer"
+            >
+              Reset
+            </button>
+          </div>
+        </>
       )}
     </div>
   );
