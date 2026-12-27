@@ -72,18 +72,34 @@ export const UltraPrivacyPill: React.FC<{
 export const UltraMediaPill: React.FC<{
   radioName: string | null;
   radioPlaying: boolean;
+  localTitle?: string | null;
+  localArtist?: string | null;
+  localCoverUrl?: string | null;
+  localPlaying?: boolean;
   slotRef?: UltraSlotRefFn;
   slotStyle?: React.CSSProperties;
   onWakeToMedia: () => void;
-}> = ({ radioName, radioPlaying, slotRef, slotStyle, onWakeToMedia }) => {
+}> = ({
+  radioName,
+  radioPlaying,
+  localTitle = null,
+  localArtist = null,
+  localCoverUrl = null,
+  localPlaying = false,
+  slotRef,
+  slotStyle,
+  onWakeToMedia,
+}) => {
   const { media } = useSmtcMedia({
     positionTickMs: 0,
     skipApps: true,
   });
   const [btnNode, setBtnNode] = useState<HTMLButtonElement | null>(null);
   const isDarkSurface = useIsDarkSurface(btnNode);
+  const showLocal = Boolean(localPlaying && localTitle);
+  const showRadio = !showLocal && Boolean(radioPlaying && radioName);
   const coverAccentPair = useCoverAccent(
-    radioPlaying ? null : media?.thumbnail
+    showLocal ? localCoverUrl : showRadio ? null : media?.thumbnail
   );
   const smtcBarColor = coverAccentPair
     ? isDarkSurface
@@ -100,7 +116,54 @@ export const UltraMediaPill: React.FC<{
     [slotRef]
   );
 
-  if (radioPlaying && radioName) {
+  if (showLocal && localTitle) {
+    return (
+      <button
+        ref={setCombinedRef}
+        style={slotStyle}
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onWakeToMedia();
+        }}
+        title={`${localTitle}${localArtist ? ` · ${localArtist}` : ""} · Clicca per aprire Media Player`}
+        className="mx-[3px] flex h-4.5 max-w-36 shrink-0 items-center gap-1 rounded-full bg-black/6 px-1.5 text-[10px] transition hover:bg-black/12 dark:bg-white/9 dark:hover:bg-white/15 cursor-pointer"
+      >
+        {localCoverUrl ? (
+          <img
+            src={localCoverUrl}
+            alt=""
+            className="h-3 w-3 shrink-0 rounded-sm object-cover ring-1 ring-black/10 dark:ring-white/15"
+          />
+        ) : (
+          <span
+            style={{ backgroundColor: smtcBarColor }}
+            className="h-1.5 w-1.5 shrink-0 rounded-full"
+          />
+        )}
+        <span className="min-w-0 truncate font-semibold leading-none">
+          {localTitle}
+        </span>
+        <span
+          aria-hidden="true"
+          className="flex h-2.5 shrink-0 items-end gap-[1.5px]"
+        >
+          {COMPACT_WAVEFORM_BARS.map((bar, idx) => (
+            <span
+              key={idx}
+              style={{
+                animationDelay: `${bar.delay}s`,
+                backgroundColor: smtcBarColor,
+              }}
+              className={`wdi-eq-active ${bar.hClass} w-[1.5px] rounded-full`}
+            />
+          ))}
+        </span>
+      </button>
+    );
+  }
+
+  if (showRadio && radioName) {
     return (
       <button
         ref={setCombinedRef}

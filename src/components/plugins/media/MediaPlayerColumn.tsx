@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  LocalMediaRepeatMode,
   MediaPayload,
   RadioNowPlayingPayload,
   WebRadioStation,
 } from "../../../types/plugins";
+import { formatRepeatModeLabel } from "../../../utils/localMediaCore";
 import { StationIcon } from "../../StationIcon";
 import { useCoverAccent, useIsDarkSurface } from "../../../hooks/useCoverAccent";
 import { hexToAccentGlow } from "../../../utils/mediaAccentCore";
@@ -129,6 +131,8 @@ interface MediaPlayerColumnProps {
   canShuffleRadio?: boolean;
   onToggleShuffle?: () => void;
   onShuffleRadio?: () => void;
+  repeatMode?: LocalMediaRepeatMode;
+  onCycleRepeat?: () => void;
   onStop?: () => void;
   onSeekRadioMs?: (positionMs: number) => void;
   onStopRadio?: () => void;
@@ -166,6 +170,8 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
   canShuffleRadio = false,
   onToggleShuffle,
   onShuffleRadio,
+  repeatMode = "off",
+  onCycleRepeat,
   onStop,
   onSeekRadioMs,
   onStopRadio,
@@ -324,6 +330,8 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
     ? canControl && Boolean(onStopRadio)
     : canControl && Boolean(onStop);
   const isShuffleOn = !isRadioMode && Boolean(isShuffleActive);
+  const canRepeatControl = !isRadioMode && canControl && Boolean(onCycleRepeat);
+  const isRepeatOn = canRepeatControl && repeatMode !== "off";
 
   return (
     <div
@@ -348,10 +356,11 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
         />
       )}
 
-      {/* Intestazione sorgente */}
-      <div className="relative z-10 mb-1.5 flex min-h-4.5 items-center justify-between gap-1">
-        {isRadioMode && radioStation && (isFiniteBulletin || radioIsBuffering || !radioIsPlaying) ? (
-          <div className="flex min-w-0 items-center gap-1.5">
+      {/* Stato radio (nessuna etichetta sorgente Locale / appName) */}
+      {isRadioMode &&
+        radioStation &&
+        (isFiniteBulletin || radioIsBuffering || !radioIsPlaying) && (
+          <div className="relative z-10 mb-1.5 flex min-h-4.5 items-center justify-between gap-1">
             <span
               className={`flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                 radioIsPlaying && isFiniteBulletin
@@ -376,25 +385,13 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
                 ? "Connessione…"
                 : "In pausa"}
             </span>
-          </div>
-        ) : (
-          <div />
-        )}
-
-        <div className="flex shrink-0 items-center gap-1">
-          {isRadioMode ? (
-            isFiniteBulletin ? (
+            {isFiniteBulletin && (
               <span className="max-w-35 truncate rounded bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold opacity-70 dark:bg-white/8">
                 News &amp; GR
               </span>
-            ) : null
-          ) : media?.appName ? (
-            <span className="max-w-35 truncate rounded bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold opacity-70 dark:bg-white/8">
-              {media.appName}
-            </span>
-          ) : null}
-        </div>
-      </div>
+            )}
+          </div>
+        )}
 
       {/* Copertina hero / icona stazione e metadati */}
       <div className="relative z-10 flex min-w-0 items-center gap-2.5">
@@ -598,153 +595,191 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
         </div>
       )}
 
-      {/* Comandi riproduzione SMTC / Web Radio (Shuffle · Prev · Play/Pause · Next · Stop) */}
-      <div className="relative z-10 flex items-center justify-center gap-1.5 pt-0.5">
-          <button
-            type="button"
-            disabled={!canShuffleControl}
-            onClick={isRadioMode ? onShuffleRadio : onToggleShuffle}
-            aria-pressed={isRadioMode ? undefined : isShuffleOn}
-            title={
-              isRadioMode
-                ? isFiniteBulletin
-                  ? "Riproduzione casuale non disponibile per i notiziari"
-                  : "Stazione casuale"
-                : isShuffleOn
-                ? "Disattiva riproduzione casuale"
-                : "Attiva riproduzione casuale"
-            }
-            aria-label={isRadioMode ? "Stazione casuale" : "Shuffle"}
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer ${
-              isShuffleOn
-                ? "wdi-accent-chip wdi-accent-ring"
-                : "bg-black/5 text-zinc-700 hover:bg-black/12 dark:bg-white/8 dark:text-zinc-200 dark:hover:bg-white/16"
-            }`}
+      {/* Comandi riproduzione (Shuffle · Prev · Play/Pause · Next · Stop · Repeat) */}
+      <div className="relative z-10 flex items-center justify-center gap-1 pt-0.5">
+        <button
+          type="button"
+          disabled={!canShuffleControl}
+          onClick={isRadioMode ? onShuffleRadio : onToggleShuffle}
+          aria-pressed={isRadioMode ? undefined : isShuffleOn}
+          title={
+            isRadioMode
+              ? isFiniteBulletin
+                ? "Riproduzione casuale non disponibile per i notiziari"
+                : "Stazione casuale"
+              : isShuffleOn
+              ? "Disattiva riproduzione casuale"
+              : "Attiva riproduzione casuale"
+          }
+          aria-label={isRadioMode ? "Stazione casuale" : "Shuffle"}
+          className={`flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer ${
+            isShuffleOn
+              ? "wdi-accent-chip wdi-accent-ring"
+              : "bg-black/5 text-zinc-700 hover:bg-black/12 dark:bg-white/8 dark:text-zinc-200 dark:hover:bg-white/16"
+          }`}
+        >
+          <svg
+            className="h-3.5 w-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            viewBox="0 0 24 24"
           >
+            <path d="M16 3h5v5" />
+            <path d="M4 20 21 3" />
+            <path d="M21 16v5h-5" />
+            <path d="m15 15 6 6" />
+            <path d="M4 4l5 5" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          disabled={!canControl}
+          onClick={onPrev}
+          title={
+            canSeekFinite
+              ? "Indietro 10 secondi"
+              : isRadioMode
+              ? "Stazione precedente"
+              : "Inizio brano / Precedente"
+          }
+          aria-label={
+            canSeekFinite
+              ? "Indietro 10 secondi"
+              : isRadioMode
+              ? "Stazione precedente"
+              : "Torna all'inizio o traccia precedente"
+          }
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:scale-105 hover:bg-black/12 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/9 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
+        >
+          <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M11 18V6l-8.5 6 8.5 6zm.5-6 8.5 6V6l-8.5 6z" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          disabled={!canControl}
+          onClick={onTogglePlayPause}
+          title={
+            isRadioMode
+              ? radioLiveOrWait
+                ? "Metti in pausa radio"
+                : "Riprendi radio"
+              : media?.isPlaying
+              ? "Pausa"
+              : "Riproduci"
+          }
+          aria-label={
+            isRadioMode
+              ? radioLiveOrWait
+                ? "Pausa radio"
+                : "Riproduci radio"
+              : media?.isPlaying
+              ? "Pausa"
+              : "Riproduci"
+          }
+          className="wdi-accent-solid flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md transition hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer"
+        >
+          {(isRadioMode ? radioLiveOrWait : media?.isPlaying) ? (
+            <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+            </svg>
+          ) : (
             <svg
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              className="h-5 w-5 translate-x-px"
+              fill="currentColor"
               viewBox="0 0 24 24"
             >
-              <path d="M16 3h5v5" />
-              <path d="M4 20 21 3" />
-              <path d="M21 16v5h-5" />
-              <path d="m15 15 6 6" />
-              <path d="M4 4l5 5" />
+              <path d="M8 5v14l11-7z" />
             </svg>
-          </button>
+          )}
+        </button>
 
-          <button
-            type="button"
-            disabled={!canControl}
-            onClick={onPrev}
-            title={
-              canSeekFinite
-                ? "Indietro 10 secondi"
-                : isRadioMode
-                ? "Stazione precedente"
-                : "Inizio brano / Precedente"
-            }
-            aria-label={
-              canSeekFinite
-                ? "Indietro 10 secondi"
-                : isRadioMode
-                ? "Stazione precedente"
-                : "Torna all'inizio o traccia precedente"
-            }
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:scale-105 hover:bg-black/12 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/9 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
-          >
-            <svg className="h-4.5 w-4.5" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M11 18V6l-8.5 6 8.5 6zm.5-6 8.5 6V6l-8.5 6z" />
-            </svg>
-          </button>
+        <button
+          type="button"
+          disabled={!canControl}
+          onClick={onNext}
+          title={
+            canSeekFinite
+              ? "Avanti 10 secondi"
+              : isRadioMode
+              ? "Stazione successiva"
+              : "Brano successivo"
+          }
+          aria-label={
+            canSeekFinite
+              ? "Avanti 10 secondi"
+              : isRadioMode
+              ? "Stazione successiva"
+              : "Brano successivo"
+          }
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:scale-105 hover:bg-black/12 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/9 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
+        >
+          <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" />
+          </svg>
+        </button>
 
-          <button
-            type="button"
-            disabled={!canControl}
-            onClick={onTogglePlayPause}
-            title={
-              isRadioMode
-                ? radioLiveOrWait
-                  ? "Metti in pausa radio"
-                  : "Riprendi radio"
-                : media?.isPlaying
-                ? "Pausa"
-                : "Riproduci"
-            }
-            aria-label={
-              isRadioMode
-                ? radioLiveOrWait
-                  ? "Pausa radio"
-                  : "Riproduci radio"
-                : media?.isPlaying
-                ? "Pausa"
-                : "Riproduci"
-            }
-            className="wdi-accent-solid flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-md transition hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer"
-          >
-            {(isRadioMode ? radioLiveOrWait : media?.isPlaying) ? (
-              <svg className="h-6 w-6" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
-              </svg>
-            ) : (
-              <svg
-                className="h-6 w-6 translate-x-px"
-                fill="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path d="M8 5v14l11-7z" />
-              </svg>
-            )}
-          </button>
+        <button
+          type="button"
+          disabled={!canStopControl}
+          onClick={isRadioMode ? onStopRadio : onStop}
+          title={
+            isRadioMode
+              ? isFiniteBulletin
+                ? "Ferma e chiudi notiziario"
+                : "Ferma e chiudi Web Radio"
+              : "Ferma riproduzione"
+          }
+          aria-label={isRadioMode ? "Ferma Web Radio" : "Stop"}
+          className="flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-full bg-black/5 text-zinc-700 transition hover:scale-105 hover:bg-rose-500/18 hover:text-rose-600 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/8 dark:text-zinc-200 dark:hover:text-rose-300 cursor-pointer"
+        >
+          <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="6" width="12" height="12" rx="2" />
+          </svg>
+        </button>
 
-          <button
-            type="button"
-            disabled={!canControl}
-            onClick={onNext}
-            title={
-              canSeekFinite
-                ? "Avanti 10 secondi"
-                : isRadioMode
-                ? "Stazione successiva"
-                : "Brano successivo"
-            }
-            aria-label={
-              canSeekFinite
-                ? "Avanti 10 secondi"
-                : isRadioMode
-                ? "Stazione successiva"
-                : "Brano successivo"
-            }
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:scale-105 hover:bg-black/12 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/9 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
+        <button
+          type="button"
+          disabled={!canRepeatControl}
+          onClick={onCycleRepeat}
+          aria-pressed={canRepeatControl ? isRepeatOn : undefined}
+          aria-label={`Ripetizione: ${formatRepeatModeLabel(repeatMode)}`}
+          title={
+            canRepeatControl
+              ? `Ripetizione: ${formatRepeatModeLabel(repeatMode)} (clicca per cambiare)`
+              : "Ripetizione disponibile solo per file audio locali"
+          }
+          className={`relative flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer ${
+            isRepeatOn
+              ? "wdi-accent-chip wdi-accent-ring"
+              : "bg-black/5 text-zinc-700 hover:bg-black/12 dark:bg-white/8 dark:text-zinc-200 dark:hover:bg-white/16"
+          }`}
+        >
+          <svg
+            className="h-3.5 w-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            viewBox="0 0 24 24"
           >
-            <svg className="h-4.5 w-4.5" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            disabled={!canStopControl}
-            onClick={isRadioMode ? onStopRadio : onStop}
-            title={
-              isRadioMode
-                ? isFiniteBulletin
-                  ? "Ferma e chiudi notiziario"
-                  : "Ferma e chiudi Web Radio"
-                : "Ferma riproduzione"
-            }
-            aria-label={isRadioMode ? "Ferma Web Radio" : "Stop"}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black/5 text-zinc-700 transition hover:scale-105 hover:bg-rose-500/18 hover:text-rose-600 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/8 dark:text-zinc-200 dark:hover:text-rose-300 cursor-pointer"
-          >
-            <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
-              <rect x="6" y="6" width="12" height="12" rx="2" />
-            </svg>
-          </button>
+            <path d="M17 1l4 4-4 4" />
+            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+            <path d="M7 23l-4-4 4-4" />
+            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+          </svg>
+          {canRepeatControl && repeatMode === "one" && (
+            <span className="absolute right-0.5 bottom-0 text-[7px] font-black leading-none">
+              1
+            </span>
+          )}
+        </button>
       </div>
     </div>
   );

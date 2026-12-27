@@ -10,7 +10,6 @@ import {
 } from "../../types/plugins";
 import type { LocalMediaController } from "../../hooks/useLocalMedia";
 import { useCoverAccent, useIsDarkSurface } from "../../hooks/useCoverAccent";
-import { formatRepeatModeLabel } from "../../utils/localMediaCore";
 import { normalizeWheelDeltaY } from "../island/constants";
 import { MediaPlayerColumn } from "./media/MediaPlayerColumn";
 import { KaraokeStageColumn } from "./media/KaraokeStageColumn";
@@ -532,15 +531,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
     activeMediaForColumn,
   ]);
 
-  const sourceChipLabel =
-    activeSource === "local"
-      ? "Locale"
-      : activeSource === "radio"
-      ? "Radio"
-      : activeSource === "smtc"
-      ? media?.appName || "SMTC"
-      : "Sorgente";
-
   const hasLocalAlert = Boolean(localMedia?.errorMsg || localMedia?.noticeMsg);
 
   // Colore accento e sfondo ambientale unificato sull'intero pannello Media
@@ -650,7 +640,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
         )
       )}
 
-      <div className="relative z-10 grid h-64 min-h-0 w-full grid-cols-[minmax(224px,0.72fr)_auto_minmax(0,1.28fr)] items-stretch gap-2">
+      <div className="relative z-10 grid h-64 min-h-0 w-full grid-cols-[minmax(232px,0.74fr)_auto_minmax(0,1.26fr)] items-stretch gap-2">
         {/* COLONNA SINISTRA: Player fisso */}
         <MediaPlayerColumn
           media={activeMediaForColumn}
@@ -686,6 +676,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           onShuffleRadio={onShuffleRadioStation}
           onStop={showLocalInPlayer ? localMedia?.stopPlayback : onStopMedia}
           onStopRadio={onStopRadio}
+          repeatMode={showLocalInPlayer ? localMedia?.repeatMode ?? "off" : "off"}
+          onCycleRepeat={showLocalInPlayer ? localMedia?.cycleRepeat : undefined}
           onTogglePlayPause={
             showLocalInPlayer && localMedia
               ? localMedia.togglePlayPause
@@ -738,7 +730,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           onWheel={handleRailWheel}
           className="relative flex w-8 shrink-0 flex-col items-center justify-between py-2"
         >
-          {/* Alto: menu sorgente compatto */}
+          {/* Alto: menu rapido aggiunta file/cartelle locali */}
           <div ref={sourceMenuRef} className="relative flex items-center justify-center">
             {localMedia && (
               <>
@@ -746,8 +738,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                   type="button"
                   aria-haspopup="menu"
                   aria-expanded={sourceMenuOpen}
-                  aria-label={`Sorgente attiva: ${sourceChipLabel}`}
-                  title={`Sorgente: ${sourceChipLabel} (clicca per opzioni)`}
+                  aria-label="Aggiungi file o cartelle audio"
+                  title="Aggiungi file o cartelle audio"
                   onClick={() => setSourceMenuOpen((prev) => !prev)}
                   className={`relative flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
                     sourceMenuOpen
@@ -783,11 +775,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                 {sourceMenuOpen && (
                   <div
                     role="menu"
-                    className="absolute top-0 left-9 z-40 w-48 space-y-0.5 rounded-xl border border-black/10 bg-white/95 p-1 shadow-xl backdrop-blur-md dark:border-white/12 dark:bg-zinc-900/95"
+                    className="absolute top-0 left-9 z-40 w-44 space-y-0.5 rounded-xl border border-black/10 bg-white/95 p-1 shadow-xl backdrop-blur-md dark:border-white/12 dark:bg-zinc-900/95"
                   >
-                    <div className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider opacity-55">
-                      {`Sorgente: ${sourceChipLabel}`}
-                    </div>
                     <button
                       type="button"
                       role="menuitem"
@@ -812,46 +801,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                     >
                       <span>Apri cartella…</span>
                     </button>
-
-                    {localMedia.items.length > 0 && (
-                      <>
-                        <div className="my-0.5 h-px bg-black/8 dark:bg-white/10" />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            localMedia.cycleRepeat();
-                          }}
-                          className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
-                        >
-                          <span>Ripetizione</span>
-                          <span className="text-[9.5px] opacity-65">
-                            {formatRepeatModeLabel(localMedia.repeatMode)}
-                          </span>
-                        </button>
-                      </>
-                    )}
-
-                    {(localMedia.activeTrack || localMedia.unsupportedPath) && (
-                      <>
-                        <div className="my-0.5 h-px bg-black/8 dark:bg-white/10" />
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setSourceMenuOpen(false);
-                            localMedia.openExternal(
-                              localMedia.unsupportedPath ??
-                                localMedia.activeTrack?.filePath
-                            );
-                          }}
-                          className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
-                        >
-                          <span>Apri con app esterna</span>
-                          <span className="text-[9.5px] opacity-60">↗</span>
-                        </button>
-                      </>
-                    )}
                   </div>
                 )}
               </>
@@ -970,31 +919,16 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
             <LocalQueueColumn
               items={localMedia.items}
               activeTrackId={localMedia.activeTrack?.id ?? null}
-              isPlaying={localMedia.isPlaying}
-              shuffle={localMedia.shuffle}
-              repeatMode={localMedia.repeatMode}
+              isDragOver={localMedia.isDragOver}
               errorMsg={localMedia.errorMsg}
               noticeMsg={localMedia.noticeMsg}
-              unsupportedPath={localMedia.unsupportedPath}
               getCoverUrl={localMedia.getCoverUrl}
               onPlayTrack={(id) => {
                 setPreferredSource("local");
                 localMedia.playTrackById(id, 0);
               }}
-              onPickFiles={() => {
-                setPreferredSource("local");
-                void localMedia.pickFiles();
-              }}
-              onPickFolder={() => {
-                setPreferredSource("local");
-                void localMedia.pickFolder();
-              }}
-              onToggleShuffle={localMedia.toggleShuffle}
-              onCycleRepeat={localMedia.cycleRepeat}
-              onMoveTrack={localMedia.moveTrack}
               onRemoveTrack={localMedia.removeTrack}
               onClearPlaylist={localMedia.clearPlaylist}
-              onOpenExternal={localMedia.openExternal}
               onDismissNotice={localMedia.dismissNotice}
             />
           ) : (
@@ -1050,7 +984,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
         </div>
 
         {/* Overlay visivo Drag & Drop file o cartelle audio */}
-        {localMedia?.isDragOver && (
+        {localMedia?.isDragOver && rightView !== "queue" && (
           <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-sky-500/75 bg-white/82 backdrop-blur-xs dark:bg-zinc-950/82">
             <div className="text-xs font-bold text-sky-700 dark:text-sky-300">
               Rilascia file o cartelle audio

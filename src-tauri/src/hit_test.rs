@@ -11,9 +11,12 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
-    IsIconic, IsWindowVisible,
+    GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetWindowPos, GWL_EXSTYLE, GWL_STYLE,
+    HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_CAPTION, WS_EX_TOPMOST, WS_THICKFRAME,
 };
+
+const WS_MAXIMIZE_BIT: u32 = 0x0100_0000;
 
 static HIDE_IN_FULLSCREEN: AtomicBool = AtomicBool::new(true);
 
@@ -40,11 +43,61 @@ pub struct WindowTransform {
 pub type SharedHitBox = Arc<Mutex<LogicalRect>>;
 pub type SharedWindowTransform = Arc<Mutex<WindowTransform>>;
 
+#[derive(Debug, Clone, Copy, Default)]
+struct ForegroundSnapshot {
+    hwnd_raw: isize,
+    is_excluded_for_topmost: bool,
+    is_topmost: bool,
+    is_maximized: bool,
+    is_fullscreen: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct TopmostTracker {
+    prev_fg_raw: isize,
+    prev_fg_maximized: bool,
+}
+
 fn is_shell_window_class(class_name: &str) -> bool {
     matches!(
         class_name,
         "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
     )
+}
+
+fn is_topmost_reassert_excluded_class(class_name: &str) -> bool {
+    is_shell_window_class(class_name)
+        || matches!(
+            class_name,
+            "Windows.UI.Core.CoreWindow"
+                | "XamlExplorerHostIslandWindow"
+                | "MultitaskingViewFrame"
+                | "TaskListThumbnailWnd"
+                | "NotifyIconOverflowWindow"
+                | "ForegroundStaging"
+        )
+}
+
+fn is_standard_maximized_style(style: u32) -> bool {
+    let is_maximized = (style & WS_MAXIMIZE_BIT) != 0;
+    let has_caption = (style & WS_CAPTION.0) == WS_CAPTION.0;
+    let has_thickframe = (style & WS_THICKFRAME.0) != 0;
+    is_maximized && (has_caption || has_thickframe)
+}
+
+fn should_reassert_topmost(
+    main_has_topmost_style: bool,
+    just_shown_from_fullscreen: bool,
+    fg: ForegroundSnapshot,
+    tracker: TopmostTracker,
+) -> bool {
+    if just_shown_from_fullscreen || !main_has_topmost_style {
+        return true;
+    }
+    if fg.hwnd_raw == 0 || fg.is_excluded_for_topmost || fg.is_topmost {
+        return false;
+    }
+    (fg.hwnd_raw != tracker.prev_fg_raw) || (fg.is_maximized && !tracker.prev_fg_maximized)
 }
 
 fn is_rect_covering_monitor(win: RECT, mon: RECT, tolerance: i32) -> bool {
@@ -80,66 +133,107 @@ fn evaluate_cursor_hit(
     (inside, sleep_ms)
 }
 
-unsafe fn is_foreground_fullscreen_on_monitor(
+unsafe fn inspect_foreground_window(
     own_hwnd_raw: isize,
     origin_x_px: i32,
     origin_y_px: i32,
-) -> bool {
+) -> ForegroundSnapshot {
     let fg = GetForegroundWindow();
-    if fg.0.is_null() || (fg.0 as isize) == own_hwnd_raw {
-        return false;
+    let fg_raw = fg.0 as isize;
+    if fg.0.is_null() || fg_raw == own_hwnd_raw {
+        return ForegroundSnapshot {
+            hwnd_raw: fg_raw,
+            is_excluded_for_topmost: true,
+            ..Default::default()
+        };
     }
     if !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() {
-        return false;
+        return ForegroundSnapshot {
+            hwnd_raw: fg_raw,
+            is_excluded_for_topmost: true,
+            ..Default::default()
+        };
     }
 
-    // Esclude le finestre di sistema della shell Windows (Desktop e Taskbar)
+    // Esclude le finestre della shell Windows (Desktop, Taskbar, Start, Alt+Tab)
     let mut class_buf = [0u16; 64];
     let len = GetClassNameW(fg, &mut class_buf) as usize;
-    if len > 0 {
-        let cls = String::from_utf16_lossy(&class_buf[..len]);
-        if is_shell_window_class(&cls) {
-            return false;
-        }
-    }
+    let cls = if len > 0 {
+        String::from_utf16_lossy(&class_buf[..len])
+    } else {
+        String::new()
+    };
+    let is_shell = is_shell_window_class(&cls);
+    let is_excluded_topmost = is_topmost_reassert_excluded_class(&cls);
 
     // Esclude altre finestre appartenenti allo stesso processo (es. finestra Impostazioni)
+    let mut same_process = false;
     if own_hwnd_raw != 0 {
         let mut own_pid = 0u32;
         let mut fg_pid = 0u32;
         GetWindowThreadProcessId(HWND(own_hwnd_raw as *mut c_void), Some(&mut own_pid));
         GetWindowThreadProcessId(fg, Some(&mut fg_pid));
-        if own_pid != 0 && own_pid == fg_pid {
-            return false;
+        same_process = own_pid != 0 && own_pid == fg_pid;
+    }
+
+    let fg_style = GetWindowLongPtrW(fg, GWL_STYLE) as u32;
+    let fg_ex_style = GetWindowLongPtrW(fg, GWL_EXSTYLE) as u32;
+    let is_maximized = (fg_style & WS_MAXIMIZE_BIT) != 0;
+    let is_topmost = (fg_ex_style & WS_EX_TOPMOST.0) != 0;
+
+    let mut is_fullscreen = false;
+    if !is_shell && !same_process && !is_standard_maximized_style(fg_style) {
+        let our_mon = MonitorFromPoint(
+            POINT {
+                x: origin_x_px + 20,
+                y: origin_y_px + 10,
+            },
+            MONITOR_DEFAULTTONEAREST,
+        );
+        let fg_mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
+        if !fg_mon.is_invalid() && fg_mon == our_mon {
+            let mut win_rect = RECT::default();
+            let mut mon_info = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if GetWindowRect(fg, &mut win_rect).is_ok()
+                && GetMonitorInfoW(our_mon, &mut mon_info).as_bool()
+            {
+                is_fullscreen = is_rect_covering_monitor(win_rect, mon_info.rcMonitor, 2);
+            }
         }
     }
 
-    let our_mon = MonitorFromPoint(
-        POINT {
-            x: origin_x_px + 20,
-            y: origin_y_px + 10,
-        },
-        MONITOR_DEFAULTTONEAREST,
-    );
-    let fg_mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL);
-    if fg_mon.is_invalid() || fg_mon != our_mon {
-        return false;
+    ForegroundSnapshot {
+        hwnd_raw: fg_raw,
+        is_excluded_for_topmost: same_process || is_excluded_topmost,
+        is_topmost,
+        is_maximized,
+        is_fullscreen,
     }
+}
 
-    let mut win_rect = RECT::default();
-    if GetWindowRect(fg, &mut win_rect).is_err() {
-        return false;
+fn reassert_window_topmost(window: &WebviewWindow, hwnd_raw: isize) {
+    if hwnd_raw == 0 {
+        return;
     }
-
-    let mut mon_info = MONITORINFO {
-        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-        ..Default::default()
-    };
-    if !GetMonitorInfoW(our_mon, &mut mon_info).as_bool() {
-        return false;
-    }
-
-    is_rect_covering_monitor(win_rect, mon_info.rcMonitor, 2)
+    let _ = window.app_handle().run_on_main_thread(move || unsafe {
+        let hwnd = HWND(hwnd_raw as *mut c_void);
+        if !IsWindowVisible(hwnd).as_bool() {
+            return;
+        }
+        let _ = SetWindowPos(
+            hwnd,
+            HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+        );
+        crate::acrylic::refresh_backdrop_zorder_async();
+    });
 }
 
 pub fn spawn_cursor_hit_tester(
@@ -150,6 +244,7 @@ pub fn spawn_cursor_hit_tester(
     std::thread::spawn(move || {
         let mut currently_ignoring = false;
         let mut hidden_for_fullscreen = false;
+        let mut tracker = TopmostTracker::default();
         let mut last_fs_check = Instant::now();
         let mut sleep_ms = 16u64;
 
@@ -158,25 +253,40 @@ pub fn spawn_cursor_hit_tester(
 
             let tf = *transform.lock().unwrap();
 
-            // Controllo schermo intero ogni ~220ms
+            // Controllo schermo intero e persistenza primo piano (HWND_TOPMOST) ogni ~220ms
             if last_fs_check.elapsed() >= Duration::from_millis(220) {
                 last_fs_check = Instant::now();
-                let want_hide = HIDE_IN_FULLSCREEN.load(Ordering::SeqCst)
-                    && unsafe {
-                        is_foreground_fullscreen_on_monitor(
-                            tf.hwnd_raw,
-                            tf.origin_x_px,
-                            tf.origin_y_px,
-                        )
-                    };
+                let fg = unsafe {
+                    inspect_foreground_window(tf.hwnd_raw, tf.origin_x_px, tf.origin_y_px)
+                };
+                let want_hide = HIDE_IN_FULLSCREEN.load(Ordering::SeqCst) && fg.is_fullscreen;
+                let mut just_shown = false;
 
                 if want_hide && !hidden_for_fullscreen && window.hide().is_ok() {
                     hidden_for_fullscreen = true;
                     crate::acrylic::set_backdrop_fullscreen_hidden(true);
                 } else if !want_hide && hidden_for_fullscreen && window.show().is_ok() {
                     hidden_for_fullscreen = false;
+                    just_shown = true;
                     crate::acrylic::set_backdrop_fullscreen_hidden(false);
                 }
+
+                if !hidden_for_fullscreen && tf.hwnd_raw != 0 {
+                    let main_hwnd = HWND(tf.hwnd_raw as *mut c_void);
+                    let main_visible = unsafe { IsWindowVisible(main_hwnd).as_bool() };
+                    if main_visible {
+                        let main_ex = unsafe { GetWindowLongPtrW(main_hwnd, GWL_EXSTYLE) as u32 };
+                        let main_has_topmost = (main_ex & WS_EX_TOPMOST.0) != 0;
+                        if should_reassert_topmost(main_has_topmost, just_shown, fg, tracker) {
+                            reassert_window_topmost(&window, tf.hwnd_raw);
+                        }
+                    }
+                }
+
+                tracker = TopmostTracker {
+                    prev_fg_raw: fg.hwnd_raw,
+                    prev_fg_maximized: fg.is_maximized,
+                };
             }
 
             if hidden_for_fullscreen {
@@ -241,6 +351,107 @@ mod tests {
         assert!(!is_shell_window_class("Chrome_WidgetWin_1"));
         assert!(!is_shell_window_class("CabinetWClass"));
         assert!(!is_shell_window_class(""));
+    }
+
+    #[test]
+    fn excludes_shell_overlays_from_topmost_reassertion() {
+        for cls in [
+            "Shell_TrayWnd",
+            "Windows.UI.Core.CoreWindow",
+            "XamlExplorerHostIslandWindow",
+            "MultitaskingViewFrame",
+        ] {
+            assert!(is_topmost_reassert_excluded_class(cls));
+        }
+        assert!(!is_topmost_reassert_excluded_class("Chrome_WidgetWin_1"));
+        assert!(!is_topmost_reassert_excluded_class("CabinetWClass"));
+    }
+
+    #[test]
+    fn distinguishes_maximized_desktop_windows_from_borderless_fullscreen() {
+        // Finestra standard massimizzata (Chrome/Edge/Explorer/VS Code con barra titolo/bordo)
+        assert!(is_standard_maximized_style(
+            WS_MAXIMIZE_BIT | WS_CAPTION.0 | WS_THICKFRAME.0
+        ));
+        assert!(is_standard_maximized_style(WS_MAXIMIZE_BIT | WS_THICKFRAME.0));
+        assert!(is_standard_maximized_style(WS_MAXIMIZE_BIT | WS_CAPTION.0));
+        // Schermo intero borderless (video/giochi/F11 senza caption né thickframe)
+        assert!(!is_standard_maximized_style(0x8000_0000));
+        assert!(!is_standard_maximized_style(WS_MAXIMIZE_BIT));
+        // Finestra normale non massimizzata
+        assert!(!is_standard_maximized_style(WS_CAPTION.0 | WS_THICKFRAME.0));
+    }
+
+    #[test]
+    fn decides_when_to_reassert_topmost_without_fighting_system_ui() {
+        let normal_fg = ForegroundSnapshot {
+            hwnd_raw: 100,
+            is_excluded_for_topmost: false,
+            is_topmost: false,
+            is_maximized: false,
+            is_fullscreen: false,
+        };
+        let max_fg = ForegroundSnapshot {
+            is_maximized: true,
+            ..normal_fg
+        };
+        let topmost_fg = ForegroundSnapshot {
+            is_topmost: true,
+            ..max_fg
+        };
+        let shell_fg = ForegroundSnapshot {
+            is_excluded_for_topmost: true,
+            ..normal_fg
+        };
+        let same_tracker = TopmostTracker {
+            prev_fg_raw: 100,
+            prev_fg_maximized: false,
+        };
+
+        // Perdita WS_EX_TOPMOST o uscita da schermo intero -> ri-afferma sempre
+        assert!(should_reassert_topmost(false, false, shell_fg, same_tracker));
+        assert!(should_reassert_topmost(true, true, shell_fg, same_tracker));
+        // Passaggio a finestra massimizzata (stesso HWND) -> ri-afferma una volta
+        assert!(should_reassert_topmost(true, false, max_fg, same_tracker));
+        // Cambio finestra attiva normale -> ri-afferma una volta
+        assert!(should_reassert_topmost(
+            true,
+            false,
+            normal_fg,
+            TopmostTracker {
+                prev_fg_raw: 200,
+                prev_fg_maximized: true,
+            }
+        ));
+        // Stessa finestra già tracciata (senza nuova massimizzazione) -> nessuno spam
+        assert!(!should_reassert_topmost(
+            true,
+            false,
+            normal_fg,
+            same_tracker
+        ));
+        assert!(!should_reassert_topmost(
+            true,
+            false,
+            max_fg,
+            TopmostTracker {
+                prev_fg_raw: 100,
+                prev_fg_maximized: true,
+            }
+        ));
+        // Non lotta contro finestre topmost altrui o overlay di sistema
+        assert!(!should_reassert_topmost(
+            true,
+            false,
+            topmost_fg,
+            TopmostTracker::default()
+        ));
+        assert!(!should_reassert_topmost(
+            true,
+            false,
+            shell_fg,
+            TopmostTracker::default()
+        ));
     }
 
     #[test]

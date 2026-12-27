@@ -244,6 +244,7 @@ const WM_DWMNCRENDERINGCHANGED_MSG: u32 = 0x031F;
 const WM_DWMCOLORIZATIONCOLORCHANGED_MSG: u32 = 0x0320;
 const THEME_CLEAR_TIMER_ID: usize = 0x5744_4901;
 const HTCLIENT_VAL: isize = 1;
+const WS_EX_TOPMOST_BIT: u32 = 0x0000_0008;
 const WS_EX_TOOLWINDOW_BIT: u32 = 0x0000_0080;
 const WS_EX_APPWINDOW_BIT: u32 = 0x0004_0000;
 const WS_EX_FRAME_MASK: u32 =
@@ -551,8 +552,9 @@ unsafe extern "system" fn top_dock_wndproc(
                 (*style_ptr).style_new =
                     ((*style_ptr).style_new & !frame_strip_style_mask()) | base_flags | vis;
             } else if idx == GWL_EXSTYLE.0 {
-                (*style_ptr).style_new =
-                    ((*style_ptr).style_new & !WS_EX_FRAME_MASK) | WS_EX_TOOLWINDOW_BIT;
+                (*style_ptr).style_new = ((*style_ptr).style_new & !WS_EX_FRAME_MASK)
+                    | WS_EX_TOOLWINDOW_BIT
+                    | WS_EX_TOPMOST_BIT;
             }
         }
         return LRESULT(0);
@@ -633,6 +635,9 @@ unsafe extern "system" fn top_dock_wndproc(
             (*wp).x = LOCKED_X.load(Ordering::SeqCst);
             (*wp).y = LOCKED_Y.load(Ordering::SeqCst);
             (*wp).flags &= !SWP_NOMOVE;
+            if ((*wp).flags.0 & SWP_NOZORDER.0) == 0 {
+                (*wp).hwndInsertAfter = HWND_TOPMOST;
+            }
         }
     }
 
@@ -672,7 +677,7 @@ fn install_top_dock_hook(hwnd_raw: isize) {
             | current_visible;
 
         let current_ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
-        let new_ex = (current_ex & !WS_EX_FRAME_MASK) | WS_EX_TOOLWINDOW_BIT;
+        let new_ex = (current_ex & !WS_EX_FRAME_MASK) | WS_EX_TOOLWINDOW_BIT | WS_EX_TOPMOST_BIT;
 
         let mut frame_dirty = false;
         if new_style != current_style {
@@ -700,12 +705,7 @@ fn install_top_dock_hook(hwnd_raw: isize) {
                 0,
                 0,
                 0,
-                SWP_NOMOVE
-                    | SWP_NOSIZE
-                    | SWP_NOZORDER
-                    | SWP_NOACTIVATE
-                    | SWP_FRAMECHANGED
-                    | SWP_NOCOPYBITS,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_NOCOPYBITS,
             );
             enforce_frameless_and_clear(hwnd, 0, 0);
             schedule_deferred_frame_clear(hwnd);

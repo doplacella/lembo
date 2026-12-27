@@ -41,7 +41,7 @@ export const WebRadioColumn: React.FC<WebRadioColumnProps> = ({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-1.5">
-      <div className="grid min-h-0 flex-1 content-start grid-cols-2 gap-1.5 overflow-y-auto p-0.5 pr-1">
+      <div className="grid min-h-0 flex-1 content-start grid-cols-4 gap-1.5 overflow-y-auto p-0.5 pr-1">
         {radioStations.map((st) => {
           const isSelected = radioActiveStation?.id === st.id;
           const isLive = isSelected && radioIsPlaying;
@@ -50,15 +50,15 @@ export const WebRadioColumn: React.FC<WebRadioColumnProps> = ({
           const isHls = isHlsStreamUrl(st.streamUrl);
           const isLegacyPl = isLegacyPlaylistUrl(st.streamUrl);
 
-          const subtitle = isWait
-            ? "Connessione…"
+          const tooltip = isWait
+            ? `${st.name} · Connessione… (clicca per fermare)`
             : isLive
-            ? nowPlayingText || "In diretta"
+            ? `${st.name}${nowPlayingText ? ` · ${nowPlayingText}` : " · In diretta"} (clicca per fermare)`
             : isLegacyPl
-            ? "Playlist legacy"
+            ? `Ascolta ${st.name} · Playlist legacy (.pls/.asx)`
             : isHls
-            ? "HLS"
-            : "";
+            ? `Ascolta ${st.name} · Flusso HLS (.m3u8)`
+            : `Ascolta ${st.name}`;
 
           return (
             <button
@@ -72,36 +72,32 @@ export const WebRadioColumn: React.FC<WebRadioColumnProps> = ({
                   onSelectRadioStation(st);
                 }
               }}
-              title={
-                isActive
-                  ? `Ferma ${st.name}`
-                  : isLegacyPl
-                  ? `Ascolta ${st.name} · Playlist legacy (.pls/.asx)`
-                  : isHls
-                  ? `Ascolta ${st.name} · Flusso HLS (.m3u8)`
-                  : `Ascolta ${st.name}`
+              title={tooltip}
+              style={
+                isActive && st.accentHex
+                  ? {
+                      boxShadow: `inset 0 0 0 1px ${st.accentHex}88`,
+                      backgroundColor: `${st.accentHex}1a`,
+                    }
+                  : undefined
               }
-              className="group isolate relative flex h-10 min-w-0 items-center gap-2 overflow-hidden rounded-xl bg-black/4 p-0 pr-2 text-left text-zinc-800 transition hover:bg-black/8 dark:bg-white/5 dark:text-zinc-100 dark:hover:bg-white/10 cursor-pointer"
+              className={`group flex h-18 min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-1 py-1.5 text-center text-zinc-800 transition dark:text-zinc-100 cursor-pointer ${
+                isActive
+                  ? "bg-black/8 dark:bg-white/10"
+                  : "bg-black/4 hover:bg-black/8 dark:bg-white/5 dark:hover:bg-white/10"
+              }`}
             >
               <StationIcon
                 station={st}
-                sizeClass="h-10 w-10"
-                roundedClass="rounded-l-xl"
+                sizeClass="h-9 w-9"
+                roundedClass="rounded-lg"
                 fit="cover"
                 surfaceClassName="bg-transparent"
-                textClass="text-[9.5px]"
+                textClass="text-[9px]"
               />
-
-              <div className="min-w-0 flex-1 py-0.5">
-                <div className="truncate text-[10.5px] font-bold leading-tight">
-                  {st.name}
-                </div>
-                {subtitle && (
-                  <div className="mt-0.5 truncate text-[9.5px] font-medium leading-tight opacity-55">
-                    {subtitle}
-                  </div>
-                )}
-              </div>
+              <span className="line-clamp-2 w-full text-[9px] font-semibold leading-tight">
+                {st.name}
+              </span>
             </button>
           );
         })}

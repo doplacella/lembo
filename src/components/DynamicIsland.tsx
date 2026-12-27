@@ -3433,6 +3433,18 @@ export const DynamicIsland: React.FC<{
             : webRadio.activeStation?.name ?? null
         }
         radioPlaying={webRadio.isPlaying || webRadio.isBuffering}
+        localTitle={
+          localMedia.activeTrack?.title ||
+          localMedia.activeTrack?.fileName ||
+          null
+        }
+        localArtist={localMedia.activeTrack?.artist || null}
+        localCoverUrl={
+          localMedia.activeTrack
+            ? localMedia.getCoverUrl(localMedia.activeTrack)
+            : null
+        }
+        localPlaying={localMedia.isPlaying}
         systemHud={systemHud}
         morphFromBar={morphFromBarRef.current}
         expandTargetWidth={lastBarWidthRef.current}

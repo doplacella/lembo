@@ -676,6 +676,7 @@ mod win {
         Transform(WindowTransformCmd),
         Geometry(NotchBackdropGeometry),
         FullscreenHidden(bool),
+        RefreshZOrder,
         IdleShrink(u64),
         FadeStep(u64, f32),
     }
@@ -1447,6 +1448,7 @@ mod win {
                 if msg.hwnd == hwnd && msg.message == WM_APP_PROCESS_QUEUE {
                     let mut dirty = false;
                     let mut force_zorder = false;
+                    let mut need_zorder_refresh = false;
                     while let Ok(item) = rx.try_recv() {
                         match item {
                             BackdropMsg::Transform(t) => {
@@ -1472,6 +1474,9 @@ mod win {
                                     dirty = true;
                                 }
                             }
+                            BackdropMsg::RefreshZOrder => {
+                                need_zorder_refresh = true;
+                            }
                             BackdropMsg::IdleShrink(shrink_gen) => {
                                 if sync_st.shrink_scheduled && shrink_gen == sync_st.idle_shrink_gen
                                 {
@@ -1496,6 +1501,10 @@ mod win {
                                 }
                             }
                         }
+                    }
+
+                    if need_zorder_refresh && dirty {
+                        force_zorder = true;
                     }
 
                     if dirty {
@@ -1535,6 +1544,8 @@ mod win {
                                 },
                             );
                         }
+                    } else if need_zorder_refresh && sync_st.shown && !fullscreen_hidden {
+                        refresh_backdrop_zorder(hwnd, cur_tf.main_hwnd_raw);
                     }
                     continue;
                 }
@@ -1575,6 +1586,22 @@ mod win {
         if let Ok(guard) = handle_cell().lock() {
             if let Some(h) = guard.as_ref() {
                 let _ = h.tx.send(BackdropMsg::FullscreenHidden(hidden));
+                unsafe {
+                    let _ = PostMessageW(
+                        HWND(h.hwnd_raw as *mut c_void),
+                        WM_APP_PROCESS_QUEUE,
+                        WPARAM(0),
+                        LPARAM(0),
+                    );
+                }
+            }
+        }
+    }
+
+    pub fn refresh_zorder() {
+        if let Ok(guard) = handle_cell().lock() {
+            if let Some(h) = guard.as_ref() {
+                let _ = h.tx.send(BackdropMsg::RefreshZOrder);
                 unsafe {
                     let _ = PostMessageW(
                         HWND(h.hwnd_raw as *mut c_void),
@@ -1633,6 +1660,7 @@ mod win {
 
     pub fn update_geometry(_geom: NotchBackdropGeometry) {}
     pub fn set_fullscreen_hidden(_hidden: bool) {}
+    pub fn refresh_zorder() {}
     pub fn shutdown() {}
 }
 
@@ -1658,6 +1686,10 @@ pub fn sync_backdrop_window_transform(
 
 pub fn set_backdrop_fullscreen_hidden(hidden: bool) {
     win::set_fullscreen_hidden(hidden);
+}
+
+pub fn refresh_backdrop_zorder_async() {
+    win::refresh_zorder();
 }
 
 pub fn shutdown_notch_backdrop() {

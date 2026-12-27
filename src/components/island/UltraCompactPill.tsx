@@ -62,6 +62,10 @@ export const UltraCompactPill: React.FC<{
   pomodoro: PomodoroState;
   radioName: string | null;
   radioPlaying: boolean;
+  localTitle?: string | null;
+  localArtist?: string | null;
+  localCoverUrl?: string | null;
+  localPlaying?: boolean;
   systemHud?: SystemHudEvent | null;
   morphFromBar: UltraMorphGeometry | null;
   expandTargetWidth: number;
@@ -82,6 +86,10 @@ export const UltraCompactPill: React.FC<{
   pomodoro,
   radioName,
   radioPlaying,
+  localTitle = null,
+  localArtist = null,
+  localCoverUrl = null,
+  localPlaying = false,
   systemHud = null,
   morphFromBar,
   expandTargetWidth,
@@ -1126,6 +1134,10 @@ export const UltraCompactPill: React.FC<{
               <UltraMediaPill
                 radioName={radioName}
                 radioPlaying={radioPlaying}
+                localTitle={localTitle}
+                localArtist={localArtist}
+                localCoverUrl={localCoverUrl}
+                localPlaying={localPlaying}
                 slotRef={getSlotRef("media")}
                 slotStyle={getSideSlotStyle("media")}
                 onWakeToMedia={() => beginSmoothExpandToNormal("media")}
