@@ -7,6 +7,7 @@ import {
   LocalMediaStatePayload,
   LocalMediaStreamInfo,
   LocalMediaTrack,
+  LyricsPayload,
   MediaPayload,
 } from "../types/plugins";
 import {
@@ -30,6 +31,25 @@ const EMPTY_LOCAL_MEDIA_STATE: LocalMediaStatePayload = {
 
 const POSITION_PERSIST_INTERVAL_MS = 5000;
 
+const EMPTY_LOCAL_LYRICS: LyricsPayload = {
+  trackKey: "",
+  status: "idle",
+  instrumental: false,
+  sourceTitle: null,
+  sourceArtist: null,
+  lines: [],
+};
+
+function buildLocalLyricsTrackKey(
+  trackId: string,
+  title: string,
+  artist: string
+): string {
+  return `local::${trackId}::${title.trim().toLowerCase()}::${artist
+    .trim()
+    .toLowerCase()}`;
+}
+
 export function useLocalMedia(options?: {
   onBeforeStartPlayback?: () => void;
 }) {
@@ -50,6 +70,9 @@ export function useLocalMedia(options?: {
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [unsupportedPath, setUnsupportedPath] = useState<string | null>(null);
   const [tickActive, setTickActive] = useState<boolean>(false);
+  const [lyrics, setLyrics] = useState<LyricsPayload>(EMPTY_LOCAL_LYRICS);
+  const [lyricsEnabled, setLyricsEnabled] = useState<boolean>(false);
+  const [loadedTrackId, setLoadedTrackId] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stateRef = useRef<LocalMediaStatePayload>(EMPTY_LOCAL_MEDIA_STATE);
@@ -64,6 +87,16 @@ export function useLocalMedia(options?: {
   positionMsRef.current = positionMs;
   const isPlayingRef = useRef<boolean>(false);
   isPlayingRef.current = isPlaying;
+  const lyricsReqIdRef = useRef<number>(0);
+  const manualLyricsRef = useRef<
+    Record<string, { title: string; artist: string }>
+  >({});
+  const lyricsLookupMetaRef = useRef<{
+    trackId: string;
+    trackKey: string;
+    status: LyricsPayload["status"];
+    hasDuration: boolean;
+  } | null>(null);
 
   const persistPrefs = useCallback(
     (patch: {
@@ -120,6 +153,7 @@ export function useLocalMedia(options?: {
       // Se cambia sorgente, lascia che loadedmetadata applichi seek + play() senza AbortError
       if (loadedTrackIdRef.current !== track.id || audio.src !== url) {
         loadedTrackIdRef.current = track.id;
+        setLoadedTrackId(track.id);
         pendingSeekMsRef.current = safeStartMs > 0 ? safeStartMs : null;
         pendingAutoplayRef.current = opts.autoplay;
         setDurationMs(0);
@@ -405,6 +439,7 @@ export function useLocalMedia(options?: {
           audio.src = "";
         }
         loadedTrackIdRef.current = null;
+        setLoadedTrackId(null);
         pendingAutoplayRef.current = false;
         setIsPlaying(false);
         setPositionMs(0);
@@ -451,6 +486,191 @@ export function useLocalMedia(options?: {
       state.items.find((it) => it.id === state.activeId) ?? state.items[0]
     );
   }, [state.items, state.activeId]);
+
+  const fetchLyricsForTrack = useCallback(
+    async (
+      track: LocalMediaTrack,
+      opts: {
+        title: string;
+        artist: string;
+        album: string | null;
+        durationSec: number | null;
+        forceRefresh: boolean;
+      }
+    ) => {
+      const cleanTitle = opts.title.trim();
+      const cleanArtist = opts.artist.trim();
+      const reqId = ++lyricsReqIdRef.current;
+
+      if (!cleanTitle && !cleanArtist) {
+        lyricsLookupMetaRef.current = null;
+        setLyrics(EMPTY_LOCAL_LYRICS);
+        return;
+      }
+
+      const trackKey = buildLocalLyricsTrackKey(
+        track.id,
+        cleanTitle,
+        cleanArtist
+      );
+      const safeDur =
+        typeof opts.durationSec === "number" &&
+        Number.isFinite(opts.durationSec) &&
+        opts.durationSec > 0
+          ? Math.round(opts.durationSec)
+          : null;
+
+      lyricsLookupMetaRef.current = {
+        trackId: track.id,
+        trackKey,
+        status: "loading",
+        hasDuration: safeDur !== null,
+      };
+      setLyrics({
+        trackKey,
+        status: "loading",
+        instrumental: false,
+        sourceTitle: null,
+        sourceArtist: null,
+        lines: [],
+      });
+
+      try {
+        const fetched = await invoke<LyricsPayload>("fetch_radio_lyrics", {
+          trackKey,
+          title: cleanTitle,
+          artist: cleanArtist,
+          forceRefresh: opts.forceRefresh,
+          album: opts.album?.trim() || null,
+          durationSec: safeDur,
+        });
+        if (lyricsReqIdRef.current === reqId) {
+          lyricsLookupMetaRef.current = {
+            trackId: track.id,
+            trackKey,
+            status: fetched.status,
+            hasDuration: safeDur !== null,
+          };
+          setLyrics(fetched);
+        }
+      } catch {
+        if (lyricsReqIdRef.current === reqId) {
+          lyricsLookupMetaRef.current = {
+            trackId: track.id,
+            trackKey,
+            status: "not_found",
+            hasDuration: safeDur !== null,
+          };
+          setLyrics({
+            trackKey,
+            status: "not_found",
+            instrumental: false,
+            sourceTitle: null,
+            sourceArtist: null,
+            lines: [],
+          });
+        }
+      }
+    },
+    []
+  );
+
+  // Ricerca automatica testi LRCLIB (riusa fetch_radio_lyrics + cache backend)
+  useEffect(() => {
+    if (!activeTrack) {
+      lyricsReqIdRef.current += 1;
+      lyricsLookupMetaRef.current = null;
+      setLyrics(EMPTY_LOCAL_LYRICS);
+      return;
+    }
+    if (!lyricsEnabled || !tickActive) {
+      return;
+    }
+
+    const manual = manualLyricsRef.current[activeTrack.id];
+    const cleanTitle = (manual?.title ?? activeTrack.title ?? "").trim();
+    const cleanArtist = (manual?.artist ?? activeTrack.artist ?? "").trim();
+    if (!cleanTitle && !cleanArtist) {
+      lyricsReqIdRef.current += 1;
+      lyricsLookupMetaRef.current = null;
+      setLyrics(EMPTY_LOCAL_LYRICS);
+      return;
+    }
+
+    const trackKey = buildLocalLyricsTrackKey(
+      activeTrack.id,
+      cleanTitle,
+      cleanArtist
+    );
+    const hasLoadedDur = loadedTrackId === activeTrack.id && durationMs > 0;
+    const prev = lyricsLookupMetaRef.current;
+
+    if (prev && prev.trackId === activeTrack.id && prev.trackKey === trackKey) {
+      if (
+        prev.status === "loading" ||
+        prev.status === "synced" ||
+        prev.status === "plain" ||
+        prev.hasDuration ||
+        !hasLoadedDur
+      ) {
+        return;
+      }
+    }
+
+    const retryWithDuration = Boolean(
+      prev &&
+        prev.trackId === activeTrack.id &&
+        prev.trackKey === trackKey &&
+        prev.status === "not_found" &&
+        !prev.hasDuration &&
+        hasLoadedDur
+    );
+
+    if (!retryWithDuration && (!prev || prev.trackKey !== trackKey)) {
+      lyricsReqIdRef.current += 1;
+      lyricsLookupMetaRef.current = null;
+      setLyrics({
+        trackKey,
+        status: "loading",
+        instrumental: false,
+        sourceTitle: null,
+        sourceArtist: null,
+        lines: [],
+      });
+    }
+
+    const waitingForMeta =
+      !manual &&
+      !hasLoadedDur &&
+      (isPlaying ||
+        pendingAutoplayRef.current ||
+        loadedTrackId === activeTrack.id);
+
+    const runLookup = () => {
+      void fetchLyricsForTrack(activeTrack, {
+        title: cleanTitle,
+        artist: cleanArtist,
+        album: manual ? null : activeTrack.album || null,
+        durationSec: hasLoadedDur ? Math.round(durationMs / 1000) : null,
+        forceRefresh: retryWithDuration,
+      });
+    };
+
+    if (waitingForMeta) {
+      const timer = window.setTimeout(runLookup, 650);
+      return () => window.clearTimeout(timer);
+    }
+
+    runLookup();
+  }, [
+    activeTrack,
+    lyricsEnabled,
+    tickActive,
+    loadedTrackId,
+    durationMs,
+    isPlaying,
+    fetchLyricsForTrack,
+  ]);
 
   const syntheticMediaPayload = useMemo<MediaPayload | null>(() => {
     if (!activeTrack) return null;
@@ -599,6 +819,7 @@ export function useLocalMedia(options?: {
   }, [handleAddResult]);
 
   const removeTrack = useCallback((id: string) => {
+    delete manualLyricsRef.current[id];
     invoke<LocalMediaStatePayload>("remove_local_media_item", { id })
       .then(setState)
       .catch(console.error);
@@ -611,6 +832,11 @@ export function useLocalMedia(options?: {
       audio.src = "";
     }
     loadedTrackIdRef.current = null;
+    setLoadedTrackId(null);
+    lyricsReqIdRef.current += 1;
+    lyricsLookupMetaRef.current = null;
+    manualLyricsRef.current = {};
+    setLyrics(EMPTY_LOCAL_LYRICS);
     pendingAutoplayRef.current = false;
     setIsPlaying(false);
     setPositionMs(0);
@@ -645,6 +871,47 @@ export function useLocalMedia(options?: {
     [activeTrack, unsupportedPath]
   );
 
+  const retryLyrics = useCallback(
+    (customTitle?: string, customArtist?: string) => {
+      const track = activeTrack;
+      if (!track) return;
+      const isCustom = customTitle !== undefined || customArtist !== undefined;
+      const nextTitle = (
+        customTitle ??
+        manualLyricsRef.current[track.id]?.title ??
+        track.title ??
+        ""
+      ).trim();
+      const nextArtist = (
+        customArtist ??
+        manualLyricsRef.current[track.id]?.artist ??
+        track.artist ??
+        ""
+      ).trim();
+      if (!nextTitle && !nextArtist) return;
+
+      if (isCustom) {
+        manualLyricsRef.current[track.id] = {
+          title: nextTitle,
+          artist: nextArtist,
+        };
+      }
+      const hasLoadedDur =
+        loadedTrackIdRef.current === track.id && durationMs > 0;
+      const durSec =
+        isCustom || !hasLoadedDur ? null : Math.round(durationMs / 1000);
+
+      void fetchLyricsForTrack(track, {
+        title: nextTitle,
+        artist: nextArtist,
+        album: isCustom ? null : track.album || null,
+        durationSec: durSec,
+        forceRefresh: true,
+      });
+    },
+    [activeTrack, durationMs, fetchLyricsForTrack]
+  );
+
   const dismissNotice = useCallback(() => {
     setNoticeMsg(null);
     setErrorMsg(null);
@@ -672,8 +939,11 @@ export function useLocalMedia(options?: {
     errorMsg,
     noticeMsg,
     unsupportedPath,
+    lyrics,
     syntheticMediaPayload,
     setTickActive,
+    setLyricsEnabled,
+    retryLyrics,
     playTrackById,
     togglePlayPause,
     pauseForOtherSource,

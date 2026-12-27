@@ -23,15 +23,6 @@ const LAST_MEDIA_VIEW_KEY = "wdi_media_last_view_v1";
 const MEDIA_VIEW_WHEEL_THRESHOLD = 20;
 const MEDIA_VIEW_WHEEL_COOLDOWN_MS = 300;
 
-const EMPTY_LOCAL_LYRICS: LyricsPayload = {
-  trackKey: "",
-  status: "idle",
-  instrumental: false,
-  sourceTitle: null,
-  sourceArtist: null,
-  lines: [],
-};
-
 interface MediaCompactProps {
   media: MediaPayload | null;
 }
@@ -176,6 +167,11 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   const isRadioLive = radioIsPlaying || radioIsBuffering;
   const isMediaLive = Boolean(media?.isPlaying);
   const hasLocalTrack = Boolean(localMedia?.activeTrack);
+  const setLocalLyricsEnabled = localMedia?.setLyricsEnabled;
+
+  useEffect(() => {
+    setLocalLyricsEnabled?.(showLyrics);
+  }, [setLocalLyricsEnabled, showLyrics]);
 
   const [preferredSource, setPreferredSource] = useState<
     "local" | "radio" | "smtc" | null
@@ -539,52 +535,46 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
 
             {showLyrics && (
               <KaraokeStageColumn
-                media={showLocalInPlayer ? null : media}
+                media={showLocalInPlayer ? activeMediaForColumn : media}
                 showingRadioInLeftCard={showRadioInPlayer}
                 activeLyrics={
-                  showLocalInPlayer
-                    ? EMPTY_LOCAL_LYRICS
+                  showLocalInPlayer && localMedia
+                    ? localMedia.lyrics
                     : showRadioInPlayer && radioLyrics
                     ? radioLyrics
                     : lyrics
                 }
                 effectivePosMs={
-                  showLocalInPlayer
-                    ? 0
-                    : showRadioInPlayer
-                    ? radioLivePositionMs
-                    : effectivePosMs
+                  showRadioInPlayer ? radioLivePositionMs : effectivePosMs
                 }
-                durationMs={
-                  showLocalInPlayer || showRadioInPlayer ? 0 : durationMs
-                }
+                durationMs={showRadioInPlayer ? 0 : durationMs}
                 lyricsOffsetMs={lyricsOffsetMs}
                 karaokeHighlightMode={karaokeHighlightMode}
                 karaokeFontSize={karaokeFontSize}
                 dynamicMediaBackground={dynamicMediaBackground}
                 hasKaraokeTarget={
                   showLocalInPlayer
-                    ? false
+                    ? Boolean(activeMediaForColumn)
                     : showRadioInPlayer
                     ? Boolean(radioActiveStation)
                     : Boolean(media)
                 }
-                canSeekKaraokeLine={
-                  !showLocalInPlayer && !showRadioInPlayer && durationMs > 0
-                }
+                canSeekKaraokeLine={!showRadioInPlayer && durationMs > 0}
                 radioActiveStation={showRadioInPlayer ? radioActiveStation : null}
                 radioIsPlaying={showRadioInPlayer && radioIsPlaying}
                 radioIsBuffering={showRadioInPlayer && radioIsBuffering}
                 radioNowPlaying={showRadioInPlayer ? radioNowPlaying : null}
                 radioLivePositionMs={showRadioInPlayer ? radioLivePositionMs : 0}
-                onSeekMs={onSeekMs}
+                onSeekMs={
+                  showLocalInPlayer && localMedia ? localMedia.seekToMs : onSeekMs
+                }
                 onChangeOffsetMs={onChangeOffsetMs}
                 onSeekRadioLyricsMs={
                   showRadioInPlayer ? onSeekRadioLyricsMs : undefined
                 }
                 activeRetryHandler={
-                  showLocalInPlayer
-                    ? undefined
+                  showLocalInPlayer && localMedia
+                    ? localMedia.retryLyrics
                     : showRadioInPlayer
                     ? onRetryRadioLyrics
                     : onRetryLyrics
