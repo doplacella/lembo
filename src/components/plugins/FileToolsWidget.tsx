@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { beginPointerNativeDrag } from "../../utils/nativeDrag";
 import { isArchiveFilePath } from "../../hooks/useFileTools";
 import {
@@ -617,7 +618,8 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
       {activeTool === "resize" && (
         <div className="space-y-2 rounded-xl border border-black/8 bg-white/60 p-2 dark:border-white/10 dark:bg-white/3">
           {(resizePresets.length > 0 || onUpdatePrefs) && (
-            <div className="flex flex-wrap items-center gap-1 border-b border-black/8 pb-1.5 dark:border-white/10">
+            <>
+            <div className="flex flex-wrap items-center gap-1 pb-0.5">
               {resizePresets.map((p) => (
                 <div
                   key={p.id}
@@ -690,6 +692,8 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
                 </form>
               )}
             </div>
+            <EtchedDivider />
+            </>
           )}
 
           <div className="space-y-1">

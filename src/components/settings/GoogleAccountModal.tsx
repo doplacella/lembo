@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { GoogleBrandIcon } from "./shared";
 import type { SettingsSectionsContext } from "./context";
 
@@ -136,7 +137,9 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   )}
 
                   {google.authenticated && (
-                    <div className="flex items-center justify-between gap-2 border-t border-zinc-200/80 pt-1.5 dark:border-zinc-800">
+                    <>
+                    <EtchedDivider />
+                    <div className="flex items-center justify-between gap-2 pt-1.5">
                       <span className="font-semibold opacity-70">Progetto token</span>
                       <span
                         className={`font-mono font-bold tabular-nums ${
@@ -148,10 +151,13 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                         {google.tokenProjectNumber ?? "Legacy (non registrato)"}
                       </span>
                     </div>
+                    </>
                   )}
 
                   {google.hasLocalOverride && (
-                    <div className="flex items-center justify-end border-t border-zinc-200/80 pt-1.5 dark:border-zinc-800">
+                    <>
+                    <EtchedDivider />
+                    <div className="flex items-center justify-end pt-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -163,6 +169,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                         Rimuovi file locale
                       </button>
                     </div>
+                    </>
                   )}
                 </div>
               );
@@ -181,7 +188,9 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
             )}
 
             {google.authenticated && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <>
+              <EtchedDivider />
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -216,10 +225,13 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   Disconnetti
                 </button>
               </div>
+              </>
             )}
 
             {!google.authenticated && google.hasClientCredentials && !editingOauth && (
-              <div className="flex items-center justify-end border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <>
+              <EtchedDivider />
+              <div className="flex items-center justify-end pt-1">
                 <button
                   type="button"
                   disabled={google.authInProgress}
@@ -233,6 +245,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   Accedi ora
                 </button>
               </div>
+              </>
             )}
 
             {!google.hasClientCredentials || editingOauth ? (
@@ -253,7 +266,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   Credenziali OAuth2 (App desktop Google Cloud)
                 </div>
                 <p className="text-[10.5px] opacity-60">
-                  Abilita Google Calendar API, Google Drive API, People API e Gmail API nel progetto Google Cloud.
+                  API richieste: Calendar, Drive, People, Gmail.
                 </p>
                 <input
                   type="text"

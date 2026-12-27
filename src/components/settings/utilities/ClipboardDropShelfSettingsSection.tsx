@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
@@ -26,9 +27,6 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">Appunti & Area di Appoggio</h1>
-          <p className="text-xs opacity-65">
-            Pannello unificato con cronologia testi copiati a sinistra e mensola temporanea per file trascinati a destra.
-          </p>
         </div>
       </div>
 
@@ -56,7 +54,8 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
           </button>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
               Salva automaticamente immagini copiate (CF_DIB)
@@ -76,7 +75,8 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
           </button>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
               Incolla rapido al clic (auto Ctrl + V)
@@ -98,7 +98,8 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
           </button>
         </div>
 
-        <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="pt-3">
           <div className="mb-2 text-xs font-semibold">
             Numero massimo di testi salvati (esclusi i fissati)
           </div>
@@ -120,7 +121,8 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
           </div>
         </div>
 
-        <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="pt-3">
           <div className="text-xs font-semibold">
             Rimozione automatica voci sensibili (OTP, chiavi API, password)
           </div>
@@ -184,7 +186,8 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
           </button>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
               Svuota mensola alla chiusura dell'app
@@ -206,7 +209,8 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
           </button>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
               File attualmente parcheggiati

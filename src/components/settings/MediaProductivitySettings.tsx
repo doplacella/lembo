@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { GlassSlider } from "../ui/GlassSlider";
 import { ToggleSwitch } from "./shared";
 import type { SettingsSectionsContext } from "./context";
@@ -54,9 +55,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-lg font-bold">Media Player</h1>
-                <p className="text-xs opacity-65">
-                  Rileva i lettori sul PC e personalizza il palco Karaoke nella tendina Media.
-                </p>
               </div>
             </div>
 
@@ -81,7 +79,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between gap-3 pt-3">
                 <span className="text-[11px] opacity-65">
                   La visibilità della pillola Media in Ultra-compatta si gestisce nella sezione <span className="font-semibold">Pillole Ultra-compatta</span>.
                 </span>
@@ -94,7 +93,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 border-t border-zinc-200 pt-3.5 sm:grid-cols-2 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="grid grid-cols-1 gap-3 pt-3.5 sm:grid-cols-2">
                 <div>
                   <div className="mb-1.5 text-xs font-semibold">
                     Stile evidenziazione Karaoke
@@ -169,7 +169,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </div>
               </div>
 
-              <div className="space-y-2 border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="space-y-2 pt-3.5">
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-xs font-semibold">
@@ -223,9 +224,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
                   Web Radio Italiane
                 </h2>
-                <p className="text-[11px] opacity-60">
-                  La gestione di stazioni, URL stream e icone TVITALIA si trova nella sezione dedicata Web Radio.
-                </p>
               </div>
               <button
                 type="button"
@@ -246,9 +244,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
                     Lettori multimediali rilevati sul PC
                   </h2>
-                  <p className="text-[11px] opacity-60">
-                    Solo le app abilitate verranno mostrate e comandate dal widget Media.
-                  </p>
                 </div>
                 <button
                   type="button"
@@ -301,9 +296,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-lg font-bold">Controlli Volume</h1>
-                <p className="text-xs opacity-65">
-                  Regola il comportamento dell'icona volume e il livello audio principale di Windows.
-                </p>
               </div>
             </div>
 
@@ -338,7 +330,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </div>
               </div>
 
-              <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="pt-3">
                 <div className="mb-2 text-xs font-semibold">
                   Incremento rotellina del mouse sull'icona della barra
                 </div>
@@ -369,9 +362,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-lg font-bold">Riunioni & Privacy</h1>
-                <p className="text-xs opacity-65">
-                  Monitora l'uso hardware di microfono e fotocamera, silenzia il microfono al volo e avvia Zoom, Google Meet o Microsoft Teams.
-                </p>
               </div>
             </div>
 
@@ -389,7 +379,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Microfono predefinito di sistema
@@ -418,7 +409,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </button>
               </div>
 
-              <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="pt-3">
                 <div className="mb-2 text-xs font-semibold">
                   Test avvio rapido piattaforme
                 </div>
@@ -456,9 +448,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-lg font-bold">Google Calendar</h1>
-                <p className="text-xs opacity-65">
-                  Configura la visualizzazione degli eventi giornalieri e degli appuntamenti nella linguetta.
-                </p>
               </div>
             </div>
 
@@ -485,7 +474,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </button>
               </div>
 
-              <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="pt-3">
                 <div className="mb-2 text-xs font-semibold">
                   Numero di appuntamenti mostrati nella linguetta
                 </div>
@@ -507,7 +497,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </div>
               </div>
 
-              <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="pt-3">
                 <div className="mb-2 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-semibold">
@@ -540,7 +531,9 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               </div>
 
               {google.authenticated && (
-                <div className="space-y-2.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                <>
+                <EtchedDivider />
+                <div className="space-y-2.5 pt-3">
                   <div>
                     <div className="text-xs font-semibold">
                       Calendari secondari visibili
@@ -591,6 +584,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                     </div>
                   )}
                 </div>
+                </>
               )}
 
             </section>
@@ -603,9 +597,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-lg font-bold">File Recenti & Drive</h1>
-                <p className="text-xs opacity-65">
-                  Configura il numero di elementi visualizzati e gestisci le sorgenti File Recenti Windows e Google Drive.
-                </p>
               </div>
             </div>
 
@@ -743,7 +734,9 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </div>
 
                 {!google.authenticated && (
-                  <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                  <>
+                  <EtchedDivider />
+                  <div className="flex items-center justify-between gap-3 pt-3">
                     <div className="text-[11px] opacity-70">
                       Collega il tuo account Google per caricare i file recenti e i Drive condivisi.
                     </div>
@@ -762,11 +755,14 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                       Connetti Google
                     </button>
                   </div>
+                  </>
                 )}
 
                 {/* Selezione puntuale dei singoli Drive condivisi */}
                 {google.authenticated && drivePrefs.includeSharedDrives && (
-                  <div className="space-y-2.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                  <>
+                  <EtchedDivider />
+                  <div className="space-y-2.5 pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-semibold">
@@ -885,9 +881,11 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                       </div>
                     )}
                   </div>
+                  </>
                 )}
 
-                <div className="flex items-center justify-end border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                <EtchedDivider />
+                <div className="flex items-center justify-end pt-3">
                   <button
                     type="button"
                     onClick={() => openUrl("https://drive.google.com")}
@@ -907,9 +905,6 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-lg font-bold">Strumenti File</h1>
-                <p className="text-xs opacity-65">
-                  Valori predefiniti per ridimensionamento immagini, compressione JPEG e creazione PDF dalla linguetta.
-                </p>
               </div>
             </div>
 
@@ -933,7 +928,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 />
               </div>
 
-              <div className="space-y-1.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="space-y-1.5 pt-3">
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span>Qualità / compressione JPEG predefinita</span>
                   <span className="tabular-nums opacity-75">
@@ -952,7 +948,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 />
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Converti PNG/BMP/WebP in JPEG per compressione spinta
@@ -974,7 +971,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 </button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Formato pagina Immagini → PDF

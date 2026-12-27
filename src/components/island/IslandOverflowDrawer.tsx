@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { motion } from "motion/react";
 import type { PluginConfig, PluginId } from "../../types/plugins";
 import type { getContentMotionProps } from "../../utils/motionPresets";
@@ -28,7 +29,7 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
       transition={contentMotion.transition}
       className="px-3.5 pb-3 pt-1"
     >
-      <div className="mb-2 h-px w-full bg-black/10 dark:bg-white/10" />
+      <EtchedDivider className="mb-2" />
       <div className="grid grid-cols-4 gap-1.5">
         {overflowBarPlugins.map((plugin) => (
           <button

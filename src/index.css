@@ -527,6 +527,171 @@ html.dark .wdi-bar-icons .wdi-bar-divider,
   border-color: var(--wdi-accent-border);
 }
 
+/* Divisore inciso da 2px (1px solco scuro + 1px luce chiara) sfumato alle estremità (15%) */
+.wdi-etched-divider-v {
+  position: relative;
+  width: 2px;
+  flex-shrink: 0;
+  align-self: stretch;
+}
+
+.wdi-etched-divider-v::before,
+.wdi-etched-divider-v::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.wdi-etched-divider-v::before {
+  left: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 40%, #000000) 15%, transparent) 15%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 40%, #000000) 15%, transparent) 85%,
+    transparent 100%
+  );
+}
+
+.wdi-etched-divider-v::after {
+  right: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 20%, #ffffff) 62%, transparent) 15%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 20%, #ffffff) 62%, transparent) 85%,
+    transparent 100%
+  );
+}
+
+:is(.dark, .wdi-surface-dark):not(:where(.wdi-surface-light, .wdi-surface-light *)) .wdi-etched-divider-v::before {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 12%, #000000) 55%, transparent) 15%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 12%, #000000) 55%, transparent) 85%,
+    transparent 100%
+  );
+}
+
+:is(.dark, .wdi-surface-dark):not(:where(.wdi-surface-light, .wdi-surface-light *)) .wdi-etched-divider-v::after {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 55%, #ffffff) 15%, transparent) 15%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 55%, #ffffff) 15%, transparent) 85%,
+    transparent 100%
+  );
+}
+
+.wdi-etched-divider-h {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.wdi-etched-divider-h::before,
+.wdi-etched-divider-h::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.wdi-etched-divider-h::before {
+  top: 0;
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 40%, #000000) 15%, transparent) 15%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 40%, #000000) 15%, transparent) 85%,
+    transparent 100%
+  );
+}
+
+.wdi-etched-divider-h::after {
+  bottom: 0;
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 20%, #ffffff) 62%, transparent) 15%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 20%, #ffffff) 62%, transparent) 85%,
+    transparent 100%
+  );
+}
+
+:is(.dark, .wdi-surface-dark):not(:where(.wdi-surface-light, .wdi-surface-light *)) .wdi-etched-divider-h::before {
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 12%, #000000) 55%, transparent) 15%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 12%, #000000) 55%, transparent) 85%,
+    transparent 100%
+  );
+}
+
+:is(.dark, .wdi-surface-dark):not(:where(.wdi-surface-light, .wdi-surface-light *)) .wdi-etched-divider-h::after {
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 55%, #ffffff) 15%, transparent) 15%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 55%, #ffffff) 15%, transparent) 85%,
+    transparent 100%
+  );
+}
+
+/* Override ad alto contrasto sui cieli meteo scuri o chiari */
+.wdi-weather-etched .wdi-etched-divider-h::before {
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(0, 0, 0, 0.24) 15%,
+    rgba(0, 0, 0, 0.24) 85%,
+    transparent 100%
+  );
+}
+
+.wdi-weather-etched .wdi-etched-divider-h::after {
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 35%, #ffffff) 22%, transparent) 15%,
+    color-mix(in srgb, color-mix(in srgb, var(--wdi-accent) 35%, #ffffff) 22%, transparent) 85%,
+    transparent 100%
+  );
+}
+
+@keyframes wdi-karaoke-wave {
+  0%, 100% {
+    transform: scaleX(0.55);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 0.95;
+  }
+}
+
+.wdi-karaoke-wave {
+  transform-origin: center;
+  animation: wdi-karaoke-wave 1.8s ease-in-out infinite;
+}
+
+html.no-animations .wdi-karaoke-wave {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wdi-karaoke-wave {
+    animation: none !important;
+  }
+}
+
+
 .wdi-accent-tile {
   border-color: var(--wdi-accent-border);
   background-color: var(--wdi-accent-surface);

@@ -51,9 +51,6 @@ export const AppearanceSettingsSection: React.FC<{
     <div className="w-full space-y-4">
       <div>
         <h1 className="text-lg font-bold">Aspetto & Motion</h1>
-        <p className="text-xs opacity-65">
-          Personalizza stile della barra, trasparenza, effetti GPU e fisica dell'animazione.
-        </p>
       </div>
 
       {/* Sotto-linguette navigazione */}

@@ -90,7 +90,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="flex h-full min-w-0 flex-col justify-between border-r wdi-accent-divider pr-3"
+      className="flex h-full min-w-0 flex-col justify-between"
     >
       {(pendingTodosCount > 0 || visibleItems.length > 0 || completedCount > 0) && (
         <div className="flex items-center justify-between gap-1.5">

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { EtchedDivider } from "./ui/EtchedDivider";
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
@@ -1109,7 +1110,7 @@ export const SettingsWindow: React.FC = () => {
   return (
     <div className="wdi-settings-root flex h-screen w-screen overflow-hidden text-zinc-900 dark:text-zinc-100">
       {/* MENU LATERALE SINISTRO RIORGANIZZATO PER CATEGORIE LOGICHE (ICONE STATICHE E MONOCROMATICHE) */}
-      <aside className="wdi-settings-sidebar flex w-56 shrink-0 flex-col justify-between border-r p-3 md:w-64">
+      <aside className="wdi-settings-sidebar flex w-56 shrink-0 flex-col justify-between p-3 md:w-64">
         <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
           {/* Intestazione App */}
           <div className="mb-2.5 flex items-center gap-2.5 px-2 pt-1">
@@ -1419,7 +1420,8 @@ export const SettingsWindow: React.FC = () => {
         </div>
 
         {/* Footer barra laterale */}
-        <div className="mt-2 border-t border-zinc-200 pt-2.5 dark:border-zinc-800">
+        <EtchedDivider className="mt-2" />
+        <div className="pt-2.5">
           <button
             type="button"
             onClick={() => invoke("quit_app")}
@@ -1429,6 +1431,8 @@ export const SettingsWindow: React.FC = () => {
           </button>
         </div>
       </aside>
+
+      <EtchedDivider orientation="vertical" />
 
       {/* AREA CONTENUTO PRINCIPALE A DESTRA */}
 

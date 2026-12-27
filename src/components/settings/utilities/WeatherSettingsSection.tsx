@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import { WeatherIconStyle } from "../../../types/plugins";
 import { WeatherConditionGraphic } from "../../WeatherConditionGraphic";
 import { ToggleSwitch } from "../shared";
@@ -26,9 +27,6 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">Meteo Locale</h1>
-          <p className="text-xs opacity-65">
-            Configura la località, l'unità di misura, il set icone e le informazioni mostrati nella tendina Meteo.
-          </p>
         </div>
       </div>
 
@@ -77,7 +75,8 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
           </form>
         </div>
 
-        <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800 space-y-2">
+        <EtchedDivider />
+        <div className="pt-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-xs font-semibold">
@@ -144,7 +143,8 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
           )}
         </div>
 
-        <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="pt-3">
           <div className="mb-2 text-xs font-semibold">
             Unità di temperatura
           </div>
@@ -166,7 +166,8 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
           </div>
         </div>
 
-        <div className="space-y-2.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="space-y-2.5 pt-3">
           <div className="text-xs font-semibold">
             Dettagli visibili nella tendina del plugin
           </div>
@@ -216,7 +217,8 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
         </div>
 
         {/* Selezione stile icone meteo: Attuali vs Meteocons */}
-        <div className="space-y-2.5 border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="space-y-2.5 pt-3.5">
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-semibold">

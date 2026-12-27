@@ -1,4 +1,5 @@
 import React, { useId, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   BatteryPayload,
   NetworkPayload,
@@ -327,7 +328,8 @@ export const SysMonExpandedCard: React.FC<{
 
       {/* Volumi aggiuntivi (se presenti più dischi) — senza card annidata */}
       {showDisk && extraDisks.length > 0 && (
-        <div className="mt-2.5 border-t wdi-accent-divider pt-2">
+        <div className="mt-2.5">
+          <EtchedDivider className="mb-2" />
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
             {extraDisks.map((d) => (
               <div key={d.drive} className="min-w-0">
@@ -353,7 +355,8 @@ export const SysMonExpandedCard: React.FC<{
 
       {/* Top 3 processi — borderless con hairline superiore */}
       {showProcs && topProcesses.length > 0 && (
-        <div className="mt-2.5 border-t wdi-accent-divider pt-2">
+        <div className="mt-2.5">
+          <EtchedDivider className="mb-2" />
           <div className="mb-1 flex items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
               Processi principali

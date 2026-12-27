@@ -188,6 +188,9 @@ interface ActiveWorkspaceProps {
   onPomodoroDismissEyeBreak: () => void;
   webRadio: ReturnType<typeof useWebRadio>;
   localMedia: ReturnType<typeof useLocalMedia>;
+  lastActiveSource: "local" | "radio" | "smtc" | null;
+  onSelectMediaSource: (source: "local" | "radio" | "smtc") => void;
+  onPauseForRadio: () => void;
   volumeState: ReturnType<typeof useVolume>;
   systemHud: SystemHudEvent | null;
   triggerSystemHud: (
@@ -230,6 +233,9 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   onPomodoroDismissEyeBreak,
   webRadio,
   localMedia,
+  lastActiveSource,
+  onSelectMediaSource,
+  onPauseForRadio,
   volumeState,
   systemHud,
   triggerSystemHud,
@@ -1177,13 +1183,16 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         if (localMedia.isPlaying) {
           localMedia.togglePlayPause();
         } else if (webRadio.activeStation) {
-          if (!webRadio.isPlaying && !webRadio.isBuffering && media?.isPlaying) {
-            togglePlayPause();
+          if (!webRadio.isPlaying && !webRadio.isBuffering) {
+            onPauseForRadio();
           }
           webRadio.togglePlayPauseRadio();
         } else if (localMedia.activeTrack && !media?.isPlaying) {
           localMedia.togglePlayPause();
         } else {
+          if (!media?.isPlaying) {
+            onSelectMediaSource("smtc");
+          }
           togglePlayPause();
         }
         break;
@@ -1533,29 +1542,6 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     autoSyncIconsIfNeeded,
     setMetadataPanelActive,
     setLocalMediaTickActive,
-  ]);
-
-  // Se un lettore SMTC riparte mentre la radio è in pausa, restituisce il Player sinistro al brano SMTC
-  const prevMediaPlayingRef = useRef<boolean>(Boolean(media?.isPlaying));
-  useEffect(() => {
-    const isNowPlaying = Boolean(media?.isPlaying);
-    const wasPlaying = prevMediaPlayingRef.current;
-    prevMediaPlayingRef.current = isNowPlaying;
-    if (
-      !wasPlaying &&
-      isNowPlaying &&
-      webRadio.activeStationId &&
-      !webRadio.isPlaying &&
-      !webRadio.isBuffering
-    ) {
-      webRadio.stopRadio();
-    }
-  }, [
-    media?.isPlaying,
-    webRadio.activeStationId,
-    webRadio.isPlaying,
-    webRadio.isBuffering,
-    webRadio.stopRadio,
   ]);
 
   useEffect(() => {
@@ -2628,18 +2614,11 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 media,
                 lyrics,
                 livePositionMs,
-                showLyrics: mediaPrefs.showLyrics,
                 karaokeHighlightMode: mediaPrefs.karaokeHighlightMode,
                 karaokeFontSize: mediaPrefs.karaokeFontSize,
                 lyricsOffsetMs: mediaPrefs.lyricsOffsetMs,
                 dynamicMediaBackground: appearancePrefs.dynamicMediaBackground ?? true,
                 animationsEnabled: appearancePrefs.animationsEnabled,
-                onToggleLyrics: () => {
-                  onUpdateMediaPrefs({
-                    ...mediaPrefs,
-                    showLyrics: !mediaPrefs.showLyrics,
-                  });
-                },
                 isShuffleActive,
                 onToggleShuffle: toggleShuffle,
                 onStopMedia: stopPlayback,
@@ -2668,21 +2647,26 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 radioCanSeek: webRadio.finiteCanSeek,
                 onSeekRadioMs: webRadio.seekFiniteMs,
                 onSelectRadioStation: (station) => {
-                  localMedia.pauseForOtherSource();
-                  if (media?.isPlaying) {
-                    togglePlayPause();
-                  }
+                  onPauseForRadio();
                   webRadio.selectStation(station);
                 },
                 onTogglePlayPauseRadio: () => {
                   if (!webRadio.isPlaying && !webRadio.isBuffering) {
-                    localMedia.pauseForOtherSource();
+                    onPauseForRadio();
                   }
                   webRadio.togglePlayPauseRadio();
                 },
+                lastActiveSource,
+                onSelectSource: onSelectMediaSource,
                 localMedia,
-                onSkipRadioStation: webRadio.skipStation,
-                onShuffleRadioStation: webRadio.shuffleStation,
+                onSkipRadioStation: (delta) => {
+                  onPauseForRadio();
+                  webRadio.skipStation(delta);
+                },
+                onShuffleRadioStation: () => {
+                  onPauseForRadio();
+                  webRadio.shuffleStation();
+                },
                 onSeekRadioLyricsMs: webRadio.seekRadioLyricsMs,
                 onRetryRadioLyrics: webRadio.retryRadioLyrics,
                 onStopRadio: webRadio.stopRadio,
@@ -2957,7 +2941,12 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onRefresh: (force) => void news.refresh(Boolean(force)),
                 onOpenUrl: openUrl,
                 onPlayNewsAudio: (station, opts) => {
-                  localMedia.pauseForOtherSource();
+                  const isSameLive =
+                    webRadio.activeStationId === station.id &&
+                    (webRadio.isPlaying || webRadio.isBuffering);
+                  if (!isSameLive) {
+                    onPauseForRadio();
+                  }
                   webRadio.playNewsAudio(station, opts);
                 },
                 onOpenSettings: () => openSettings("news"),
@@ -3115,26 +3104,93 @@ export const DynamicIsland: React.FC<{
     dismissEyeBreak,
   } = usePomodoro(pomodoroPrefs);
   const webRadio = useWebRadio({ enableAudio: true });
-  const webRadioPauseRef = useRef(webRadio.pauseRadio);
-  webRadioPauseRef.current = webRadio.pauseRadio;
-  const webRadioActiveRef = useRef(webRadio.isPlaying || webRadio.isBuffering);
-  webRadioActiveRef.current = webRadio.isPlaying || webRadio.isBuffering;
+  const [lastActiveSource, setLastActiveSource] = useState<
+    "local" | "radio" | "smtc" | null
+  >(null);
+  const suppressSmtcTakeoverUntilRef = useRef<number>(0);
+  const webRadioStopRef = useRef(webRadio.stopRadio);
+  webRadioStopRef.current = webRadio.stopRadio;
+  const webRadioStationIdRef = useRef(webRadio.activeStationId);
+  webRadioStationIdRef.current = webRadio.activeStationId;
+
   const pauseExternalForLocalMedia = useCallback(() => {
-    if (webRadioActiveRef.current) {
-      webRadioPauseRef.current();
+    setLastActiveSource("local");
+    suppressSmtcTakeoverUntilRef.current = Date.now() + 1200;
+    if (webRadioStationIdRef.current) {
+      webRadioStopRef.current();
     }
-    void invoke<{ isPlaying?: boolean } | null>("get_media_state")
-      .then((cur) => {
-        if (cur?.isPlaying) {
-          return invoke("media_toggle_play_pause");
-        }
-        return undefined;
-      })
-      .catch(() => {});
+    void invoke("media_pause").catch(() => {});
   }, []);
+
   const localMedia = useLocalMedia({
     onBeforeStartPlayback: pauseExternalForLocalMedia,
   });
+  const localMediaPauseRef = useRef(localMedia.pauseForOtherSource);
+  localMediaPauseRef.current = localMedia.pauseForOtherSource;
+
+  const pauseOtherSourcesForRadio = useCallback(() => {
+    setLastActiveSource("radio");
+    suppressSmtcTakeoverUntilRef.current = Date.now() + 1200;
+    localMediaPauseRef.current();
+    void invoke("media_pause").catch(() => {});
+  }, []);
+
+  const handleSelectMediaSource = useCallback(
+    (source: "local" | "radio" | "smtc") => {
+      setLastActiveSource(source);
+      if (source === "smtc") {
+        localMediaPauseRef.current();
+        if (webRadioStationIdRef.current) {
+          webRadioStopRef.current();
+        }
+      } else if (source === "radio") {
+        suppressSmtcTakeoverUntilRef.current = Date.now() + 1200;
+        localMediaPauseRef.current();
+        void invoke("media_pause").catch(() => {});
+      } else if (source === "local") {
+        suppressSmtcTakeoverUntilRef.current = Date.now() + 1200;
+        if (webRadioStationIdRef.current) {
+          webRadioStopRef.current();
+        }
+        void invoke("media_pause").catch(() => {});
+      }
+    },
+    []
+  );
+
+  // Coordinamento globale SMTC -> interrompe audio locale e Web Radio anche a tendina chiusa o Ultra-compatta
+  useEffect(() => {
+    let prevPlaying = false;
+    let unlisten: (() => void) | undefined;
+
+    invoke<{ isPlaying?: boolean } | null>("get_media_state")
+      .then((cur) => {
+        prevPlaying = Boolean(cur?.isPlaying);
+      })
+      .catch(() => {});
+
+    listen<{ isPlaying?: boolean } | null>("smtc:update", (event) => {
+      const isNowPlaying = Boolean(event.payload?.isPlaying);
+      const wasPlaying = prevPlaying;
+      prevPlaying = isNowPlaying;
+      if (!wasPlaying && isNowPlaying) {
+        if (Date.now() < suppressSmtcTakeoverUntilRef.current) {
+          return;
+        }
+        setLastActiveSource("smtc");
+        localMediaPauseRef.current();
+        if (webRadioStationIdRef.current) {
+          webRadioStopRef.current();
+        }
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
   const volumeState = useVolume();
   const { volume } = volumeState;
   const [systemHud, setSystemHud] = useState<SystemHudEvent | null>(null);
@@ -3480,6 +3536,9 @@ export const DynamicIsland: React.FC<{
       onPomodoroDismissEyeBreak={dismissEyeBreak}
       webRadio={webRadio}
       localMedia={localMedia}
+      lastActiveSource={lastActiveSource}
+      onSelectMediaSource={handleSelectMediaSource}
+      onPauseForRadio={pauseOtherSourcesForRadio}
       volumeState={volumeState}
       systemHud={systemHud}
       triggerSystemHud={triggerSystemHud}

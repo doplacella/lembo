@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   DropShelfItem,
   DropShelfStatePayload,
@@ -435,8 +436,9 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
       )}
 
       {/* Barra azioni inferiore: Copia, .zip, trascinatore, QR, +, cestino */}
+      <EtchedDivider className="mt-2" />
       <div
-        className={`mt-2 flex items-center gap-1 border-t wdi-accent-divider pt-2 ${
+        className={`flex items-center gap-1 pt-2 ${
           !showQrView && count > 0 ? "justify-between" : "justify-end"
         }`}
       >

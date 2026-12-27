@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   POMODORO_MAX_MINUTES,
   POMODORO_MIN_MINUTES,
@@ -750,9 +751,10 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
       )}
 
       {/* Riga target Focus cliccabile + menu verso l'alto + contatore cicli giornalieri */}
+      <EtchedDivider />
       <div
         ref={targetMenuWrapRef}
-        className="relative border-t wdi-accent-divider pt-2"
+        className="relative pt-2"
       >
         {targetMenuOpen && showTargetPicker && (
           <div
@@ -799,7 +801,8 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
             </button>
 
             {activeTodos.length > 0 && (
-              <div className="mt-1.5 border-t border-black/8 pt-1 dark:border-white/10">
+              <div className="mt-1.5">
+                <EtchedDivider className="mb-1" />
                 <div className="px-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider opacity-50">
                   To-Do attivi
                 </div>
@@ -841,7 +844,8 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
             )}
 
             {todayEvents.length > 0 ? (
-              <div className="mt-1.5 border-t border-black/8 pt-1 dark:border-white/10">
+              <div className="mt-1.5">
+                <EtchedDivider className="mb-1" />
                 <div className="px-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider opacity-50">
                   Eventi di oggi
                 </div>
@@ -891,8 +895,11 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
                 })}
               </div>
             ) : !googleAuthenticated ? (
-              <div className="mt-1.5 border-t border-black/8 px-2 pt-1.5 text-[10px] opacity-55 dark:border-white/10">
+              <div className="mt-1.5">
+                <EtchedDivider className="mb-1.5" />
+                <div className="px-2 text-[10px] opacity-55">
                 Collega Google Calendar per scegliere anche gli eventi di oggi.
+                </div>
               </div>
             ) : null}
           </div>

@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { DEFAULT_HOTKEY_BINDINGS } from "../../hooks/useSystemSettings";
 import { ToggleSwitch } from "./shared";
 import type { SettingsSectionsContext } from "./context";
@@ -23,9 +24,6 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
           <div className="w-full space-y-5">
             <div>
               <h1 className="text-lg font-bold">Automazioni & Scorciatoie</h1>
-              <p className="text-xs opacity-65">
-                Gestisci le aperture automatiche (Live Activities) e le scorciatoie da tastiera globali di Windows.
-              </p>
             </div>
 
             {/* Card Live Activities */}
@@ -35,9 +33,6 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
                     Live Activities (Apertura Automatica)
                   </h2>
-                  <p className="text-[11px] opacity-60">
-                    Espande brevemente la linguetta in automatico in presenza di eventi rilevanti.
-                  </p>
                 </div>
                 <button
                   type="button"
@@ -52,13 +47,14 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                 </button>
               </div>
 
+              <EtchedDivider />
               <div
-                className={`space-y-2.5 border-t border-zinc-200 pt-3 transition-opacity dark:border-zinc-800 ${
-                  liveActivityPrefs.enabled
-                    ? "opacity-100"
-                    : "opacity-45 pointer-events-none"
-                }`}
-              >
+ className={`space-y-2.5 pt-3 transition-opacity ${
+ liveActivityPrefs.enabled
+ ? "opacity-100"
+ : "opacity-45 pointer-events-none"
+ }`}
+ >
                 {[
                   {
                     key: "calendarAlert" as const,
@@ -100,7 +96,8 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                   </div>
                 ))}
 
-                <div className="flex items-center justify-between border-t border-zinc-200 pt-2.5 dark:border-zinc-800">
+                <EtchedDivider />
+                <div className="flex items-center justify-between pt-2.5">
                   <span className="text-xs font-medium">
                     Durata visualizzazione automatica
                   </span>
@@ -133,9 +130,6 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
                     Scorciatoie da Tastiera Globali
                   </h2>
-                  <p className="text-[11px] opacity-60">
-                    Richiama rapidamente i moduli da qualsiasi finestra attiva in Windows.
-                  </p>
                 </div>
                 <button
                   type="button"
@@ -148,13 +142,14 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                 </button>
               </div>
 
+              <EtchedDivider />
               <div
-                className={`space-y-2 border-t border-zinc-200 pt-3 transition-opacity dark:border-zinc-800 ${
-                  settings.globalHotkeysEnabled
-                    ? "opacity-100"
-                    : "opacity-45 pointer-events-none"
-                }`}
-              >
+ className={`space-y-2 pt-3 transition-opacity ${
+ settings.globalHotkeysEnabled
+ ? "opacity-100"
+ : "opacity-45 pointer-events-none"
+ }`}
+ >
                 <div className="mb-1 flex items-center justify-between">
                   <span className="text-[11px] opacity-65">
                     Clicca su una scorciatoia e premi la nuova combinazione (es. Alt+Space, Ctrl+Shift+K).

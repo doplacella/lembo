@@ -63,7 +63,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="flex h-full min-w-0 flex-col justify-between border-r wdi-accent-divider pr-3"
+      className="flex h-full min-w-0 flex-col justify-between"
     >
       {/* Barra ricerca + icona cestino Svuota (senza titolo, conteggio o categorie) */}
       {(clipboard.items.length > 0 || q.length > 0) && (

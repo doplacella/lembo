@@ -13,7 +13,6 @@ import {
 import {
   buildLocalCoverUrl,
   buildLocalStreamUrl,
-  computeReorderIds,
   cycleRepeatMode,
   normalizeRepeatMode,
   pickNextTrackIndex,
@@ -87,7 +86,6 @@ export function useLocalMedia(options?: {
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
-  const [unsupportedPath, setUnsupportedPath] = useState<string | null>(null);
   const [tickActive, setTickActive] = useState<boolean>(false);
   const [lyrics, setLyrics] = useState<LyricsPayload>(EMPTY_LOCAL_LYRICS);
   const [lyricsEnabled, setLyricsEnabled] = useState<boolean>(false);
@@ -239,7 +237,6 @@ export function useLocalMedia(options?: {
     (res: LocalMediaAddResult, autoplayFirstAdded: boolean) => {
       setState(res.state);
       if (res.skippedCount > 0) {
-        setUnsupportedPath(res.firstUnsupportedPath);
         setNoticeMsg(
           res.firstUnsupportedPath
             ? `${res.skippedCount} file non supportato dal player interno (es. video/WMA).`
@@ -247,7 +244,6 @@ export function useLocalMedia(options?: {
         );
       } else if (res.addedIds.length > 0) {
         setNoticeMsg(null);
-        setUnsupportedPath(null);
       }
 
       if (autoplayFirstAdded && res.addedIds.length > 0) {
@@ -382,9 +378,7 @@ export function useLocalMedia(options?: {
       if (!audio.src) return;
       pendingAutoplayRef.current = false;
       setIsPlaying(false);
-      setErrorMsg(
-        "Formato audio non riproducibile da WebView2. Usa Apri con app esterna."
-      );
+      setErrorMsg("Formato audio non supportato dal player interno.");
     };
 
     audio.addEventListener("loadedmetadata", handleLoadedMetadata);
@@ -862,7 +856,6 @@ export function useLocalMedia(options?: {
     setDurationMs(0);
     setErrorMsg(null);
     setNoticeMsg(null);
-    setUnsupportedPath(null);
     invoke<LocalMediaStatePayload>("clear_local_media_playlist")
       .then(setState)
       .catch(console.error);
@@ -882,24 +875,6 @@ export function useLocalMedia(options?: {
         setState((prev) => ({ ...prev, items: currentItems }));
       });
   }, []);
-
-  const moveTrack = useCallback((id: string, direction: -1 | 1) => {
-    const ids = stateRef.current.items.map((it) => it.id);
-    const orderedIds = computeReorderIds(ids, id, direction);
-    if (orderedIds === ids) return;
-    reorderPlaylist(orderedIds);
-  }, [reorderPlaylist]);
-
-  const openExternal = useCallback(
-    (filePath?: string | null) => {
-      const target = filePath ?? activeTrack?.filePath ?? unsupportedPath;
-      if (!target) return;
-      invoke("open_local_media_external", { filePath: target }).catch(
-        console.error
-      );
-    },
-    [activeTrack, unsupportedPath]
-  );
 
   const retryLyrics = useCallback(
     (customTitle?: string, customArtist?: string) => {
@@ -945,7 +920,6 @@ export function useLocalMedia(options?: {
   const dismissNotice = useCallback(() => {
     setNoticeMsg(null);
     setErrorMsg(null);
-    setUnsupportedPath(null);
   }, []);
 
   const getCoverUrl = useCallback(
@@ -968,7 +942,6 @@ export function useLocalMedia(options?: {
     isDragOver,
     errorMsg,
     noticeMsg,
-    unsupportedPath,
     lyrics,
     syntheticMediaPayload,
     setTickActive,
@@ -988,8 +961,6 @@ export function useLocalMedia(options?: {
     removeTrack,
     clearPlaylist,
     reorderPlaylist,
-    moveTrack,
-    openExternal,
     dismissNotice,
     getCoverUrl,
   };

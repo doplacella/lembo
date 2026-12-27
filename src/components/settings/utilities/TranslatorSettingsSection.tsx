@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import { invoke } from "@tauri-apps/api/core";
 import type {
   TranslatorConfigStatus,
@@ -82,7 +83,7 @@ export const TranslatorSettingsSection: React.FC<{
       <div>
         <h1 className="text-lg font-bold">Traduttore</h1>
         <p className="text-xs opacity-65">
-          Scegli il motore di traduzione, le lingue predefinite e le opzioni di riconoscimento automatico e dettatura vocale (Win+H).
+          Motore, lingue e dettatura vocale (Win+H).
         </p>
       </div>
 
@@ -98,12 +99,12 @@ export const TranslatorSettingsSection: React.FC<{
               {
                 id: "mymemory",
                 title: "MyMemory (Predefinito)",
-                desc: "Funziona subito senza chiave API. Abbinato al rilevamento lingua locale offline.",
+                desc: "Nessuna chiave API · rilevamento lingua offline.",
               },
               {
                 id: "deepl",
                 title: "DeepL API (Opzionale)",
-                desc: "Qualità superiore sulle lingue europee. Richiede una chiave personale Free (:fx) o Pro.",
+                desc: "Richiede chiave API Free (:fx) o Pro.",
               },
             ] as { id: TranslatorEngine; title: string; desc: string }[]
           ).map((item) => {
@@ -134,10 +135,11 @@ export const TranslatorSettingsSection: React.FC<{
         </div>
 
         {/* Chiave DeepL salvata in %APPDATA% (mai nel backup JSON) */}
+        <EtchedDivider />
         <form
-          onSubmit={handleSaveDeepl}
-          className="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-800"
-        >
+ onSubmit={handleSaveDeepl}
+ className="space-y-2 pt-3"
+ >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-semibold">
               Chiave API DeepL (salvata solo in locale)
@@ -193,10 +195,11 @@ export const TranslatorSettingsSection: React.FC<{
         </form>
 
         {/* Email opzionale MyMemory */}
+        <EtchedDivider />
         <form
-          onSubmit={handleSaveEmail}
-          className="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-800"
-        >
+ onSubmit={handleSaveEmail}
+ className="space-y-2 pt-3"
+ >
           <label className="text-xs font-semibold">
             Email contatto MyMemory (opzionale)
           </label>
@@ -283,12 +286,13 @@ export const TranslatorSettingsSection: React.FC<{
               ))}
             </select>
             <p className="text-[11px] opacity-60">
-              Usata automaticamente quando scrivi già nella lingua di destinazione.
+              Alternativa se il testo è già nella lingua di destinazione.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between gap-3 pt-3">
           <div>
             <div className="text-xs font-semibold">
               Traduci automaticamente mentre scrivi
@@ -310,7 +314,8 @@ export const TranslatorSettingsSection: React.FC<{
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between gap-3 pt-3">
           <div>
             <div className="text-xs font-semibold">
               Scambio automatico se scrivi nella tua lingua
@@ -330,7 +335,8 @@ export const TranslatorSettingsSection: React.FC<{
           </button>
         </div>
 
-        <div className="border-t border-zinc-200 pt-3 text-[11px] opacity-70 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="pt-3 text-[11px] opacity-70">
           <span className="font-semibold">Input vocale (Win+H) e OCR:</span>{" "}
           il tasto microfono attiva la dettatura vocale nativa di Windows sul campo testo; l'icona di scansione estrae il testo da un'immagine offline tramite Windows.Media.Ocr e lo traduce subito.
         </div>

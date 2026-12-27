@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   ContactNameFormat,
   ContactsPreferences,
@@ -450,10 +451,10 @@ export const ContactsExpandedCard: React.FC<ContactsExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="grid grid-cols-2 items-stretch"
+      className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] items-stretch gap-3"
     >
       {/* SEZIONE DI SINISTRA: Contatti preferiti (Google Contacts) + Ricerca + Riordino drag-and-drop */}
-      <div className="flex min-w-0 flex-col justify-between border-r wdi-accent-divider pr-3">
+      <div className="flex min-w-0 flex-col justify-between">
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Contenuto: non autenticato / scope mancante / griglia preferiti + ricerca */}
           {!googleAuthenticated ? (
@@ -824,8 +825,10 @@ export const ContactsExpandedCard: React.FC<ContactsExpandedCardProps> = ({
         )}
       </div>
 
+      <EtchedDivider orientation="vertical" />
+
       {/* SEZIONE DI DESTRA: Notifiche WhatsApp */}
-      <div className="flex min-w-0 flex-col justify-between pl-3">
+      <div className="flex min-w-0 flex-col justify-between">
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Intestazione minimale */}
           <div className="flex items-center justify-between gap-1">

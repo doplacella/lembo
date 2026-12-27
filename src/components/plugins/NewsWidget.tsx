@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import type {
   NewsAudioEpisode,
   NewsAudioSource,
@@ -109,10 +110,10 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="grid grid-cols-[1.18fr_1fr] items-stretch"
+      className="grid grid-cols-[1.18fr_2px_1fr] items-stretch gap-3"
     >
       {/* COLONNA SINISTRA: Elenco notizie RSS */}
-      <div className="flex min-w-0 flex-col border-r wdi-accent-divider pr-3">
+      <div className="flex min-w-0 flex-col">
         <div className="flex items-center gap-1.5">
           <div className="relative min-w-0 flex-1">
             <svg
@@ -294,8 +295,10 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
         )}
       </div>
 
+      <EtchedDivider orientation="vertical" />
+
       {/* COLONNA DESTRA: Tile Giornali Radio GR on-demand (stile Android Auto) */}
-      <div className="flex min-w-0 flex-col justify-between gap-2 pl-3">
+      <div className="flex min-w-0 flex-col justify-between gap-2">
         {enabledAudio.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-xl bg-black/3 px-3 py-4 text-center text-[10px] opacity-65 dark:bg-white/4">
             Attiva i giornali radio in Impostazioni → News &amp; GR.

@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { SidebarStaticPluginIcon, ToggleSwitch } from "./shared";
 import type { SettingsSectionsContext } from "./context";
 
@@ -27,9 +28,6 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-lg font-bold">Barra & Monitor</h1>
-                <p className="text-xs opacity-65">
-                  Riordina le icone nella barra e scegli lo schermo su cui ancorare la linguetta. Per attivare o disattivare i widget usa le levette nel menu laterale.
-                </p>
               </div>
               <span className="shrink-0 rounded-full wdi-accent-chip px-2.5 py-1 text-[11px] font-bold">
                 {activeWidgetsCount}/{plugins.length} attivi
@@ -44,7 +42,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
                     Ordine Icone
                   </h2>
                   <p className="text-[11px] opacity-60">
-                    Trascina le tile per cambiare l'ordine delle icone nella barra principale. Attiva o disattiva ciascun widget dalla barra laterale sinistra.
+                    Trascina le tile per riordinare.
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -184,7 +182,8 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
                 </div>
               )}
 
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Nascondi automaticamente a schermo intero
@@ -212,11 +211,12 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   Larghezza Adattiva, Overflow & Privacy
                 </h2>
                 <p className="text-[11px] opacity-60">
-                  La barra da chiusa ora si adatta alla sola riga icone; limita il numero massimo di icone visibili raccogliendo le altre nel cassetto ⋯.
+                  Le icone eccedenti vengono raccolte nel cassetto ⋯.
                 </p>
               </div>
 
-              <div className="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="space-y-2 pt-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold">
                     Icone massime visibili sulla barra
@@ -255,7 +255,8 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between gap-3 pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Nascondi Riunioni quando microfono/webcam sono spenti
@@ -309,8 +310,9 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
                 </button>
               </div>
 
-              <div className="border-t border-zinc-200 pt-3 text-[11px] opacity-70 dark:border-zinc-800">
-                <span className="font-semibold">Tasto destro sulla barra:</span> non apre più le Impostazioni. Esegue azioni rapide sulle icone (es. Volume → Muto, Media → Play/Pausa, Riunioni → Mute Mic, Focus → Avvia/Pausa timer, Screenshot → Cattura) e alterna la modalità Ultra-compatta sullo sfondo della barra o sulla pillola.
+              <EtchedDivider />
+              <div className="pt-3 text-[11px] opacity-70">
+                <span className="font-semibold">Tasto destro:</span> azione rapida sull'icona; sullo sfondo alterna Ultra-compatta.
               </div>
             </section>
 

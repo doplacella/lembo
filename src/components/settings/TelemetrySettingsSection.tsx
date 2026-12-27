@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { PowerProfileId } from "../../types/plugins";
 import { formatBytesTotal } from "../plugins/NetworkWidget";
 import { GlassSelect } from "../ui/GlassSelect";
@@ -29,9 +30,6 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h1 className="text-lg font-bold">Sistema & Telemetria</h1>
-                <p className="text-xs opacity-65">
-                  Pannello unificato a 3 schede: Salute PC (CPU/RAM/Dischi), Rete Live e Batteria & Luminosità.
-                </p>
               </div>
             </div>
 
@@ -58,7 +56,8 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
                 </button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Monitoraggio attivo della RAM
@@ -80,7 +79,8 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
                 </button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Mostra unità disco collegate (usato / residuo)
@@ -102,7 +102,8 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
                 </button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Mostra Top 3 processi (CPU / RAM)
@@ -160,7 +161,8 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
                 </form>
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Mostra totali traffico sessione nella tendina

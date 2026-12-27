@@ -335,6 +335,7 @@ pub struct MediaPayload {
 
 pub enum MediaCommand {
     TogglePlayPause,
+    Pause,
     Next,
     Previous,
     Stop,
@@ -950,6 +951,19 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
                                         let _ = session
                                             .TryTogglePlayPauseAsync()
                                             .and_then(|op| op.get());
+                                    }
+                                    MediaCommand::Pause => {
+                                        let is_playing = session
+                                            .GetPlaybackInfo()
+                                            .ok()
+                                            .and_then(|i| i.PlaybackStatus().ok())
+                                            .map(|s| {
+                                                s == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
+                                            })
+                                            .unwrap_or(false);
+                                        if is_playing {
+                                            let _ = session.TryPauseAsync().and_then(|op| op.get());
+                                        }
                                     }
                                     MediaCommand::Next => {
                                         let can_next = session
@@ -1587,6 +1601,11 @@ pub fn set_media_app_enabled(
 #[tauri::command]
 pub fn media_toggle_play_pause(state: State<'_, SmtcState>) {
     let _ = state.cmd_tx.send(MediaCommand::TogglePlayPause);
+}
+
+#[tauri::command]
+pub fn media_pause(state: State<'_, SmtcState>) {
+    let _ = state.cmd_tx.send(MediaCommand::Pause);
 }
 
 #[tauri::command]

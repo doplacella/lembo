@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import type { AppearancePreferences } from "../../../types/plugins";
 import {
   isNativeAcrylicOpacityActive,
@@ -30,12 +31,10 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
           Vetro & Acrylic Nativo
         </h2>
-        <p className="text-[11px] opacity-60">
-          Riflessi ottici sulla barra curva e sfocatura desktop in tempo reale.
-        </p>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+      <EtchedDivider />
+      <div className="flex items-center justify-between gap-3 pt-3">
         <div>
           <div className="text-xs font-semibold">
             Effetti vetro, grana materica e riflesso cursore
@@ -57,7 +56,8 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
         </button>
       </div>
 
-      <div className="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+      <EtchedDivider />
+      <div className="space-y-2 pt-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -153,11 +153,12 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
           Effetti GPU & Liquid Morph
         </h2>
         <p className="text-[11px] opacity-60">
-          Rendering accelerato su WebGL2/Canvas 2D, sfondo ambientale dinamico e morphing liquido SVG (senza impatto sui testi).
+          Effetti GPU WebGL2/Canvas 2D e morphing liquido SVG.
         </p>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+      <EtchedDivider />
+      <div className="flex items-center justify-between gap-3 pt-3">
         <div>
           <div className="text-xs font-semibold">
             Sfondi meteo WebGL2 e spettro audio GPU
@@ -183,7 +184,8 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
         </button>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-zinc-200/70 pt-3 dark:border-zinc-800/70">
+      <EtchedDivider />
+      <div className="flex items-center justify-between gap-3 pt-3">
         <div>
           <div className="text-xs font-semibold">
             Sfondo copertina dinamico nel Player Media
@@ -209,7 +211,8 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
         </button>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-zinc-200/70 pt-3 dark:border-zinc-800/70">
+      <EtchedDivider />
+      <div className="flex items-center justify-between gap-3 pt-3">
         <div>
           <div className="text-xs font-semibold">
             Morphing liquido SVG (goccia & onde luce)

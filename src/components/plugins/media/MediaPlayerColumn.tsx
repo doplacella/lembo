@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   LocalMediaRepeatMode,
   MediaPayload,
-  RadioNowPlayingPayload,
   WebRadioStation,
 } from "../../../types/plugins";
 import { formatRepeatModeLabel } from "../../../utils/localMediaCore";
@@ -16,96 +15,6 @@ import {
 import { WavyProgressBar } from "./WavyProgressBar";
 import { formatTime } from "./mediaUtils";
 
-interface MediaAmbientBackdropProps {
-  dynamicMediaBackground: boolean;
-  isRadioMode: boolean;
-  radioAccentHex?: string | null;
-  prevArtSrc: string | null;
-  curArtSrc: string | null;
-  activeArtSrc: string | null;
-  artFadeIn: boolean;
-  ambientFailed: boolean;
-  isPlayingLive: boolean;
-  animationsEnabled: boolean;
-  onAmbientError: () => void;
-}
-
-const MediaAmbientBackdrop: React.FC<MediaAmbientBackdropProps> = React.memo(
-  ({
-    dynamicMediaBackground,
-    isRadioMode,
-    radioAccentHex,
-    prevArtSrc,
-    curArtSrc,
-    activeArtSrc,
-    artFadeIn,
-    ambientFailed,
-    isPlayingLive,
-    animationsEnabled,
-    onAmbientError,
-  }) => {
-    if (dynamicMediaBackground) {
-      return (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
-        >
-          {isRadioMode && radioAccentHex && (
-            <div
-              style={{
-                background: `radial-gradient(circle at 20% 20%, ${radioAccentHex}38, transparent 62%)`,
-              }}
-              className="absolute inset-0"
-            />
-          )}
-          {prevArtSrc && (
-            <img
-              src={prevArtSrc}
-              alt=""
-              referrerPolicy="no-referrer"
-              className={`absolute inset-0 h-full w-full scale-125 object-cover blur-2xl saturate-150 transition-opacity duration-700 ${
-                artFadeIn ? "opacity-0" : "opacity-55 dark:opacity-50"
-              }`}
-            />
-          )}
-          {curArtSrc && !ambientFailed && (
-            <img
-              src={curArtSrc}
-              alt=""
-              referrerPolicy="no-referrer"
-              onError={onAmbientError}
-              className={`absolute inset-0 h-full w-full object-cover blur-2xl saturate-150 transition-opacity duration-700 ${
-                artFadeIn ? "opacity-60 dark:opacity-55" : "opacity-0"
-              } ${
-                isPlayingLive && animationsEnabled
-                  ? "wdi-cover-breathe"
-                  : "scale-124"
-              }`}
-            />
-          )}
-          <div className="absolute inset-0 bg-linear-to-b from-white/74 via-white/58 to-white/80 dark:from-zinc-950/70 dark:via-zinc-950/54 dark:to-zinc-950/78" />
-        </div>
-      );
-    }
-
-    if (activeArtSrc && !ambientFailed) {
-      return (
-        <img
-          src={activeArtSrc}
-          alt=""
-          aria-hidden="true"
-          onError={onAmbientError}
-          className="pointer-events-none absolute -right-5 -top-6 h-32 w-32 rounded-full object-cover opacity-15 blur-2xl dark:opacity-20"
-        />
-      );
-    }
-
-    return null;
-  }
-);
-
-MediaAmbientBackdrop.displayName = "MediaAmbientBackdrop";
-
 interface MediaPlayerColumnProps {
   media: MediaPayload | null;
   leftCardTitle: string;
@@ -114,14 +23,11 @@ interface MediaPlayerColumnProps {
   elapsedSec: number;
   remainingSec: number;
   progressPct: number;
-  showLyrics?: boolean;
-  dynamicMediaBackground?: boolean;
   animationsEnabled?: boolean;
   isRadioMode?: boolean;
   radioStation?: WebRadioStation | null;
   radioIsPlaying?: boolean;
   radioIsBuffering?: boolean;
-  radioNowPlaying?: RadioNowPlayingPayload | null;
   radioError?: string | null;
   radioIsFinite?: boolean;
   radioPositionMs?: number;
@@ -136,13 +42,10 @@ interface MediaPlayerColumnProps {
   onStop?: () => void;
   onSeekRadioMs?: (positionMs: number) => void;
   onStopRadio?: () => void;
-  onToggleLyrics?: () => void;
   onTogglePlayPause: () => void;
   onNext: () => void;
   onPrev: () => void;
   onSeekMs: (positionMs: number) => void;
-  hideAmbientBackdrop?: boolean;
-  transparentSurface?: boolean;
   accentColorOverride?: string | null;
 }
 
@@ -154,13 +57,11 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
   elapsedSec,
   remainingSec,
   progressPct,
-  dynamicMediaBackground = true,
   animationsEnabled = true,
   isRadioMode = false,
   radioStation = null,
   radioIsPlaying = false,
   radioIsBuffering = false,
-  radioNowPlaying = null,
   radioError = null,
   radioIsFinite = false,
   radioPositionMs = 0,
@@ -179,8 +80,6 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
   onNext,
   onPrev,
   onSeekMs,
-  hideAmbientBackdrop = false,
-  transparentSurface = false,
   accentColorOverride,
 }) => {
   const isFiniteBulletin = Boolean(isRadioMode && radioStation && radioIsFinite);
@@ -277,21 +176,15 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
     scrubRatio !== null && !isRadioMode && durationMs > 0
       ? Math.min(100, Math.max(0, scrubRatio * 100))
       : progressPct;
-  const handleAmbientError = useCallback(() => setAmbientFailed(true), []);
-
   const activeArtSrc = isRadioMode
     ? radioStation?.iconUrl?.trim() || null
     : media?.thumbnail || null;
-  const [prevArtSrc, setPrevArtSrc] = useState<string | null>(null);
-  const [curArtSrc, setCurArtSrc] = useState<string | null>(activeArtSrc);
-  const [artFadeIn, setArtFadeIn] = useState<boolean>(true);
-  const [ambientFailed, setAmbientFailed] = useState<boolean>(false);
   const [heroFailed, setHeroFailed] = useState<boolean>(false);
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const isDarkSurface = useIsDarkSurface(rootEl);
   const useExternalAccent = accentColorOverride !== undefined;
   const coverAccentPair = useCoverAccent(
-    ambientFailed || useExternalAccent ? null : activeArtSrc
+    useExternalAccent ? null : activeArtSrc
   );
   const adaptiveCoverHex = useExternalAccent
     ? accentColorOverride
@@ -300,27 +193,14 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
       ? coverAccentPair.dark
       : coverAccentPair.light
     : null;
-  const trackAccentColor = !isRadioMode ? adaptiveCoverHex : null;
   const coverGlowHex = isRadioMode
     ? radioStation?.accentHex?.trim() || adaptiveCoverHex
     : adaptiveCoverHex;
+  const trackAccentColor = !isRadioMode ? adaptiveCoverHex : null;
 
   useEffect(() => {
-    setAmbientFailed(false);
     setHeroFailed(false);
-    if (activeArtSrc === curArtSrc) return;
-    setPrevArtSrc(curArtSrc);
-    setCurArtSrc(activeArtSrc);
-    setArtFadeIn(false);
-    const raf = window.requestAnimationFrame(() => setArtFadeIn(true));
-    const timer = window.setTimeout(() => setPrevArtSrc(null), 700);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
-    };
-  }, [activeArtSrc, curArtSrc]);
-
-  const isPlayingLive = isRadioMode ? radioIsPlaying : Boolean(media?.isPlaying);
+  }, [activeArtSrc]);
   const canControl = isRadioMode ? Boolean(radioStation) : Boolean(media);
   const radioLiveOrWait = radioIsPlaying || radioIsBuffering;
   const canShuffleControl = isRadioMode
@@ -336,25 +216,8 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
   return (
     <div
       ref={setRootEl}
-      className={`relative flex h-full min-h-0 min-w-0 flex-col justify-between overflow-hidden py-2.5 pl-2.5 pr-1.5 ${
-        transparentSurface ? "" : "wdi-accent-card rounded-2xl"
-      }`}
+      className="relative flex h-full min-h-0 min-w-0 flex-col justify-between overflow-hidden py-2.5 pl-2.5 pr-1.5"
     >
-      {!hideAmbientBackdrop && (
-        <MediaAmbientBackdrop
-          dynamicMediaBackground={dynamicMediaBackground}
-          isRadioMode={isRadioMode}
-          radioAccentHex={radioStation?.accentHex}
-          prevArtSrc={prevArtSrc}
-          curArtSrc={curArtSrc}
-          activeArtSrc={activeArtSrc}
-          artFadeIn={artFadeIn}
-          ambientFailed={ambientFailed}
-          isPlayingLive={isPlayingLive}
-          animationsEnabled={animationsEnabled}
-          onAmbientError={handleAmbientError}
-        />
-      )}
 
       {/* Stato radio discreto in overlay agli angoli superiori (non sposta la copertina) */}
       {isRadioMode &&
@@ -370,15 +233,6 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
                   : "bg-black/8 opacity-80 dark:bg-white/12"
               }`}
             >
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  radioIsPlaying && isFiniteBulletin
-                    ? "animate-pulse wdi-accent-bg"
-                    : radioIsBuffering
-                    ? "animate-pulse bg-amber-500"
-                    : "bg-zinc-400"
-                }`}
-              />
               <span className="truncate">
                 {radioIsPlaying && isFiniteBulletin
                   ? "GR"
@@ -418,12 +272,6 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
               fit="cover"
               textClass="text-2xl"
             />
-            {radioIsPlaying && isFiniteBulletin && (
-              <span
-                style={coverGlowHex ? { backgroundColor: coverGlowHex } : undefined}
-                className="wdi-accent-bg absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-white dark:ring-zinc-950"
-              />
-            )}
           </div>
         ) : media?.thumbnail && !heroFailed ? (
           <div className="relative shrink-0">
@@ -445,14 +293,6 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
                 media.isPlaying ? "scale-100" : "scale-95 opacity-85"
               }`}
             />
-            {media.isPlaying && (
-              <span
-                style={{
-                  backgroundColor: trackAccentColor ?? "var(--wdi-accent)",
-                }}
-                className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-white dark:ring-zinc-950"
-              />
-            )}
           </div>
         ) : (
           <div className="wdi-accent-chip flex h-[100px] w-[100px] shrink-0 items-center justify-center rounded-2xl shadow-sm">

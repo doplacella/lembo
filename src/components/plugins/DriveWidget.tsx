@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   DriveFileItem,
   DrivePreferences,
@@ -251,9 +252,9 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
         </button>
       </div>
 
-      <div className="grid grid-cols-2 items-stretch">
+      <div className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] items-stretch gap-3">
       {/* SEZIONE DI SINISTRA: File recenti aperti sul dispositivo */}
-      <div className="flex min-w-0 flex-col border-r wdi-accent-divider pr-3">
+      <div className="flex min-w-0 flex-col">
         {visibleLocalFiles.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-xl bg-black/3 px-2 py-3 text-center text-[10px] opacity-70 dark:bg-white/4">
             Nessun file recente rilevato sul PC.
@@ -333,8 +334,10 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
         )}
       </div>
 
+      <EtchedDivider orientation="vertical" />
+
       {/* SEZIONE DI DESTRA: File recenti Google Drive & Drive Condivisi */}
-      <div className="flex min-w-0 flex-col pl-3">
+      <div className="flex min-w-0 flex-col">
         {!google.authenticated ? (
           <div className="flex flex-1 flex-col items-start justify-center gap-1.5 rounded-xl bg-black/3 p-2.5 dark:bg-white/4">
             <div className="text-[10px] opacity-75">

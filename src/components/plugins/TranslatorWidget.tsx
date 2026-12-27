@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import type {
   TranslateResult,
   TranslatorConfigStatus,
@@ -431,9 +432,10 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
       {historyOpen && (
         <div
           id="wdi-translator-history"
-          className="border-t border-black/8 pt-2 dark:border-white/10"
+          className="space-y-1.5"
         >
-          <div className="mb-1.5 flex items-center justify-between gap-2">
+          <EtchedDivider />
+          <div className="flex items-center justify-between gap-2 pt-0.5">
             <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
               Ultime traduzioni{history.length > 0 ? ` (${history.length})` : ""}
             </span>

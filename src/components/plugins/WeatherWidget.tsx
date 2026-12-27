@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { motion } from "motion/react";
 import {
   WeatherCondition,
@@ -582,7 +583,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
               Previsioni a 7 giorni non ancora disponibili. Premi Aggiorna.
             </div>
           ) : (
-            <div className="relative z-10 mt-2.5 divide-y divide-current/10">
+            <div className="wdi-weather-etched relative z-10 mt-2.5">
               {dailyList.map((d, idx) => {
                 const startPct = Math.max(
                   0,
@@ -596,8 +597,9 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                 const widthPct = Math.min(100 - startPct, Math.max(8, rawWidthPct));
 
                 return (
+                  <React.Fragment key={d.dateIso}>
+                    {idx > 0 && <EtchedDivider />}
                   <div
-                    key={d.dateIso}
                     className={`flex items-center gap-2 px-1 py-1 text-[10px] ${
                       idx === 0 ? "font-semibold" : ""
                     }`}
@@ -651,6 +653,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                       {formatTemp(d.maxTempC, prefs.unit)}°
                     </span>
                   </div>
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -923,7 +926,8 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
         </div>
 
         {/* Striscia oraria prossime 12 ore */}
-        <div className="relative z-10 mt-3 border-t border-current/12 pt-2">
+        <div className="wdi-weather-etched relative z-10 mt-3">
+          <EtchedDivider className="mb-2" />
           {hourlyList.length === 0 ? (
             <div className="py-1.5 text-center text-[10px] font-medium opacity-70">
               Previsioni orarie in aggiornamento...

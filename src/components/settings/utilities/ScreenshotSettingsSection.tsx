@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import type { SettingsSectionsContext } from "../context";
 
 {/* 7. WIDGET: SCREENSHOT */}
@@ -24,9 +25,6 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">Screenshot</h1>
-          <p className="text-xs opacity-65">
-            Avvia rapidamente lo Strumento di cattura Windows e sfoglia gli ultimi screenshot nella raccolta stile CD.
-          </p>
         </div>
       </div>
 
@@ -97,7 +95,8 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 border-t border-zinc-200 pt-3 sm:grid-cols-2 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="grid grid-cols-1 gap-4 pt-3 sm:grid-cols-2">
           <div>
             <div className="mb-1.5 text-xs font-semibold">
               Screenshot nella raccolta CD

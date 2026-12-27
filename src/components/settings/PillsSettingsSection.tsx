@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { ToggleSwitch } from "./shared";
 import { UltraSidePillId, partitionUltraSidePills } from "../../utils/ultraLayout";
 import type { SettingsSectionsContext } from "./context";
@@ -28,31 +29,31 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       key: "showPrivacyLeds" as const,
       checked: compactPrefs.showPrivacyLeds,
       title: "LED privacy Microfono / Fotocamera",
-      desc: "Mostra LED arancione (mic) e verde (webcam) durante le call. Clic apre Riunioni; Shift+Clic silenzia il microfono.",
+      desc: "LED mic/webcam (Shift+Clic silenzia mic).",
     },
     {
       key: "showMedia" as const,
       checked: compactPrefs.showMedia,
       title: "Media / Web Radio",
-      desc: "Mostra titolo del brano o stazione Web Radio solo mentre è in riproduzione.",
+      desc: "Brano, file locale o radio in riproduzione.",
     },
     {
       key: "showPomodoro" as const,
       checked: compactPrefs.showPomodoro,
       title: "Countdown Timer Pomodoro",
-      desc: "Visibile solo mentre il timer Focus o una pausa è in esecuzione.",
+      desc: "Timer Focus attivo.",
     },
     {
       key: "showWeather" as const,
       checked: compactPrefs.showWeather,
       title: "Meteo locale (icona e temperatura)",
-      desc: "Mostra icona condizione meteo e temperatura attuale quando disponibili.",
+      desc: "Icona e temperatura attuale.",
     },
     {
       key: "showUnreadMail" as const,
       checked: isMailEnabled,
       title: "Mail non lette (Gmail)",
-      desc: "Mostra il contatore di email non lette in Posta in arrivo tramite Google OAuth2 (solo se > 0). Clic apre Gmail nel browser.",
+      desc: "Contatore email non lette (Google OAuth2).",
     },
   ];
 
@@ -61,19 +62,19 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       key: "showWhatsApp" as const,
       checked: isWhatsAppEnabled,
       title: "WhatsApp non letti",
-      desc: "Mostra il contatore delle notifiche WhatsApp non lette (solo se > 0). Mantiene attivo un controllo leggero in Ultra-compatta.",
+      desc: "Contatore notifiche non lette.",
     },
     {
       key: "showCalendarEvent" as const,
       checked: isCalendarEnabled,
       title: "Prossimo evento Calendar",
-      desc: "Mostra l'orario e il titolo del prossimo appuntamento di oggi (richiede accesso Google).",
+      desc: "Prossimo appuntamento di oggi (Google).",
     },
     {
       key: "showBattery" as const,
       checked: isBatteryEnabled,
       title: "Batteria",
-      desc: "Mostra la percentuale di carica (e stato ricarica / batteria scarica) sui PC con batteria.",
+      desc: "Percentuale e stato ricarica.",
     },
   ];
 
@@ -118,9 +119,6 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">Pillole - Modalità Ultra-Compatta</h1>
-          <p className="text-xs opacity-65">
-            Scegli quali indicatori compatti visualizzare quando la barra è ridotta in modalità Ultra-compatta.
-          </p>
         </div>
         <span className="shrink-0 rounded-full wdi-accent-chip px-2.5 py-1 text-[11px] font-bold">
           {enabledCount}/8 attive
@@ -134,9 +132,6 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
               Abilita pillole in modalità Ultra-compatta
             </h2>
-            <p className="text-[11px] opacity-60">
-              Se disattivato, la pillola mostra soltanto il punto minimo per riaprire la barra completa.
-            </p>
           </div>
           <button
             type="button"
@@ -253,7 +248,8 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
           Pillole principali
         </h2>
 
-        <div className="space-y-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="space-y-3 pt-3">
           {primaryItems.map((item) => (
             <div key={item.key} className="space-y-2.5">
               <div className="flex items-start justify-between gap-3">
@@ -293,12 +289,10 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
             Pillole opzionali aggiuntive
           </h2>
-          <p className="text-[11px] opacity-60">
-            Disattivate per impostazione predefinita: attivarle mantiene attivi in Ultra-compatta i rispettivi controlli leggeri.
-          </p>
         </div>
 
-        <div className="space-y-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="space-y-3 pt-3">
           {optionalItems.map((item) => (
             <div key={item.key} className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">

@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
@@ -26,9 +27,6 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">Azioni Rapide & Connettività</h1>
-          <p className="text-xs opacity-65">
-            Controlla Bluetooth, Wi-Fi, Modalità Aereo, spegnimento display, blocco PC, sospensione, riavvio, Terminale e svuotamento del Cestino.
-          </p>
         </div>
       </div>
 
@@ -54,7 +52,8 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
           </button>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">Adattatore Wi-Fi</div>
             <div className="text-[11px] opacity-60">
@@ -75,7 +74,8 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
           </button>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">Modalità Aereo (radio wireless)</div>
             <div className="text-[11px] opacity-60">
@@ -101,7 +101,8 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
           </button>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">Cestino di Windows</div>
             <div className="text-[11px] opacity-60">
@@ -120,7 +121,8 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
           </button>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <span className="text-xs font-semibold">Comandi immediati</span>
           <div className="flex items-center gap-2">
             <button
@@ -140,7 +142,8 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
           </div>
         </div>
 
-        <div className="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="space-y-2 pt-3">
           <div className="text-xs font-semibold">
             Tile visibili nel pannello Azioni Rapide
           </div>

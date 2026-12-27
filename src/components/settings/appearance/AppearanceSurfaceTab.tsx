@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { AppearancePreferences } from "../../../types/plugins";
@@ -100,9 +101,6 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
               Trasparenza Barra
             </h2>
-            <p className="text-[11px] opacity-60">
-              Regola esattamente la trasparenza dello sfondo della barra su tutti i temi di superficie.
-            </p>
           </div>
           <span
             style={{
@@ -172,7 +170,8 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
+      <EtchedDivider />
+      <div className="flex items-center justify-between gap-3 pt-3.5">
         <div>
           <div className="text-xs font-semibold">
             Rinforzo automatico visibilità icone
@@ -205,9 +204,6 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
             Ombra Barra
           </h2>
-          <p className="text-[11px] opacity-60">
-            Controlla intensità e morbidezza dell'ombra proiettata sul display e sulle finestre sottostanti.
-          </p>
         </div>
         <span
           style={{
@@ -319,7 +315,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
             Zoom Barra
           </h2>
           <p className="text-[11px] opacity-60">
-            Ridimensiona la sola barra tramite zoom vettoriale nativo WebView2 (finestra Impostazioni sempre al 100%). Finestra e sfocatura Acrylic si adattano automaticamente.
+            Scala solo la barra via WebView2 (Impostazioni sempre al 100%).
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

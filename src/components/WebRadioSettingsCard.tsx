@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { EtchedDivider } from "./ui/EtchedDivider";
 import { WebRadioStation } from "../types/plugins";
 import { useWebRadio } from "../hooks/useWebRadio";
 import {
@@ -317,14 +318,15 @@ export const WebRadioSettingsCard: React.FC = () => {
             Web Radio Italiane
           </h2>
           <p className="text-[11px] opacity-60">
-            Scegli e trascina le stazioni da mostrare nella vista Radio del widget Media; sincronizza le icone da{" "}
-            <span className="font-mono font-semibold">maginetweb-arch/TVITALIA</span>.
+            Trascina per riordinare · icone da{" "}
+            <span className="font-mono font-semibold">TVITALIA</span>.
           </p>
         </div>
       </div>
 
       {/* Azioni rapide: Sync TVITALIA, Aggiorna flussi live, Aggiungi */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+      <EtchedDivider />
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -761,7 +763,9 @@ export const WebRadioSettingsCard: React.FC = () => {
               </div>
 
               {isEditing && (
-                <div className="space-y-2 border-t border-zinc-200/80 bg-white/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
+                <>
+                <EtchedDivider />
+                <div className="space-y-2 bg-white/80 p-3 dark:bg-zinc-900/70">
                   <div className="space-y-1.5">
                     <label className="block text-[10px] font-semibold opacity-70">
                       URL Flusso Audio (MP3/AAC/OGG diretto o HLS .m3u8)
@@ -847,6 +851,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                     </button>
                   </div>
                 </div>
+                </>
               )}
             </div>
           );

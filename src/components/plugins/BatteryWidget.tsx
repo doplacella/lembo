@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { BatteryPayload, BluetoothBatteryDevice, PowerProfileId } from "../../types/plugins";
 import { GlassSlider } from "../ui/GlassSlider";
 
@@ -109,8 +110,9 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
           }
         }}
         title="Scorri la rotellina per regolare la luminosità dello schermo"
-        className="mt-2.5 border-t wdi-accent-divider pt-2"
+        className="mt-2.5"
       >
+        <EtchedDivider className="mb-2" />
         <div className="flex items-center justify-between text-[10px]">
           <div className="flex items-center gap-1 font-semibold">
             <svg
@@ -205,7 +207,8 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
       )}
 
       {/* Periferiche Bluetooth con livello batteria riportato da Windows PnP */}
-      <div className="mt-2.5 border-t wdi-accent-divider pt-2">
+      <div className="mt-2.5">
+        <EtchedDivider className="mb-2" />
         <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px]">
           <div className="flex items-center gap-1 font-bold uppercase tracking-wider opacity-65">
             <svg className="h-3 w-3 wdi-accent-icon" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">

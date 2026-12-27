@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   CalendarEventItem,
   NoteTag,
@@ -71,7 +72,7 @@ export const FocusExpandedCard: React.FC<FocusExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="grid grid-cols-2 items-stretch"
+      className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] items-stretch gap-3"
     >
       {/* SEZIONE DI SINISTRA: Note Rapide & To-Do */}
       <NotesExpandedCard
@@ -84,6 +85,8 @@ export const FocusExpandedCard: React.FC<FocusExpandedCardProps> = ({
         onDeleteItem={onDeleteNote}
         onClearCompleted={onClearCompletedNotes}
       />
+
+      <EtchedDivider orientation="vertical" />
 
       {/* SEZIONE DI DESTRA: Timer Pomodoro con selettore Target Focus e Eye Break */}
       <PomodoroExpandedCard

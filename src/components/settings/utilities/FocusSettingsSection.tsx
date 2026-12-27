@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
@@ -30,14 +31,11 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">Focus (Note & Timer)</h1>
-          <p className="text-xs opacity-65">
-            Pannello unificato con Note Rapide / To-Do a sinistra e Timer Pomodoro a destra.
-          </p>
         </div>
       </div>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] sm:items-stretch">
           <div>
             <div className="mb-1.5 text-xs font-semibold">
               Modalità predefinita nuovo elemento
@@ -66,7 +64,9 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
             </div>
           </div>
 
-          <div className="flex items-center justify-between sm:border-l sm:border-zinc-200 sm:pl-4 dark:sm:border-zinc-800">
+          <EtchedDivider orientation="vertical" className="hidden sm:block" />
+
+          <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-semibold">
                 Mostra attività completate
@@ -90,15 +90,16 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
         </div>
 
         {/* Aggiungi nota o attività */}
+        <EtchedDivider />
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!newNoteDraft.trim()) return;
-            addNoteItem(newNoteDraft.trim(), newNoteIsTodo);
-            setNewNoteDraft("");
-          }}
-          className="flex gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800"
-        >
+ onSubmit={(e) => {
+ e.preventDefault();
+ if (!newNoteDraft.trim()) return;
+ addNoteItem(newNoteDraft.trim(), newNoteIsTodo);
+ setNewNoteDraft("");
+ }}
+ className="flex gap-2 pt-3"
+ >
           <button
             type="button"
             onClick={() => setNewNoteIsTodo((v) => !v)}
@@ -243,7 +244,8 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="grid grid-cols-2 gap-4 pt-3">
           <div>
             <div className="mb-2 text-xs font-semibold">Pausa Breve</div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -289,7 +291,8 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
               Segnale sonoro al termine del ciclo

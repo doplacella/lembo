@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { EtchedDivider } from "./ui/EtchedDivider";
 import { HotkeyBindings } from "../types/plugins";
 
 interface GuideChapter {
@@ -234,10 +235,6 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">Guida all'utilizzo</h1>
-          <p className="text-xs opacity-65">
-            Manuale rapido ricercabile di gesti, scorciatoie globali, widget e
-            integrazioni.
-          </p>
         </div>
         <span className="shrink-0 rounded-full wdi-accent-chip px-2.5 py-1 text-[11px] font-bold">
           {GUIDE_CHAPTERS.length} capitoli
@@ -251,9 +248,6 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
               Scorciatoie Globali Attive
             </h2>
-            <p className="text-[11px] opacity-60">
-              Utilizzabili da qualsiasi applicazione su Windows.
-            </p>
           </div>
           <button
             type="button"
@@ -304,10 +298,6 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
               Guida all'utilizzo dell'App
             </h2>
-            <p className="text-[11px] opacity-60">
-              Consulta le istruzioni dettagliate per gesti, widget e
-              integrazioni.
-            </p>
           </div>
           <span className="rounded-full bg-black/5 px-2.5 py-0.5 text-[10.5px] font-semibold dark:bg-white/10">
             {filteredChapters.length} argomenti
@@ -414,7 +404,9 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
                   </button>
 
                   {isOpen && (
-                    <div className="space-y-2.5 border-t border-zinc-200/80 bg-white/70 px-3.5 py-3 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <>
+                    <EtchedDivider />
+                    <div className="space-y-2.5 bg-white/70 px-3.5 py-3 dark:bg-zinc-900/60">
                       <ol className="list-decimal space-y-1.5 pl-4 text-[11.5px] leading-relaxed opacity-85">
                         {chapter.steps.map((step, idx) => (
                           <li key={idx}>{step}</li>
@@ -441,6 +433,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
                         </div>
                       )}
                     </div>
+                    </>
                   )}
                 </div>
               );

@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { motion } from "motion/react";
 
 export type SystemHudKind =
@@ -194,7 +195,7 @@ export const SystemHudStrip: React.FC<{
       }
       className="w-full px-4 pb-2.5 pt-0.5"
     >
-      <div className="mb-2 h-px w-full bg-black/10 dark:bg-white/10" />
+      <EtchedDivider className="mb-2" />
       <div className="mx-auto flex max-w-md items-center gap-2.5 text-[11px] font-semibold text-zinc-900 dark:text-zinc-100">
         <HudGlyph hud={hud} />
         <span className="max-w-44 shrink-0 truncate">{hud.label}</span>

@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { ToggleSwitch } from "./shared";
 import type { SettingsSectionsContext } from "./context";
 
@@ -20,9 +21,6 @@ export const SystemSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> =
           <div className="w-full space-y-5">
             <div>
               <h1 className="text-lg font-bold">Avvio, Risparmio & Backup</h1>
-              <p className="text-xs opacity-65">
-                Configura l'esecuzione con Windows, il risparmio memoria all'avvio, il backup e gli account collegati.
-              </p>
             </div>
 
             {/* Card Avvio & Risparmio Memoria */}
@@ -49,13 +47,14 @@ export const SystemSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> =
                 </button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Avvia in modalità Ultra-compatta
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Mantiene la barra in modalità riposo e i widget totalmente spenti all'avvio per non consumare memoria.
+                    Widget inattivi all'avvio.
                   </div>
                 </div>
                 <button
@@ -69,7 +68,8 @@ export const SystemSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> =
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <EtchedDivider />
+              <div className="flex items-center justify-between gap-3 pt-3">
                 <div>
                   <div className="text-xs font-semibold">
                     Backup impostazioni

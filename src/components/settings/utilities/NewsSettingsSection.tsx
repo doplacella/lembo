@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import {
   DEFAULT_NEWS_AUDIO_SOURCES,
   DEFAULT_NEWS_FEEDS,
@@ -126,7 +127,7 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
         <div>
           <h1 className="text-lg font-bold tracking-tight">News &amp; Giornali Radio</h1>
           <p className="text-xs opacity-65">
-            Feed RSS testuali (ANSA, Sky TG24, Rai News) e giornali radio GR on-demand inviati al player integrato. Le radio in diretta restano in Web Radio.
+            Feed RSS e giornali radio GR on-demand.
           </p>
         </div>
       </div>
@@ -151,7 +152,8 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
           <div>
             <div className="text-xs font-bold">Articoli per fonte</div>
             <div className="text-[11px] opacity-60">

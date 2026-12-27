@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import type { AppearancePreferences, MotionPreset } from "../../../types/plugins";
 import { MOTION_PRESETS } from "../../../utils/motionPresets";
 import { ToggleSwitch } from "../shared";
@@ -32,9 +33,6 @@ export const AppearanceMotionTab: React.FC<AppearanceMotionTabProps> = ({
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
             Animazione Espansione (Motion)
           </h2>
-          <p className="text-[11px] opacity-60">
-            Attiva o disattiva l'animazione verticale e scegli la fisica del movimento.
-          </p>
         </div>
         <button
           type="button"
@@ -50,13 +48,14 @@ export const AppearanceMotionTab: React.FC<AppearanceMotionTabProps> = ({
         </button>
       </div>
 
+      <EtchedDivider />
       <div
-        className={`space-y-2 border-t border-zinc-200 pt-3 transition-opacity dark:border-zinc-800 ${
-          appearance.animationsEnabled
-            ? "opacity-100"
-            : "opacity-45 pointer-events-none"
-        }`}
-      >
+ className={`space-y-2 pt-3 transition-opacity ${
+ appearance.animationsEnabled
+ ? "opacity-100"
+ : "opacity-45 pointer-events-none"
+ }`}
+ >
         <div className="text-xs font-semibold">Tipologia di Motion</div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {MOTION_PRESETS.map((preset) => {

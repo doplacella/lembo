@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { motion } from "motion/react";
 import type { PluginId } from "../../types/plugins";
 import type { getContentMotionProps } from "../../utils/motionPresets";
@@ -74,7 +75,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
       transition={contentMotion.transition}
       className="w-full px-3.5 pb-3.5 pt-0.5"
     >
-      <div className="mb-2 h-px w-full bg-black/10 dark:bg-white/10" />
+      <EtchedDivider className="mb-2" />
 
       {activePlugin === "dashboard" && <DashboardExpandedCard {...dashboardProps} />}
       {activePlugin === "media" && <MediaExpandedCard {...mediaProps} />}

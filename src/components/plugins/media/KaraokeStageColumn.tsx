@@ -19,30 +19,27 @@ const ActiveKaraokeLineContent: React.FC<{
 }> = ({ line, effectivePosMs, highlightMode, fontSize }) => {
   const sizeClass =
     fontSize === "lg"
-      ? "text-[16px] tracking-[-0.01em]"
+      ? "text-[23px] leading-[1.16] tracking-[-0.02em]"
       : fontSize === "sm"
-      ? "text-[13px] tracking-[-0.005em]"
-      : "text-[14px] tracking-[-0.01em]";
+      ? "text-[18.5px] leading-[1.2] tracking-[-0.015em]"
+      : "text-[21px] leading-[1.18] tracking-[-0.02em]";
 
   if (line.words && line.words.length > 0 && highlightMode === "fill") {
     return (
       <span
-        className={`inline-flex flex-wrap items-center justify-center gap-x-1 leading-snug font-extrabold ${sizeClass}`}
+        style={{
+          textShadow: "0 2px 18px color-mix(in srgb, var(--wdi-accent) 32%, transparent)",
+        }}
+        className={`inline-flex flex-wrap items-center justify-center gap-x-1.5 font-extrabold ${sizeClass}`}
       >
         {line.words.map((w, idx) => {
           const isSung = effectivePosMs >= w.timeMs;
           return (
             <span
               key={`${idx}-${w.timeMs}`}
-              style={
-                isSung
-                  ? {
-                      color: "var(--wdi-accent)",
-                    }
-                  : undefined
-              }
+              style={isSung ? { color: "var(--wdi-accent-text)" } : undefined}
               className={`transition-colors duration-100 ${
-                isSung ? "" : "opacity-55"
+                isSung ? "" : "text-zinc-900/45 dark:text-white/45"
               }`}
             >
               {w.text}
@@ -64,14 +61,19 @@ const ActiveKaraokeLineContent: React.FC<{
     return (
       <span
         style={{
-          backgroundImage: `linear-gradient(90deg, var(--wdi-accent) 0%, currentColor ${pct.toFixed(
+          backgroundImage: `linear-gradient(90deg, var(--wdi-accent-text) 0%, var(--wdi-accent) ${Math.max(
+            0,
+            pct - 4
+          ).toFixed(1)}%, currentColor ${pct.toFixed(
             1
-          )}%, rgba(128,128,140,0.58) ${Math.min(100, pct + 4).toFixed(1)}%)`,
+          )}%, rgba(148,163,184,0.48) ${Math.min(100, pct + 5).toFixed(1)}%)`,
           WebkitBackgroundClip: "text",
           backgroundClip: "text",
           WebkitTextFillColor: "transparent",
+          filter:
+            "drop-shadow(0 2px 14px color-mix(in srgb, var(--wdi-accent) 26%, transparent))",
         }}
-        className={`inline-block font-extrabold leading-snug ${sizeClass}`}
+        className={`inline-block font-extrabold ${sizeClass}`}
       >
         {line.text}
       </span>
@@ -80,7 +82,10 @@ const ActiveKaraokeLineContent: React.FC<{
 
   return (
     <span
-      className={`inline-block font-extrabold leading-snug text-zinc-950 dark:text-white ${sizeClass}`}
+      style={{
+        textShadow: "0 0 22px color-mix(in srgb, var(--wdi-accent) 42%, transparent)",
+      }}
+      className={`inline-block font-extrabold text-zinc-950 dark:text-white ${sizeClass}`}
     >
       {line.text}
     </span>
@@ -96,7 +101,6 @@ interface KaraokeStageColumnProps {
   lyricsOffsetMs: number;
   karaokeHighlightMode: KaraokeHighlightMode;
   karaokeFontSize: KaraokeFontSize;
-  dynamicMediaBackground?: boolean;
   hasKaraokeTarget: boolean;
   canSeekKaraokeLine: boolean;
   radioActiveStation: WebRadioStation | null;
@@ -108,8 +112,6 @@ interface KaraokeStageColumnProps {
   onChangeOffsetMs?: (nextOffsetMs: number) => void;
   onSeekRadioLyricsMs?: (positionMs: number) => void;
   activeRetryHandler?: (customTitle?: string, customArtist?: string) => void;
-  hideAmbientBackdrop?: boolean;
-  transparentSurface?: boolean;
 }
 
 export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
@@ -121,7 +123,6 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
   lyricsOffsetMs,
   karaokeHighlightMode,
   karaokeFontSize,
-  dynamicMediaBackground = true,
   hasKaraokeTarget,
   canSeekKaraokeLine,
   radioActiveStation,
@@ -133,8 +134,6 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
   onChangeOffsetMs,
   onSeekRadioLyricsMs,
   activeRetryHandler,
-  hideAmbientBackdrop = false,
-  transparentSurface = false,
 }) => {
   const [showManualSearch, setShowManualSearch] = useState(false);
   const [queryTitle, setQueryTitle] = useState("");
@@ -178,6 +177,18 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
     return { activeLineIndex: idx, isInstrumentalBreak: Boolean(interlude) };
   }, [activeLyrics, effectivePosMs]);
 
+  const activeLine =
+    activeLineIndex >= 0 && activeLineIndex < activeLyrics.lines.length
+      ? activeLyrics.lines[activeLineIndex]
+      : null;
+
+  const verseProgressPct = useMemo(() => {
+    if (!activeLine || isInstrumentalBreak) return 0;
+    const start = activeLine.timeMs;
+    const end = Math.max(start + 700, activeLine.endTimeMs || start + 3500);
+    return Math.min(100, Math.max(0, ((effectivePosMs - start) / (end - start)) * 100));
+  }, [activeLine, isInstrumentalBreak, effectivePosMs]);
+
   const handleOpenManualSearch = () => {
     if (showingRadioInLeftCard) {
       setQueryTitle(radioNowPlaying?.title ?? "");
@@ -196,152 +207,156 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
     setShowManualSearch(false);
   };
 
-  const sideFontSizeClass =
+  const sideTextClass =
     karaokeFontSize === "lg"
-      ? "text-[11px]"
+      ? "text-[13px]"
       : karaokeFontSize === "sm"
-      ? "text-[10px]"
-      : "text-[10px]";
+      ? "text-[11px]"
+      : "text-[12px]";
 
-  const ambientCover = showingRadioInLeftCard
-    ? radioActiveStation?.iconUrl?.trim() || null
-    : media?.thumbnail || null;
+  const canSyncControl =
+    (showingRadioInLeftCard &&
+      Boolean(onSeekRadioLyricsMs) &&
+      (activeLyrics.status === "synced" || activeLyrics.status === "plain") &&
+      !activeLyrics.instrumental) ||
+    (!showingRadioInLeftCard &&
+      Boolean(onChangeOffsetMs) &&
+      (activeLyrics.status === "synced" || activeLyrics.status === "plain") &&
+      !activeLyrics.instrumental);
 
   return (
-    <div
-      className={`relative flex h-full min-h-0 min-w-0 flex-col justify-between overflow-hidden ${
-        transparentSurface
-          ? "py-2.5 pl-1.5 pr-2.5"
-          : "wdi-accent-card rounded-2xl p-2.5"
-      }`}
-    >
-      {!hideAmbientBackdrop && dynamicMediaBackground && ambientCover && (
+    <div className="group/karaoke relative flex h-full min-h-0 min-w-0 flex-col justify-center overflow-hidden py-2.5 pl-1.5 pr-2.5">
+      {hasKaraokeTarget && activeLyrics.lines.length > 0 && !showManualSearch && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
-        >
-          <img
-            src={ambientCover}
-            alt=""
-            referrerPolicy="no-referrer"
-            className="h-full w-full scale-125 object-cover opacity-22 blur-2xl saturate-125 transition-opacity duration-700 dark:opacity-26"
-          />
-          <div className="absolute inset-0 bg-linear-to-b from-white/75 via-white/62 to-white/82 dark:from-zinc-950/76 dark:via-zinc-950/66 dark:to-zinc-950/84" />
-        </div>
+          style={{
+            background:
+              "radial-gradient(ellipse 72% 48% at 50% 50%, color-mix(in srgb, var(--wdi-accent) 24%, transparent) 0%, transparent 74%)",
+          }}
+          className="pointer-events-none absolute inset-0"
+        />
       )}
+
       {hasKaraokeTarget && (
-      <div className="relative z-10 mb-1 flex items-center justify-between gap-1">
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div
+          className={`absolute top-2 right-2.5 z-20 flex items-center gap-1 transition-opacity duration-200 ${
+            showManualSearch || lyricsOffsetMs !== 0
+              ? "opacity-100"
+              : "opacity-0 group-hover/karaoke:opacity-100 group-focus-within/karaoke:opacity-100"
+          }`}
+        >
           {activeLyrics.status === "plain" && (
             <span
-              title="Testo non temporizzato: scorrimento stimato sulla durata del brano"
-              className="rounded bg-amber-500/20 px-1 py-0.2 text-[10px] font-bold text-amber-700 dark:text-amber-300"
+              title="Testo non temporizzato"
+              className="rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 backdrop-blur-xs dark:text-amber-300"
             >
               TESTO
             </span>
           )}
-        </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-            {showingRadioInLeftCard &&
-              onSeekRadioLyricsMs &&
-              (activeLyrics.status === "synced" || activeLyrics.status === "plain") &&
-              !activeLyrics.instrumental && (
-                <div
-                  title="Sincronizza la diretta radio: −1s / posizione / +1s (oppure clicca la strofa cantata)"
-                  className="flex items-center rounded-md bg-black/5 px-0.5 py-0.2 text-[10px] font-bold tabular-nums dark:bg-white/8"
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onSeekRadioLyricsMs(Math.max(0, radioLivePositionMs - 1000))
-                    }
-                    title="Indietro di 1s"
-                    className="px-1 opacity-70 hover:opacity-100 cursor-pointer"
-                  >
-                    −
-                  </button>
-                  <span className="px-0.5 opacity-70">
-                    {formatTime(radioLivePositionMs / 1000)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onSeekRadioLyricsMs(radioLivePositionMs + 1000)
-                    }
-                    title="Avanti di 1s"
-                    className="px-1 opacity-70 hover:opacity-100 cursor-pointer"
-                  >
-                    +
-                  </button>
-                </div>
-              )}
-
-            {!showingRadioInLeftCard &&
-              onChangeOffsetMs &&
-              (activeLyrics.status === "synced" || activeLyrics.status === "plain") &&
-              !activeLyrics.instrumental && (
-                <div
-                  title="Regola anticipo o ritardo del testo rispetto all'audio"
-                  className="flex items-center rounded-md bg-black/5 px-0.5 py-0.2 text-[10px] font-bold tabular-nums dark:bg-white/8"
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onChangeOffsetMs(Math.max(-3000, lyricsOffsetMs - 250))
-                    }
-                    title="Ritarda testo (-0.25s)"
-                    className="px-1 opacity-70 hover:opacity-100 cursor-pointer"
-                  >
-                    −
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeOffsetMs(0)}
-                    title="Ripristina sincronia a 0.0s"
-                    className={`px-0.5 cursor-pointer ${
-                      lyricsOffsetMs !== 0
-                        ? "text-emerald-600 dark:text-emerald-300"
-                        : "opacity-65"
-                    }`}
-                  >
-                    {formatOffsetLabel(lyricsOffsetMs)}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onChangeOffsetMs(Math.min(3000, lyricsOffsetMs + 250))
-                    }
-                    title="Anticipa testo (+0.25s)"
-                    className="px-1 opacity-70 hover:opacity-100 cursor-pointer"
-                  >
-                    +
-                  </button>
-                </div>
-              )}
-
-            {activeRetryHandler && (
+          {canSyncControl && showingRadioInLeftCard && onSeekRadioLyricsMs && (
+            <div
+              title="Sincronizza testo radio (±1s)"
+              className="flex items-center rounded-md bg-black/8 px-0.5 py-0.5 text-[9.5px] font-bold tabular-nums backdrop-blur-xs dark:bg-white/10"
+            >
               <button
                 type="button"
-                onClick={handleOpenManualSearch}
-                title="Cerca manualmente titolo/artista o ricarica il testo"
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
-                  showManualSearch
-                    ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                    : "bg-black/5 opacity-75 hover:opacity-100 dark:bg-white/8"
+                onClick={() =>
+                  onSeekRadioLyricsMs(Math.max(0, radioLivePositionMs - 1000))
+                }
+                title="Indietro di 1s"
+                className="px-1 opacity-75 hover:opacity-100 cursor-pointer"
+              >
+                −
+              </button>
+              <span className="px-0.5 opacity-75">
+                {formatTime(radioLivePositionMs / 1000)}
+              </span>
+              <button
+                type="button"
+                onClick={() => onSeekRadioLyricsMs(radioLivePositionMs + 1000)}
+                title="Avanti di 1s"
+                className="px-1 opacity-75 hover:opacity-100 cursor-pointer"
+              >
+                +
+              </button>
+            </div>
+          )}
+
+          {canSyncControl && !showingRadioInLeftCard && onChangeOffsetMs && (
+            <div
+              title="Sincronia testo (±0.25s)"
+              className="flex items-center rounded-md bg-black/8 px-0.5 py-0.5 text-[9.5px] font-bold tabular-nums backdrop-blur-xs dark:bg-white/10"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeOffsetMs(Math.max(-3000, lyricsOffsetMs - 250))
+                }
+                title="Ritarda testo (-0.25s)"
+                className="px-1 opacity-75 hover:opacity-100 cursor-pointer"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeOffsetMs(0)}
+                title="Azzera sincronia"
+                className={`px-0.5 cursor-pointer ${
+                  lyricsOffsetMs !== 0
+                    ? "text-emerald-600 dark:text-emerald-300"
+                    : "opacity-75"
                 }`}
               >
-                ✎
+                {formatOffsetLabel(lyricsOffsetMs)}
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeOffsetMs(Math.min(3000, lyricsOffsetMs + 250))
+                }
+                title="Anticipa testo (+0.25s)"
+                className="px-1 opacity-75 hover:opacity-100 cursor-pointer"
+              >
+                +
+              </button>
+            </div>
+          )}
+
+          {activeRetryHandler && (
+            <button
+              type="button"
+              onClick={handleOpenManualSearch}
+              title="Cerca testo"
+              aria-label="Cerca testo manualmente"
+              className={`flex h-5.5 w-5.5 items-center justify-center rounded-md backdrop-blur-xs transition cursor-pointer ${
+                showManualSearch
+                  ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
+                  : "bg-black/8 opacity-80 hover:opacity-100 dark:bg-white/10"
+              }`}
+            >
+              <svg
+                aria-hidden="true"
+                className="h-3 w-3"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </button>
+          )}
         </div>
-      </div>
       )}
 
       {showManualSearch && hasKaraokeTarget ? (
         <form
           onSubmit={handleSubmitManualSearch}
-          className="relative z-10 my-auto space-y-1.5 rounded-xl border border-black/10 bg-white/80 p-2 dark:border-white/15 dark:bg-zinc-900/90"
+          className="relative z-10 my-auto space-y-1.5 rounded-xl border border-black/10 bg-white/85 p-2.5 backdrop-blur-sm dark:border-white/15 dark:bg-zinc-900/90"
         >
           <div className="text-[10px] font-bold opacity-70">
             Cerca testo su LRCLIB
@@ -380,11 +395,11 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
         <div
           style={{
             WebkitMaskImage:
-              "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.72) 18%, black 36%, black 64%, rgba(0,0,0,0.72) 82%, transparent 100%)",
+              "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 18%, black 34%, black 66%, rgba(0,0,0,0.85) 82%, transparent 100%)",
             maskImage:
-              "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.72) 18%, black 36%, black 64%, rgba(0,0,0,0.72) 82%, transparent 100%)",
+              "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.85) 18%, black 34%, black 66%, rgba(0,0,0,0.85) 82%, transparent 100%)",
           }}
-          className="relative z-10 flex min-h-0 w-full flex-1 flex-col items-center justify-center overflow-hidden px-1 text-center select-none"
+          className="relative z-10 flex min-h-0 w-full flex-1 flex-col items-center justify-center overflow-hidden px-2 text-center select-none"
         >
           {!hasKaraokeTarget ? (
             <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
@@ -394,8 +409,8 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
             (showingRadioInLeftCard &&
               Boolean(radioNowPlaying?.title) &&
               activeLyrics.status === "idle") ? (
-            <div className="flex flex-col items-center gap-1.5">
-              <div className="flex items-end gap-1 h-3">
+            <div className="flex flex-col items-center gap-2">
+              <div className="flex h-3.5 items-end gap-1">
                 {[0, 0.2, 0.4].map((d, i) => (
                   <span
                     key={i}
@@ -403,33 +418,33 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                       animationDelay: `${d}s`,
                       backgroundColor: "var(--wdi-accent)",
                     }}
-                    className="wdi-eq-active h-3 w-[2.5px] rounded-full"
+                    className="wdi-eq-active h-3.5 w-[2.5px] rounded-full"
                   />
                 ))}
               </div>
-              <span className="text-[10px] font-medium opacity-75">
+              <span className="text-[10.5px] font-medium opacity-75">
                 Sincronizzazione testo...
               </span>
             </div>
           ) : activeLyrics.lines.length === 0 ? (
-            <div className="flex flex-col items-center gap-1.5 px-2">
+            <div className="flex flex-col items-center gap-2 px-2">
               {showingRadioInLeftCard && !radioNowPlaying?.title ? (
                 <>
-                  <span className="text-[10px] font-bold text-rose-600 dark:text-rose-300">
-                    ♪ {radioActiveStation?.name}
+                  <span className="text-[11px] font-bold wdi-accent-text">
+                    {radioActiveStation?.name}
                   </span>
-                  <span className="text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
+                  <span className="text-[10.5px] font-medium text-zinc-600 dark:text-zinc-300">
                     {radioIsBuffering
                       ? "Connessione allo stream..."
                       : radioNowPlaying && !radioNowPlaying.supportsIcy
-                      ? "Questa emittente non invia metadati brano (ICY)"
+                      ? "Emittente senza metadati brano (ICY)"
                       : radioIsPlaying
-                      ? "In attesa del prossimo titolo in onda…"
+                      ? "In attesa del prossimo titolo…"
                       : "Radio in pausa"}
                   </span>
                 </>
               ) : (
-                <span className="text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
+                <span className="text-[10.5px] font-medium text-zinc-600 dark:text-zinc-300">
                   Testo non trovato
                 </span>
               )}
@@ -439,28 +454,17 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                   onClick={handleOpenManualSearch}
                   style={{
                     backgroundColor: "var(--wdi-accent-soft)",
-                    color: "var(--wdi-accent)",
+                    color: "var(--wdi-accent-text)",
                   }}
-                  className="rounded-lg px-2 py-0.5 text-[10px] font-bold transition hover:opacity-85 cursor-pointer"
+                  className="rounded-lg px-2.5 py-1 text-[10px] font-bold transition hover:opacity-85 cursor-pointer"
                 >
                   Cerca manualmente
                 </button>
               )}
             </div>
           ) : (
-            <div className="flex w-full flex-col items-center justify-center gap-1">
-              {isInstrumentalBreak && (
-                <div
-                  style={{ color: "var(--wdi-accent)" }}
-                  className="mb-0.5 flex items-center gap-1.5 text-[10px] font-bold tracking-widest"
-                >
-                  <span>♪</span>
-                  <span>• • •</span>
-                  <span>♪</span>
-                </div>
-              )}
-
-              {[-2, -1, 0, 1, 2].map((offset) => {
+            <div className="flex w-full flex-col items-center justify-center gap-2.5">
+              {[-1, 0, 1].map((offset) => {
                 const targetIdx = activeLineIndex + offset;
                 const line =
                   targetIdx >= 0 && targetIdx < activeLyrics.lines.length
@@ -468,27 +472,40 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                     : null;
 
                 const isCurrent = offset === 0 && !isInstrumentalBreak;
-                const distance = Math.abs(offset);
-                const targetOpacity = !line
-                  ? 0
-                  : isCurrent
-                  ? 1
-                  : distance === 1
-                  ? 0.46
-                  : 0.20;
-                const targetScale = isCurrent ? 1 : distance === 1 ? 0.90 : 0.84;
+                const isBreakSlot = offset === 0 && isInstrumentalBreak;
+
+                if (isBreakSlot) {
+                  return (
+                    <div
+                      key="instrumental-wave"
+                      aria-label="Pausa strumentale"
+                      className="flex h-12 w-full flex-col items-center justify-center gap-2"
+                    >
+                      <span
+                        style={{
+                          background:
+                            "linear-gradient(90deg, transparent 0%, var(--wdi-accent) 50%, transparent 100%)",
+                        }}
+                        className="wdi-karaoke-wave block h-[2.5px] w-28 rounded-full"
+                      />
+                      <span className="text-[10px] font-semibold tracking-wider uppercase opacity-55">
+                        Strumentale
+                      </span>
+                    </div>
+                  );
+                }
 
                 return (
                   <motion.div
                     key={line ? `${targetIdx}-${line.timeMs}` : `empty-${offset}`}
                     initial={false}
                     animate={{
-                      opacity: targetOpacity,
-                      scale: targetScale,
+                      opacity: !line ? 0 : isCurrent ? 1 : 0.44,
+                      scale: isCurrent ? 1 : 0.94,
                       y: 0,
                     }}
                     transition={{
-                      duration: 0.22,
+                      duration: 0.24,
                       ease: [0.22, 1, 0.36, 1],
                     }}
                     onClick={() => {
@@ -499,30 +516,40 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                         onSeekMs(Math.max(0, line.timeMs - lyricsOffsetMs));
                       }
                     }}
-                    title={
-                      line
-                        ? showingRadioInLeftCard
-                          ? `${line.text} (clicca per sincronizzare la diretta a questa strofa)`
-                          : `${line.text} (clicca per saltare a questo punto)`
-                        : undefined
-                    }
-                    className={`w-full px-1 transition-colors ${
+                    title={line ? line.text : undefined}
+                    className={`w-full px-1 transition-all ${
                       line && canSeekKaraokeLine ? "cursor-pointer" : ""
                     } ${
                       isCurrent
-                        ? "line-clamp-2"
-                        : `line-clamp-1 font-medium text-zinc-600 dark:text-zinc-300 ${sideFontSizeClass}`
+                        ? "line-clamp-3"
+                        : `line-clamp-1 font-medium text-zinc-700 dark:text-zinc-200 blur-[0.4px] hover:blur-none hover:opacity-80 ${sideTextClass}`
                     }`}
                   >
                     {!line ? (
-                      "·"
+                      " "
                     ) : isCurrent ? (
-                      <ActiveKaraokeLineContent
-                        line={line}
-                        effectivePosMs={effectivePosMs}
-                        highlightMode={karaokeHighlightMode}
-                        fontSize={karaokeFontSize}
-                      />
+                      <div className="flex flex-col items-center gap-2">
+                        <ActiveKaraokeLineContent
+                          line={line}
+                          effectivePosMs={effectivePosMs}
+                          highlightMode={karaokeHighlightMode}
+                          fontSize={karaokeFontSize}
+                        />
+                        {activeLyrics.status === "synced" && (
+                          <div
+                            aria-hidden="true"
+                            className="h-[2.5px] w-28 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
+                          >
+                            <div
+                              style={{
+                                width: `${verseProgressPct.toFixed(1)}%`,
+                                backgroundColor: "var(--wdi-accent)",
+                              }}
+                              className="h-full rounded-full transition-[width] duration-100"
+                            />
+                          </div>
+                        )}
+                      </div>
                     ) : (
                       line.text
                     )}

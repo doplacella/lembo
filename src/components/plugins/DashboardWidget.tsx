@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import type {
   DashboardPreferences,
   DashboardProfile,
@@ -291,7 +292,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
       className="flex flex-col px-0.5 py-0.5"
     >
       {/* Header compatto: Dashboard + profilo a sinistra; meteo e Spotlight a destra */}
-      <div className="mb-2.5 flex items-center justify-between gap-2 border-b wdi-accent-divider pb-2">
+      <div className="flex items-center justify-between gap-2 pb-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="text-[13px] font-extrabold tracking-tight text-zinc-950 dark:text-white">
             Dashboard
@@ -363,10 +364,12 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
         </div>
       </div>
 
+      <EtchedDivider className="mb-2.5" />
+
       {/* RIGA 1 (3 colonne): Riunioni | To-Do | Meteo & Day Progress */}
-      <div className="grid grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)_2px_minmax(0,1fr)] gap-x-3">
         {/* RIGA 1, COL 1: PROSSIME RIUNIONI */}
-        <div className="flex min-w-0 flex-col justify-between border-r wdi-accent-divider pr-3 pb-2.5">
+        <div className="flex min-w-0 flex-col justify-between pb-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
               Riunioni
@@ -426,8 +429,10 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
           )}
         </div>
 
+        <EtchedDivider orientation="vertical" className="mb-2.5" />
+
         {/* RIGA 1, COL 2: TO-DO RAPIDI */}
-        <div className="flex min-w-0 flex-col justify-between border-r wdi-accent-divider px-3 pb-2.5">
+        <div className="flex min-w-0 flex-col justify-between pb-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
               To-Do
@@ -472,8 +477,10 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
           )}
         </div>
 
+        <EtchedDivider orientation="vertical" className="mb-2.5" />
+
         {/* RIGA 1, COL 3: METEO COMPATTO + DAY PROGRESS */}
-        <div className="flex min-w-0 flex-col justify-between pl-3 pb-2.5">
+        <div className="flex min-w-0 flex-col justify-between pb-2.5">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -564,10 +571,12 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
         </div>
       </div>
 
+      <EtchedDivider />
+
       {/* RIGA 2 (1/3 Messaggi + 2/3 Launcher a ventaglio + colonna destra 4 toggle) */}
-      <div className="grid grid-cols-3 border-t wdi-accent-divider">
+      <div className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,2fr)] gap-x-3">
         {/* RIGA 2, COL 1: MESSAGGI RECENTI */}
-        <div className="flex min-w-0 flex-col justify-between border-r wdi-accent-divider pr-3 pt-2.5">
+        <div className="flex min-w-0 flex-col justify-between pt-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
               Messaggi
@@ -628,8 +637,10 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
           )}
         </div>
 
+        <EtchedDivider orientation="vertical" className="mt-2.5" />
+
         {/* RIGA 2, COL 2–3: LAUNCHER A VENTAGLIO (riga singola, carosello con rotella) + MINI-COLONNA DESTRA 4 TOGGLE (32 px) */}
-        <div className="col-span-2 flex min-w-0 items-stretch gap-2.5 pl-3 pt-2.5">
+        <div className="flex min-w-0 items-stretch gap-2.5 pt-2.5">
           {/* Area Launcher principale */}
           <div className="flex min-w-0 flex-1 flex-col justify-between">
             <div className="flex items-center justify-between gap-2">
@@ -838,8 +849,10 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
             )}
           </div>
 
+          <EtchedDivider orientation="vertical" />
+
           {/* Mini-colonna verticale destra: 4 pulsanti circolari impilati (32 px) */}
-          <div className="flex shrink-0 flex-col items-center justify-center gap-1 border-l wdi-accent-divider pl-2.5">
+          <div className="flex shrink-0 flex-col items-center justify-center gap-1">
             <button
               type="button"
               onClick={() => onRunSystemAction("settings_focus")}

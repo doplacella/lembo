@@ -16,9 +16,6 @@ export const SpotlightSettingsSection: React.FC<{ ctx: SettingsSectionsContext }
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">Ricerca Spotlight</h1>
-          <p className="text-xs opacity-65">
-            Ricerca istantanea unificata in Appunti, Note, File Recenti, Google Drive, Calendar, WhatsApp e comandi PC.
-          </p>
         </div>
       </div>
 

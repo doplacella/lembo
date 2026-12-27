@@ -1,4 +1,5 @@
 import React, { useId } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { NetworkPayload, NetworkPreferences } from "../../types/plugins";
 
 export function formatSpeed(bytesPerSec: number): string {
@@ -128,7 +129,7 @@ export const NetworkExpandedCard: React.FC<NetworkExpandedCardProps> = ({
       </div>
 
       {/* Velocità Download & Upload con Sparkline Live (borderless) */}
-      <div className="mt-2.5 grid grid-cols-2 gap-4">
+      <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] items-stretch gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-1 text-[10px] font-medium opacity-65">
             <span className="font-bold text-emerald-500">↓</span>
@@ -146,7 +147,9 @@ export const NetworkExpandedCard: React.FC<NetworkExpandedCardProps> = ({
           )}
         </div>
 
-        <div className="min-w-0 border-l wdi-accent-divider pl-4">
+        <EtchedDivider orientation="vertical" />
+
+        <div className="min-w-0">
           <div className="flex items-center gap-1 text-[10px] font-medium opacity-65">
             <span className="wdi-accent-text font-bold">↑</span>
             <span>Upload</span>
@@ -178,7 +181,8 @@ export const NetworkExpandedCard: React.FC<NetworkExpandedCardProps> = ({
 
       {/* Totali sessione */}
       {prefs.showSessionTotals && network && (
-        <div className="mt-1 flex items-center justify-between border-t wdi-accent-divider pt-1 text-[10px] tabular-nums opacity-75">
+        <EtchedDivider className="mt-1.5" />
+        <div className="flex items-center justify-between pt-1.5 text-[10px] tabular-nums opacity-75">
           <span>
             Sessione: ↓{formatBytesTotal(network.sessionDownloadBytes)} · ↑
             {formatBytesTotal(network.sessionUploadBytes)}

@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import type { AppearancePreferences, ThemeMode } from "../../../types/plugins";
 import {
   ACCENT_COLOR_PRESETS,
@@ -36,7 +37,7 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
             Tema Interfaccia
           </h2>
           <p className="text-[11px] opacity-60">
-            Applicato solo alla barra superiore. La finestra Impostazioni mantiene sempre i colori del dispositivo ({osTheme === "dark" ? "Scuro" : "Chiaro"}).
+            Solo barra superiore (Impostazioni: {osTheme === "dark" ? "Scuro" : "Chiaro"}).
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-black/5 px-2.5 py-0.5 text-[10.5px] font-semibold dark:bg-white/10">
@@ -102,9 +103,6 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
             Stile Superficie Barra
           </h2>
-          <p className="text-[11px] opacity-60">
-            Scegli la finitura visiva della linguetta superiore.
-          </p>
         </div>
         <span
           style={{
@@ -238,7 +236,7 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
               Colore d'Accento
             </h2>
             <p className="text-[11px] opacity-60">
-              Personalizza il colore d'accento della barra superiore e dell'anteprima (le Impostazioni restano sui colori neutri di sistema).
+              Applicato a barra, anteprima e divisori delle Impostazioni.
             </p>
           </div>
           <span className="shrink-0 text-[11px] font-semibold opacity-75">
@@ -283,7 +281,8 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
+      <EtchedDivider />
+      <div className="flex items-center justify-between pt-3.5">
         <div>
           <div className="text-xs font-semibold">
             Tipografia compatta ad alta leggibilità

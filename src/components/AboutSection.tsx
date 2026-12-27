@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { EtchedDivider } from "./ui/EtchedDivider";
 import { getVersion } from "@tauri-apps/api/app";
 import { AppBrandIcon } from "./AppBrandIcon";
 
@@ -85,9 +86,6 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">About</h1>
-          <p className="text-xs opacity-65">
-            Informazioni sulla versione, specifiche tecniche e crediti dell'autore.
-          </p>
         </div>
         <span
           style={{
@@ -116,14 +114,15 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
                 </span>
               </div>
               <p className="mt-0.5 text-[11px] opacity-70">
-                Barra di produttività fluttuante per Windows 10/11 con 17 moduli integrati (inclusa Dashboard bento) e controllo hardware nativo.
+                Barra fluttuante per Windows 10/11 con 17 widget nativi.
               </p>
             </div>
           </div>
         </div>
 
         {/* Specifiche tecniche */}
-        <div className="grid grid-cols-1 gap-2 border-t border-zinc-200 pt-3 text-center sm:grid-cols-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="grid grid-cols-1 gap-2 pt-1 text-center sm:grid-cols-3">
           <div className="rounded-xl bg-zinc-50 px-2.5 py-2 dark:bg-zinc-950/70">
             <div className="text-[10px] font-bold uppercase tracking-wider opacity-55">
               Core & Runtime
@@ -145,7 +144,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
         </div>
 
         {/* Informazioni Autore */}
-        <div className="border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="pt-1">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="text-xs font-bold uppercase tracking-wider opacity-75">
               Informazioni Autore
@@ -281,7 +281,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
               </span>
             </div>
             <p className="mt-0.5 text-[11px] opacity-65">
-              Lembo è distribuito esclusivamente tramite Microsoft Store: gli aggiornamenti vengono scaricati e verificati automaticamente dallo Store.
+              Aggiornamenti gestiti automaticamente da Microsoft Store.
             </p>
           </div>
         </div>
@@ -292,9 +292,6 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
             Cerchi istruzioni o scorciatoie?
           </h2>
-          <p className="text-[11px] opacity-60">
-            Il manuale interattivo e l'elenco completo dei tasti rapidi sono nella sezione Guida.
-          </p>
         </div>
         <button
           type="button"

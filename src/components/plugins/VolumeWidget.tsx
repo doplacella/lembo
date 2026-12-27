@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { VolumePayload, VolumeSpectrumPayload } from "../../types/plugins";
 import { GlassSelect } from "../ui/GlassSelect";
 import { GlassSlider } from "../ui/GlassSlider";
@@ -99,10 +100,10 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
     <div
       onClick={(e) => e.stopPropagation()}
       title={`Usa la rotellina del mouse per regolare il volume (±${wheelStep}%)`}
-      className="grid grid-cols-2 items-stretch px-0.5"
+      className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] items-stretch gap-2.5 px-0.5"
     >
       {/* SEZIONE DI SINISTRA: Equalizzatore grafico e volume master */}
-      <div className="flex min-w-0 flex-col justify-between gap-2 border-r wdi-accent-divider pr-2.5">
+      <div className="flex min-w-0 flex-col justify-between gap-2">
         <div className="relative flex min-h-20 flex-1 flex-col rounded-xl bg-black/4 px-2 py-2 dark:bg-white/5">
           {isPlayingStream && (
             <span
@@ -187,8 +188,10 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
         </div>
       </div>
 
+      <EtchedDivider orientation="vertical" />
+
       {/* SEZIONE DI DESTRA: Dispositivo di uscita e mixer singole app */}
-      <div className="flex min-w-0 flex-col gap-2 pl-2.5">
+      <div className="flex min-w-0 flex-col gap-2">
         {devices.length > 0 && (
           <div className="flex min-w-0 items-center gap-1.5">
             <svg

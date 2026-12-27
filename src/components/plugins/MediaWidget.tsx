@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "motion/react";
 import {
   KaraokeFontSize,
   KaraokeHighlightMode,
@@ -15,6 +14,7 @@ import { MediaPlayerColumn } from "./media/MediaPlayerColumn";
 import { KaraokeStageColumn } from "./media/KaraokeStageColumn";
 import { WebRadioColumn } from "./media/WebRadioColumn";
 import { LocalQueueColumn } from "./media/LocalQueueColumn";
+import { EtchedDivider } from "../ui/EtchedDivider";
 
 type MediaRightView = "lyrics" | "queue" | "radio";
 type ActiveSourceMode = "local" | "radio" | "smtc" | "idle";
@@ -101,72 +101,15 @@ function buildPanelAccentStyle(
   return vars as React.CSSProperties;
 }
 
-interface MediaCompactProps {
-  media: MediaPayload | null;
-}
-
-export const MediaCompact: React.FC<MediaCompactProps> = ({ media }) => {
-  if (!media) {
-    return (
-      <div className="flex items-center gap-1.5 opacity-65">
-        <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
-        <span className="max-w-[95px] truncate">Idle</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex max-w-[145px] min-w-0 items-center gap-1.5">
-      {media.thumbnail ? (
-        <img
-          src={media.thumbnail}
-          alt=""
-          className="wdi-accent-ring h-3.5 w-3.5 shrink-0 rounded-full object-cover"
-        />
-      ) : (
-        <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-      )}
-
-      <span className="truncate font-medium">{media.title}</span>
-
-      <div className="flex h-2.5 shrink-0 items-end gap-[1.5px]">
-        {[0.4, 0.9, 0.6].map((base, idx) => (
-          <motion.span
-            key={idx}
-            animate={
-              media.isPlaying
-                ? { scaleY: [base, 1, 0.35, base] }
-                : { scaleY: 0.3 }
-            }
-            transition={
-              media.isPlaying
-                ? {
-                    repeat: Infinity,
-                    duration: 0.8 + idx * 0.15,
-                    ease: "easeInOut",
-                  }
-                : { duration: 0.2 }
-            }
-            style={{ originY: 1 }}
-            className="wdi-accent-bg h-2.5 w-0.5 rounded-full"
-          />
-        ))}
-      </div>
-    </div>
-  );
-};
-
 interface MediaExpandedCardProps {
   media: MediaPayload | null;
   lyrics: LyricsPayload;
   livePositionMs: number;
-  showLyrics: boolean;
   karaokeHighlightMode?: KaraokeHighlightMode;
   karaokeFontSize?: KaraokeFontSize;
   lyricsOffsetMs?: number;
   dynamicMediaBackground?: boolean;
   animationsEnabled?: boolean;
-  onToggleLyrics: () => void;
   isShuffleActive?: boolean | null;
   onToggleShuffle?: () => void;
   onStopMedia?: () => void;
@@ -196,6 +139,8 @@ interface MediaExpandedCardProps {
   onSeekRadioLyricsMs?: (positionMs: number) => void;
   onRetryRadioLyrics?: (customTitle?: string, customArtist?: string) => void;
   onStopRadio: () => void;
+  lastActiveSource?: "local" | "radio" | "smtc" | null;
+  onSelectSource?: (source: "local" | "radio" | "smtc") => void;
   localMedia?: LocalMediaController;
 }
 
@@ -294,6 +239,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   onSeekRadioLyricsMs,
   onRetryRadioLyrics,
   onStopRadio,
+  lastActiveSource = null,
+  onSelectSource,
   localMedia,
 }) => {
   const isLocalLive = Boolean(localMedia?.isPlaying);
@@ -301,9 +248,17 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   const isMediaLive = Boolean(media?.isPlaying);
   const hasLocalTrack = Boolean(localMedia?.activeTrack);
 
-  const [preferredSource, setPreferredSource] = useState<
+  const [localPreferredSource, setLocalPreferredSource] = useState<
     "local" | "radio" | "smtc" | null
   >(null);
+  const preferredSource = lastActiveSource ?? localPreferredSource;
+  const setPreferredSource = useCallback(
+    (src: "local" | "radio" | "smtc") => {
+      setLocalPreferredSource(src);
+      onSelectSource?.(src);
+    },
+    [onSelectSource]
+  );
   const [sourceMenuOpen, setSourceMenuOpen] = useState<boolean>(false);
   const sourceMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -332,24 +287,21 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
     setLocalLyricsEnabled?.(rightView === "lyrics");
   }, [setLocalLyricsEnabled, rightView]);
 
-  // Quando parte una sorgente esterna o locale passa alla vista Karaoke nella colonna destra
+  // Quando parte un brano SMTC o locale passa a Karaoke (Web Radio resta sulla griglia radio)
   const prevMediaLiveRef = useRef(isMediaLive);
   const prevLocalLiveRef = useRef(isLocalLive);
   useEffect(() => {
     const wasMedia = prevMediaLiveRef.current;
     prevMediaLiveRef.current = isMediaLive;
-    if (!wasMedia && isMediaLive) {
-      localMedia?.pauseForOtherSource();
-      setPreferredSource("smtc");
+    if (!wasMedia && isMediaLive && lastActiveSource !== "radio" && !isRadioLive) {
       setRightView("lyrics");
     }
-  }, [isMediaLive, localMedia]);
+  }, [isMediaLive, isRadioLive, lastActiveSource]);
 
   useEffect(() => {
     const wasLocal = prevLocalLiveRef.current;
     prevLocalLiveRef.current = isLocalLive;
     if (!wasLocal && isLocalLive) {
-      setPreferredSource("local");
       setRightView("lyrics");
     }
   }, [isLocalLive]);
@@ -377,6 +329,9 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   }, [sourceMenuOpen]);
 
   const activeSource: ActiveSourceMode = useMemo(() => {
+    if (preferredSource === "local" && isLocalLive) return "local";
+    if (preferredSource === "radio" && isRadioLive) return "radio";
+    if (preferredSource === "smtc" && isMediaLive) return "smtc";
     if (isLocalLive) return "local";
     if (isRadioLive) return "radio";
     if (isMediaLive) return "smtc";
@@ -531,7 +486,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
     activeMediaForColumn,
   ]);
 
-  const hasLocalAlert = Boolean(localMedia?.errorMsg || localMedia?.noticeMsg);
 
   // Colore accento e sfondo ambientale unificato sull'intero pannello Media
   const activeArtSrc = showRadioInPlayer
@@ -640,7 +594,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
         )
       )}
 
-      <div className="relative z-10 grid h-64 min-h-0 w-full grid-cols-[minmax(236px,0.78fr)_auto_minmax(0,1.22fr)] items-stretch gap-0">
+      <div className="relative z-10 grid h-64 min-h-0 w-full grid-cols-[minmax(232px,0.78fr)_2px_40px_2px_minmax(0,1.22fr)] items-stretch gap-0">
         {/* COLONNA SINISTRA: Player fisso */}
         <MediaPlayerColumn
           media={activeMediaForColumn}
@@ -650,16 +604,12 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           elapsedSec={elapsedSec}
           remainingSec={remainingSec}
           progressPct={progressPct}
-          dynamicMediaBackground={dynamicMediaBackground}
-          hideAmbientBackdrop
-          transparentSurface
           accentColorOverride={panelAccentHex}
           animationsEnabled={animationsEnabled}
           isRadioMode={showRadioInPlayer}
           radioStation={showRadioInPlayer ? radioActiveStation : null}
           radioIsPlaying={radioIsPlaying}
           radioIsBuffering={radioIsBuffering}
-          radioNowPlaying={radioNowPlaying}
           radioError={radioError}
           radioIsFinite={showRadioInPlayer && radioIsFinite}
           radioPositionMs={radioPositionMs}
@@ -673,7 +623,10 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           onToggleShuffle={
             showLocalInPlayer ? localMedia?.toggleShuffle : onToggleShuffle
           }
-          onShuffleRadio={onShuffleRadioStation}
+          onShuffleRadio={() => {
+            setPreferredSource("radio");
+            onShuffleRadioStation?.();
+          }}
           onStop={showLocalInPlayer ? localMedia?.stopPlayback : onStopMedia}
           onStopRadio={onStopRadio}
           repeatMode={showLocalInPlayer ? localMedia?.repeatMode ?? "off" : "off"}
@@ -683,11 +636,11 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
               ? localMedia.togglePlayPause
               : showRadioInPlayer && onTogglePlayPauseRadio
               ? () => {
-                  if (!isRadioLive) localMedia?.pauseForOtherSource();
+                  if (!isRadioLive) setPreferredSource("radio");
                   onTogglePlayPauseRadio();
                 }
               : () => {
-                  if (!isMediaLive) localMedia?.pauseForOtherSource();
+                  if (!isMediaLive) setPreferredSource("smtc");
                   onTogglePlayPause();
                 }
           }
@@ -705,7 +658,10 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                       : radioPositionMs + 10_000
                   )
               : showRadioInPlayer && onSkipRadioStation
-              ? () => onSkipRadioStation(1)
+              ? () => {
+                  setPreferredSource("radio");
+                  onSkipRadioStation(1);
+                }
               : onNext
           }
           onPrev={
@@ -717,7 +673,10 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                 onSeekRadioMs
               ? () => onSeekRadioMs(Math.max(0, radioPositionMs - 10_000))
               : showRadioInPlayer && onSkipRadioStation
-              ? () => onSkipRadioStation(-1)
+              ? () => {
+                  setPreferredSource("radio");
+                  onSkipRadioStation(-1);
+                }
               : onPrev
           }
           onSeekMs={
@@ -725,10 +684,12 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           }
         />
 
-        {/* COLONNA CENTRALE VERTICALE: sorgente, switch viste (Karaoke / Coda / Radio), apri file */}
+        <EtchedDivider orientation="vertical" className="my-2.5" />
+
+        {/* COLONNA CENTRALE VERTICALE: menu rapido, switch viste (Karaoke / Coda / Radio), azioni coda */}
         <div
           onWheel={handleRailWheel}
-          className="relative flex w-8 shrink-0 flex-col items-center justify-between py-2"
+          className="relative flex w-10 shrink-0 flex-col items-center justify-between py-2"
         >
           {/* Alto: menu rapido aggiunta file/cartelle locali */}
           <div ref={sourceMenuRef} className="relative flex items-center justify-center">
@@ -764,7 +725,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                 {sourceMenuOpen && (
                   <div
                     role="menu"
-                    className="absolute top-0 left-9 z-40 w-44 space-y-0.5 rounded-xl border border-black/10 bg-white/95 p-1 shadow-xl backdrop-blur-md dark:border-white/12 dark:bg-zinc-900/95"
+                    className="absolute top-0 left-10 z-40 w-44 space-y-0.5 rounded-xl border border-black/10 bg-white/95 p-1 shadow-xl backdrop-blur-md dark:border-white/12 dark:bg-zinc-900/95"
                   >
                     <button
                       type="button"
@@ -806,11 +767,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           >
             {availableViews.map((view) => {
               const isActive = rightView === view;
-              const isRadioDotLive =
-                view === "radio" && isRadioLive && !isActive;
-              const isLocalDotLive =
-                view === "queue" && isLocalLive && !isActive;
-              const showQueueAlert = view === "queue" && hasLocalAlert;
               const label =
                 view === "lyrics"
                   ? "Karaoke / Testi"
@@ -824,13 +780,9 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                   role="tab"
                   aria-selected={isActive}
                   aria-label={label}
-                  title={
-                    showQueueAlert
-                      ? `${label} · ${localMedia?.errorMsg || localMedia?.noticeMsg}`
-                      : label
-                  }
+                  title={label}
                   onClick={() => switchRightView(view)}
-                  className={`relative flex h-7 w-7 items-center justify-center rounded-lg ${
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg ${
                     animationsEnabled ? "transition" : ""
                   } cursor-pointer ${
                     isActive
@@ -839,19 +791,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                   }`}
                 >
                   <RightViewIcon view={view} />
-                  {showQueueAlert && (
-                    <span
-                      className={`pointer-events-none absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full ${
-                        localMedia?.errorMsg ? "bg-rose-500" : "bg-amber-500"
-                      }`}
-                    />
-                  )}
-                  {isRadioDotLive && (
-                    <span className="pointer-events-none absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
-                  )}
-                  {isLocalDotLive && (
-                    <span className="pointer-events-none absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  )}
                 </button>
               );
             })}
@@ -920,6 +859,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           </div>
         </div>
 
+        <EtchedDivider orientation="vertical" className="my-2.5" />
+
         {/* COLONNA DESTRA: Karaoke / Coda locale / Web Radio */}
         <div className={`min-w-0 min-h-0 h-full ${rightView === "lyrics" ? "" : "py-1.5 pl-0.5 pr-1"}`}>
           {rightView === "radio" ? (
@@ -970,7 +911,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
               lyricsOffsetMs={lyricsOffsetMs}
               karaokeHighlightMode={karaokeHighlightMode}
               karaokeFontSize={karaokeFontSize}
-              dynamicMediaBackground={dynamicMediaBackground}
               hasKaraokeTarget={
                 showLocalInPlayer
                   ? Boolean(activeMediaForColumn)
@@ -998,8 +938,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                   ? onRetryRadioLyrics
                   : onRetryLyrics
               }
-              hideAmbientBackdrop
-              transparentSurface
             />
           )}
         </div>

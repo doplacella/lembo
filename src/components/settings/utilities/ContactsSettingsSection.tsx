@@ -1,4 +1,5 @@
 import React from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
@@ -31,9 +32,6 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-lg font-bold">Contatti</h1>
-          <p className="text-xs opacity-65">
-            Griglia preferiti da Google Contacts con ricerca e riordino tramite trascinamento a sinistra, e notifiche WhatsApp a destra.
-          </p>
         </div>
       </div>
 
@@ -89,7 +87,8 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
             </div>
           )}
 
-        <div className="grid grid-cols-1 gap-3 border-t border-zinc-200 pt-3 sm:grid-cols-2 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="grid grid-cols-1 gap-3 pt-3 sm:grid-cols-2">
           <div>
             <div className="mb-1.5 text-xs font-semibold">
               Colonne griglia preferiti
@@ -157,7 +156,8 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
           </div>
         </div>
 
-        <div className="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="space-y-2 pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-xs font-semibold">
@@ -219,7 +219,8 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
             )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
               Mostra foto profilo
@@ -239,7 +240,8 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
           </button>
         </div>
 
-        <div className="flex items-center justify-end border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-end pt-3">
           <button
             type="button"
             onClick={() =>
@@ -263,7 +265,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
             Notifiche WhatsApp (Sezione Destra)
           </h2>
           <p className="text-[11px] opacity-60">
-            Intercetta le notifiche di WhatsApp Desktop e Web da Windows nella colonna destra del widget Contatti.
+            Notifiche di WhatsApp Desktop e Web.
           </p>
         </div>
         <div>
@@ -288,7 +290,8 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
               Mostra anteprima testo del messaggio
@@ -310,7 +313,8 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
           <div className="text-[11px] opacity-70">
             {whatsapp.unreadCount > 0
               ? `${whatsapp.unreadCount} messaggi non letti rilevati`

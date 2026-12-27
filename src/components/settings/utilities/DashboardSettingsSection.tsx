@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { EtchedDivider } from "../../ui/EtchedDivider";
 import { invoke } from "@tauri-apps/api/core";
 import type {
   CustomLauncherItem,
@@ -211,9 +212,6 @@ export const DashboardSettingsSection: React.FC<{
     <div className="w-full space-y-5">
       <div>
         <h1 className="text-lg font-bold">Dashboard</h1>
-        <p className="text-xs opacity-65">
-          Panoramica bento con prossime riunioni, To-Do, meteo, Day Progress, messaggi, Launcher a ventaglio (fino a 16 app, file e cartelle) e colonna verticale di 4 toggle rapidi.
-        </p>
       </div>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
@@ -221,9 +219,6 @@ export const DashboardSettingsSection: React.FC<{
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
             Profilo Contesto Attivo
           </h2>
-          <p className="text-[11px] opacity-60">
-            Modifica la priorità dei To-Do e la fascia oraria di Day Progress mostrata nella Dashboard.
-          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -266,9 +261,6 @@ export const DashboardSettingsSection: React.FC<{
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
             Fasce Orarie Day Progress
           </h2>
-          <p className="text-[11px] opacity-60">
-            Intervallo giornaliero mostrato nella barra di avanzamento della Dashboard per ciascun profilo.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -327,7 +319,7 @@ export const DashboardSettingsSection: React.FC<{
               Launcher Rapido · Icone Sovrapposte ({customItems.length}/{MAX_CUSTOM_LAUNCHER_ITEMS})
             </h2>
             <p className="text-[11px] opacity-60">
-              Fino a 16 icone reali Windows su una sola riga a ventaglio (oltre 8 scorre come carosello con la rotella del mouse).
+              Fino a 16 collegamenti su riga singola (carosello oltre 8).
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -466,7 +458,8 @@ export const DashboardSettingsSection: React.FC<{
         )}
 
         {/* App installate rilevate automaticamente sul PC */}
-        <div className="space-y-2 border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
+        <EtchedDivider />
+        <div className="space-y-2 pt-3.5">
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-xs font-semibold">

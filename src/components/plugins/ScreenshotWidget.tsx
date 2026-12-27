@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { EtchedDivider } from "../ui/EtchedDivider";
 import { motion } from "motion/react";
 import {
   ScreenshotItem,
@@ -96,10 +97,10 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="grid grid-cols-[1.6fr_1fr] items-stretch"
+      className="grid grid-cols-[1.6fr_2px_1fr] items-stretch gap-3"
     >
       {/* SEZIONE DI SINISTRA: Cover-Flow borderless ampliato + metadati & azioni su riga unica */}
-      <div className="flex min-w-0 flex-col justify-between border-r wdi-accent-divider pr-3">
+      <div className="flex min-w-0 flex-col justify-between">
         {visibleItems.length === 0 ? (
           <div className="my-auto flex flex-1 flex-col items-center justify-center rounded-xl bg-black/4 px-3 py-8 text-center dark:bg-white/5">
             <div className="text-[11px] font-semibold opacity-80">
@@ -228,7 +229,8 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
 
             {/* Barra metadati + azioni essenziali (OCR · Copia · Apri · X) */}
             {currentItem && (
-              <div className="mt-1.5 space-y-1 border-t wdi-accent-divider pt-1.5">
+              <div className="mt-1.5 space-y-1">
+                <EtchedDivider className="mb-1.5" />
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[10px] font-semibold leading-tight">
@@ -313,8 +315,10 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
         )}
       </div>
 
+      <EtchedDivider orientation="vertical" />
+
       {/* SEZIONE DI DESTRA: Azioni borderless minimali */}
-      <div className="flex min-w-0 flex-col justify-between pl-3">
+      <div className="flex min-w-0 flex-col justify-between">
         <div className="grid flex-1 grid-cols-2 gap-2">
           <button
             type="button"
