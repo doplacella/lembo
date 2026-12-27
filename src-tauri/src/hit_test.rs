@@ -3,7 +3,7 @@ use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO,
@@ -373,7 +373,9 @@ mod tests {
         assert!(is_standard_maximized_style(
             WS_MAXIMIZE_BIT | WS_CAPTION.0 | WS_THICKFRAME.0
         ));
-        assert!(is_standard_maximized_style(WS_MAXIMIZE_BIT | WS_THICKFRAME.0));
+        assert!(is_standard_maximized_style(
+            WS_MAXIMIZE_BIT | WS_THICKFRAME.0
+        ));
         assert!(is_standard_maximized_style(WS_MAXIMIZE_BIT | WS_CAPTION.0));
         // Schermo intero borderless (video/giochi/F11 senza caption né thickframe)
         assert!(!is_standard_maximized_style(0x8000_0000));
@@ -409,7 +411,12 @@ mod tests {
         };
 
         // Perdita WS_EX_TOPMOST o uscita da schermo intero -> ri-afferma sempre
-        assert!(should_reassert_topmost(false, false, shell_fg, same_tracker));
+        assert!(should_reassert_topmost(
+            false,
+            false,
+            shell_fg,
+            same_tracker
+        ));
         assert!(should_reassert_topmost(true, true, shell_fg, same_tracker));
         // Passaggio a finestra massimizzata (stesso HWND) -> ri-afferma una volta
         assert!(should_reassert_topmost(true, false, max_fg, same_tracker));
