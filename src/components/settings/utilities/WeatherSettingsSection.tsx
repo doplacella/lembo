@@ -77,7 +77,7 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
                 Città preferite rapide (max 3)
               </div>
               <div className="text-[11px] opacity-60">
-                Mostrate come pillole cliccabili nel pannello Meteo Locale.
+                Mostrate come pillole cliccabili nel pannello Meteo.
               </div>
             </div>
             <button

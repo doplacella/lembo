@@ -174,7 +174,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                     },
                     {
                       field: "clipboard" as const,
-                      desc: "Apri / chiudi Appunti & Area di Appoggio",
+                      desc: "Apri / chiudi Clipboard",
                     },
                     {
                       field: "notes" as const,

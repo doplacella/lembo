@@ -40,7 +40,7 @@ export function normalizeWheelDeltaY(e: React.WheelEvent): number {
 
 export function getPluginTabWidth(
   _pluginId: PluginId,
-  _mediaPrefs: Pick<MediaPreferences, "showLyrics" | "showRadio">,
+  _mediaPrefs: Pick<MediaPreferences, "showRadio">,
   maxInnerWidth?: number
 ): number {
   const baseWidth = UNIFIED_PANEL_WIDTH;

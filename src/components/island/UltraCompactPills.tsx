@@ -52,7 +52,7 @@ export const UltraPrivacyPill: React.FC<{
         meetings.micInUse
           ? `Microfono ${meetings.micMuted ? "muto" : "attivo"} (${meetings.micApps.join(", ")})`
           : ""
-      } · Clicca per aprire Riunioni & Privacy (Shift+Clic per mute)`}
+      } · Clicca per aprire Riunioni (Shift+Clic per mute)`}
       className="mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full bg-black/8 px-1.5 transition hover:bg-black/15 dark:bg-white/10 dark:hover:bg-white/20 cursor-pointer"
     >
       {meetings.micInUse && (

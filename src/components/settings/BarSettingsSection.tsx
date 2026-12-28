@@ -1,6 +1,6 @@
 import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
-import { SidebarStaticPluginIcon, ToggleSwitch } from "./shared";
+import { ToggleSwitch } from "./shared";
 import type { SettingsSectionsContext } from "./context";
 
 export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
@@ -8,11 +8,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
     activeSection,
     plugins,
     activeWidgetsCount,
-    enableAllPlugins,
     resetPluginOrder,
-    draggingTileId,
-    tileRefs,
-    tileDragSessionRef,
     settings,
     selectMonitor,
     setHideInFullscreen,
@@ -31,113 +27,24 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
               </span>
             </div>
 
-            {/* Card Ordine e Visibilità Icone */}
+            {/* Card Ordine Icone */}
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
                     Modifica ordine
                   </h2>
                   <p className="text-[11px] opacity-60">
-                    Trascina le tile per riordinare.
+                    Trascina le icone sulla barra superiore per riordinare.
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  {activeWidgetsCount < plugins.length && (
-                    <button
-                      type="button"
-                      onClick={enableAllPlugins}
-                      className="rounded-lg wdi-accent-chip wdi-accent-chip-hover px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer"
-                    >
-                      Attiva tutti
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={resetPluginOrder}
-                    className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold opacity-80 transition hover:bg-zinc-100 hover:opacity-100 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    Ripristina ordine
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                {plugins.map((plugin) => {
-                  const isDragging = draggingTileId === plugin.id;
-                  return (
-                    <div
-                      key={plugin.id}
-                      ref={(el) => {
-                        tileRefs.current[plugin.id] = el;
-                      }}
-                      onPointerDown={(e) => {
-                        if (e.button !== 0) return;
-                        if ((e.target as HTMLElement).closest("button")) return;
-                        e.preventDefault();
-                        tileDragSessionRef.current = {
-                          id: plugin.id,
-                          startX: e.clientX,
-                          startY: e.clientY,
-                          activated: false,
-                          didReorder: false,
-                        };
-                      }}
-                      style={
-                        isDragging
-                          ? {
-                              borderColor: "var(--wdi-accent)",
-                              boxShadow: "0 0 0 2px var(--wdi-accent-soft)",
-                            }
-                          : undefined
-                      }
-                      title={`${plugin.label} · Trascina per riordinare`}
-                      className={`group flex min-h-10.5 select-none touch-none items-center gap-2 rounded-xl border px-2 py-1.5 transition ${
-                        isDragging
-                          ? "z-20 scale-102 bg-white shadow-md dark:bg-zinc-800 cursor-grabbing"
-                          : plugin.enabled
-                          ? "border-zinc-200/90 bg-zinc-50/80 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-800/70 cursor-grab"
-                          : "border-zinc-200/60 bg-zinc-100/50 hover:bg-zinc-100/80 dark:border-zinc-800/60 dark:bg-zinc-950/30 dark:hover:bg-zinc-900/50 cursor-grab"
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="shrink-0 text-[10px] leading-none opacity-30 transition group-hover:opacity-60"
-                      >
-                        ⋮⋮
-                      </span>
-
-                      <div
-                        style={
-                          plugin.enabled
-                            ? {
-                                backgroundColor: "var(--wdi-accent-soft)",
-                                color: "var(--wdi-accent)",
-                              }
-                            : undefined
-                        }
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition ${
-                          plugin.enabled
-                            ? "opacity-100"
-                            : "bg-zinc-200/70 text-zinc-500 opacity-50 dark:bg-zinc-800 dark:text-zinc-400"
-                        }`}
-                      >
-                        <SidebarStaticPluginIcon
-                          id={plugin.id}
-                          className="h-4 w-4 shrink-0 text-current"
-                        />
-                      </div>
-
-                      <span
-                        className={`min-w-0 flex-1 truncate text-[12px] font-semibold leading-tight transition ${
-                          plugin.enabled ? "opacity-95" : "opacity-45"
-                        }`}
-                      >
-                        {plugin.label}
-                      </span>
-                    </div>
-                  );
-                })}
+                <button
+                  type="button"
+                  onClick={resetPluginOrder}
+                  className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold opacity-80 transition hover:bg-zinc-100 hover:opacity-100 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  Ripristina ordine
+                </button>
               </div>
             </section>
 

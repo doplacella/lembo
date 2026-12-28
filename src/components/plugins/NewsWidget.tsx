@@ -174,8 +174,8 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
           <button
             type="button"
             onClick={onOpenSettings}
-            title="Configura fonti News & GR"
-            aria-label="Configura fonti News & GR"
+            title="Configura fonti News"
+            aria-label="Configura fonti News"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/5 opacity-75 transition wdi-accent-row-hover hover:opacity-100 dark:bg-white/8 cursor-pointer"
           >
             <svg
@@ -254,7 +254,7 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
               {isLoading
                 ? "Lettura feed ANSA, Sky TG24 e Rai News"
                 : enabledFeeds.length === 0
-                ? "Attiva almeno una fonte in Impostazioni → News & GR."
+                ? "Attiva almeno una fonte in Impostazioni → News."
                 : "Premi aggiorna per ricaricare i feed."}
             </div>
           </div>

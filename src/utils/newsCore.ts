@@ -271,7 +271,7 @@ export function isSquarePhotoLogoUrl(rawUrl: string): boolean {
 }
 
 /**
- * Risolve in ordine di priorità i loghi/copertine reali per una tile News & GR:
+ * Risolve in ordine di priorità i loghi/copertine reali per una tile News:
  * 1. Copertina ufficiale `<itunes:image>` / `<image>` del feed podcast (GR/Sky/ANSA);
  * 2. `iconUrl` già associato alla stessa stazione in Web Radio;
  * 3. Cache locale `TVITALIA` tramite percorsi espliciti (priorità `RDL/` su `TVL/`)

@@ -297,7 +297,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                             e.stopPropagation();
                             onAddToShelf(file.filePath);
                           }}
-                          title="Aggiungi in Appunti & Area di Appoggio"
+                          title="Aggiungi in Clipboard"
                           className="rounded px-1 py-0.5 text-[10px] font-bold wdi-accent-text wdi-accent-soft-hover opacity-0 transition group-hover:opacity-90 hover:opacity-100! cursor-pointer"
                         >
                           +

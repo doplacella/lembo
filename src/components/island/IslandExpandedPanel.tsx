@@ -1,5 +1,6 @@
 import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
+import { PanelErrorBoundary } from "../ui/PanelErrorBoundary";
 import { motion } from "motion/react";
 import type { PluginId } from "../../types/plugins";
 import type { getContentMotionProps } from "../../utils/motionPresets";
@@ -80,6 +81,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
     >
       <EtchedDivider className="mb-2" />
 
+      <PanelErrorBoundary panelName={activePlugin} resetKey={activePlugin}>
       {activePlugin === "dashboard" && <DashboardExpandedCard {...dashboardProps} />}
       {activePlugin === "media" && <MediaExpandedCard {...mediaProps} />}
       {activePlugin === "spotlight" && <SpotlightExpandedCard {...spotlightProps} />}
@@ -98,6 +100,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
       {activePlugin === "quickactions" && <QuickActionsExpandedCard {...quickActionsProps} />}
       {activePlugin === "sysmon" && <SystemTelemetryExpandedCard {...telemetryProps} />}
       {activePlugin === "support" && <FeedbackSupportExpandedCard {...supportProps} />}
+      </PanelErrorBoundary>
     </motion.div>
   );
 };

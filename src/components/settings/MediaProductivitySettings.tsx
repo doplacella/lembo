@@ -54,29 +54,8 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
           <div className="w-full space-y-5">
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-semibold">
-                    Mostra palco Karaoke nella linguetta
-                  </div>
-                  <div className="text-[11px] opacity-60">
-                    Affianca ai controlli del brano il palco testi sincronizzati a 5 righe con scorrimento fluido.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateMediaPrefs({ showLyrics: !mediaPrefs.showLyrics });
-                  }}
-                  className="cursor-pointer"
-                >
-                  <ToggleSwitch checked={mediaPrefs.showLyrics} />
-                </button>
-              </div>
-
-              <EtchedDivider />
-              <div className="flex items-center justify-between gap-3 pt-3">
                 <span className="text-[11px] opacity-65">
-                  La visibilità della pillola Media in Ultra-compatta si gestisce nella sezione <span className="font-semibold">Pillole Ultra-compatta</span>.
+                  La visibilità della pillola Media in Ultra-compatta si gestisce nella sezione <span className="font-semibold">Pillole</span>.
                 </span>
                 <button
                   type="button"
@@ -350,7 +329,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[11px] opacity-65">
-                  La pillola LED privacy in modalità Ultra-compatta si attiva o disattiva nella sezione <span className="font-semibold">Pillole Ultra-compatta</span>.
+                  La pillola LED privacy in modalità Ultra-compatta si attiva o disattiva nella sezione <span className="font-semibold">Pillole</span>.
                 </span>
                 <button
                   type="button"

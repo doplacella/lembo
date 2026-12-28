@@ -327,7 +327,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
             <button
               type="button"
               onClick={() => onOpenPlugin("weather")}
-              title={`Apri Meteo Locale (${weather.city})`}
+              title={`Apri Meteo (${weather.city})`}
               className="flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums transition wdi-accent-row-hover cursor-pointer"
             >
               <WeatherConditionGraphic
@@ -344,8 +344,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
           <button
             type="button"
             onClick={() => onOpenPlugin("spotlight")}
-            title="Apri Ricerca Spotlight"
-            aria-label="Apri Ricerca Spotlight"
+            title="Apri Spotlight"
+            aria-label="Apri Spotlight"
             className="flex h-6 w-6 items-center justify-center rounded-full opacity-75 transition wdi-accent-row-hover hover:opacity-100 cursor-pointer"
           >
             <svg

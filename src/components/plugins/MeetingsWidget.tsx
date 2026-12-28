@@ -135,7 +135,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
-            Riunioni & Privacy
+            Riunioni
           </span>
           {(meetings.micInUse || meetings.cameraInUse) && (
             <span className="flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-bold text-amber-700 dark:text-amber-300">

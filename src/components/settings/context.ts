@@ -26,7 +26,6 @@ import type {
   NotesPreferences,
   NotesStatePayload,
   PluginConfig,
-  PluginId,
   PomodoroPreferences,
   QuickActionsPayload,
   QuickActionsPreferences,
@@ -52,17 +51,7 @@ export interface SettingsSectionsContext {
   selectedPluginObj: PluginConfig | null;
   plugins: PluginConfig[];
   activeWidgetsCount: number;
-  enableAllPlugins: () => void;
   resetPluginOrder: () => void;
-  draggingTileId: PluginId | null;
-  tileRefs: React.MutableRefObject<Partial<Record<PluginId, HTMLDivElement | null>>>;
-  tileDragSessionRef: React.MutableRefObject<{
-    id: PluginId;
-    startX: number;
-    startY: number;
-    activated: boolean;
-    didReorder: boolean;
-  } | null>;
   settings: SystemSettingsPayload;
   selectMonitor: (id: string) => void;
   setHideInFullscreen: (enabled: boolean) => void;

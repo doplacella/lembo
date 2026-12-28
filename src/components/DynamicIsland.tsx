@@ -1411,9 +1411,7 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const getTabWidth = (pluginId: PluginId): number =>
     getPluginTabWidth(
       pluginId,
-      pluginId === "media"
-        ? { ...mediaPrefs, showLyrics: true, showRadio: true }
-        : mediaPrefs,
+      mediaPrefs,
       Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8)
     );
 
@@ -2205,9 +2203,9 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                       ? battery.hasBattery
                         ? `${plugin.label} · Bat ${battery.percent}%${
                             battery.isCharging ? "⚡" : ""
-                          } (trascina per riordinare)`
-                        : `${plugin.label} · CA (trascina per riordinare)`
-                      : `${plugin.label} (trascina per riordinare)`
+                          }`
+                        : `${plugin.label} · CA`
+                      : plugin.label
                   }
                   aria-label={plugin.label}
                   onPointerDown={(e) => {

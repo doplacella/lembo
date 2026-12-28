@@ -104,7 +104,6 @@ import { useScreenshots } from "../hooks/useScreenshots";
 import { useClipboard } from "../hooks/useClipboard";
 import { useNetwork } from "../hooks/useNetwork";
 import { useNotes } from "../hooks/useNotes";
-import { useSettingsTileReorder } from "../hooks/useSettingsTileReorder";
 import { AboutSection } from "./AboutSection";
 import { AppBrandIcon } from "./AppBrandIcon";
 import { GuideSection } from "./GuideSection";
@@ -151,12 +150,6 @@ export const SettingsWindow: React.FC = () => {
   const [filesSubmenu, setFilesSubmenu] = useState<"local" | "drive">("local");
   const [previewExpanded, setPreviewExpanded] = useState<boolean>(false);
   const [plugins, setPlugins] = useState<PluginConfig[]>(loadSavedPlugins);
-  const { draggingTileId, tileRefs, tileDragSessionRef } =
-    useSettingsTileReorder({
-      plugins,
-      onSetPlugins: setPlugins,
-      onSavePlugins: savePluginsList,
-    });
 
   const { effectiveTheme, osTheme, appearance, updateAppearance } =
     useWindowsTheme();
@@ -383,9 +376,7 @@ export const SettingsWindow: React.FC = () => {
 
     let unlistenPrefs: (() => void) | undefined;
     listen("settings:prefs-updated", () => {
-      if (!tileDragSessionRef.current?.activated) {
-        setPlugins(loadSavedPlugins());
-      }
+      setPlugins(loadSavedPlugins());
       setCompactPrefs(
         loadSavedJson(
           COMPACT_INDICATORS_PREFS_KEY,
@@ -441,12 +432,6 @@ export const SettingsWindow: React.FC = () => {
     const next = plugins.map((p) =>
       p.id === id ? { ...p, enabled: !p.enabled } : p
     );
-    setPlugins(next);
-    savePluginsList(next);
-  };
-
-  const enableAllPlugins = () => {
-    const next = plugins.map((p) => ({ ...p, enabled: true }));
     setPlugins(next);
     savePluginsList(next);
   };
@@ -948,11 +933,7 @@ export const SettingsWindow: React.FC = () => {
     selectedPluginObj,
     plugins,
     activeWidgetsCount,
-    enableAllPlugins,
     resetPluginOrder,
-    draggingTileId,
-    tileRefs,
-    tileDragSessionRef,
     settings,
     selectMonitor,
     setHideInFullscreen,

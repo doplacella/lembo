@@ -20,7 +20,7 @@ export const SpotlightSettingsSection: React.FC<{ ctx: SettingsSectionsContext }
               Scorciatoia globale di apertura rapida
             </div>
             <div className="text-[11px] opacity-60">
-              Richiama Spotlight da qualsiasi finestra Windows (personalizzabile in Automazioni & Scorciatoie).
+              Richiama Spotlight da qualsiasi finestra Windows (personalizzabile in Automazioni e Scorciatoie).
             </div>
           </div>
           <kbd className="rounded-lg border border-zinc-300 bg-zinc-50 px-2.5 py-1 font-mono text-xs font-bold dark:border-zinc-700 dark:bg-zinc-800">
