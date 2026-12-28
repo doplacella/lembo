@@ -9,7 +9,6 @@ import {
   RadioBrowserCatalogCacheInfo,
   RadioBrowserCatalogItem,
   RadioBrowserSearchPayload,
-  RadioNowPlayingPayload,
   RadioStreamMatch,
   TvItaliaIconsCache,
   WebRadioPreferences,
@@ -20,7 +19,6 @@ import {
   buildStationFromCatalogItem,
   buildWaterfallCandidateQueue,
   enqueueFallbackUrlsHttpsFirst,
-  isLoopbackStreamUrl,
   loadWebRadioPrefs,
   mergeBackgroundRadioUrls,
   prioritizeStreamUrlsHttpsFirst,
@@ -29,110 +27,34 @@ import {
   WEBRADIO_PREFS_KEY,
 } from "../utils/webRadio";
 import {
-  concatUint8,
   describeMediaError,
   describePlayError,
-  extractAlignedMp3Chunk,
-  findFirstMp3SyncOffset,
   isAbortError,
   isMp3ContentType,
-  toExactArrayBuffer,
 } from "../utils/mp3FrameCore";
+import {
+  AUTO_RECONNECT_DELAY_MS,
+  DATA_READY_TO_PLAY_MS,
+  DIRECT_WATCHDOG_MS,
+  EMPTY_RADIO_LYRICS,
+  HlsRedirectInfo,
+  MAX_STREAM_AUTO_RECONNECTS,
+  PROXY_WATCHDOG_MS,
+  RadioNowPlayingExtended,
+  RadioProxyUrls,
+  RadioStreamHlsEvent,
+  RadioStreamProbeResult,
+  STABLE_PLAYBACK_RESET_MS,
+  WAITING_RECOVERY_MS,
+  getMp3CodecProbeSummary,
+  isLoopbackUrl,
+  isPlainHttpStreamUrl,
+} from "./radio/radioTypes";
+import { startHlsStream } from "./radio/hlsStreamRunner";
+import { runWebAudioMp3Pipeline } from "./radio/mp3WebAudioPipeline";
+import { runMseMp3Pipeline } from "./radio/mp3MsePipeline";
+import { useRadioMediaSession } from "./radio/useRadioMediaSession";
 
-interface RadioProxyUrls {
-  streamProxyUrl: string;
-  hlsProxyUrl: string;
-}
-
-interface RadioStreamHlsEvent {
-  stationId: string;
-  rawUrl: string;
-  finalUrl: string;
-  hlsProxyUrl: string;
-}
-
-interface HlsRedirectInfo {
-  finalUrl: string;
-  hlsProxyUrl: string;
-}
-
-interface RadioNowPlayingExtended extends RadioNowPlayingPayload {
-  album?: string | null;
-  durationSec?: number | null;
-}
-
-interface RadioStreamProbeResult {
-  ok: boolean;
-  status: number | null;
-  contentType: string | null;
-  finalUrl: string | null;
-  isHls: boolean;
-  error: string | null;
-}
-
-const PROXY_WATCHDOG_MS = 10_000;
-const DIRECT_WATCHDOG_MS = 6_000;
-const HLS_WATCHDOG_MS = 15_000;
-const DATA_READY_TO_PLAY_MS = 5_000;
-const MSE_WATCHDOG_MS = 6_000;
-const WEBAUDIO_FIRST_BUFFER_BYTES = 16_384;
-const WEBAUDIO_STEADY_BUFFER_BYTES = 24_576;
-const WEBAUDIO_WATCHDOG_MS = 7_000;
-const MSE_MAX_BUFFER_AHEAD_KEEP_SEC = 15;
-const MSE_TRIM_TRIGGER_SEC = 28;
-const WAITING_RECOVERY_MS = 10_000;
-const STABLE_PLAYBACK_RESET_MS = 15_000;
-const AUTO_RECONNECT_DELAY_MS = 600;
-const MAX_STREAM_AUTO_RECONNECTS = 2;
-
-function getMp3CodecProbeSummary(): string {
-  try {
-    const a = document.createElement("audio");
-    const cp = a.canPlayType("audio/mpeg") || "no";
-    const mse =
-      typeof MediaSource !== "undefined" &&
-      typeof MediaSource.isTypeSupported === "function" &&
-      MediaSource.isTypeSupported("audio/mpeg")
-        ? "yes"
-        : "no";
-    return `canPlay=${cp}, mse=${mse}`;
-  } catch {
-    return "probe=n/d";
-  }
-}
-
-const isLoopbackUrl = isLoopbackStreamUrl;
-
-function isPlainHttpStreamUrl(url: string): boolean {
-  const clean = url.trim();
-  return /^http:\/\//i.test(clean) && !isLoopbackUrl(clean);
-}
-
-type HlsConstructor = typeof Hls;
-
-let hlsModulePromise: Promise<HlsConstructor> | null = null;
-
-function loadHlsConstructor(): Promise<HlsConstructor> {
-  if (!hlsModulePromise) {
-    hlsModulePromise = import("hls.js")
-      .then((mod) => mod.default)
-      .catch((err) => {
-        // Consente un nuovo tentativo successivo se il caricamento del chunk fallisce
-        hlsModulePromise = null;
-        throw err;
-      });
-  }
-  return hlsModulePromise;
-}
-
-const EMPTY_RADIO_LYRICS: LyricsPayload = {
-  trackKey: "",
-  status: "idle",
-  instrumental: false,
-  sourceTitle: null,
-  sourceArtist: null,
-  lines: [],
-};
 
 export function useWebRadio(options?: { enableAudio?: boolean }) {
   const enableAudio = options?.enableAudio ?? true;
@@ -1188,617 +1110,114 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
       token: number,
       viaProxy: boolean
     ) => {
-      if (token !== attemptTokenRef.current) return;
-      const seq = ++playbackSeqRef.current;
-      const lowRaw = rawUrl.toLowerCase();
-      if (viaProxy) {
-        triedProxyForUrlRef.current.add(lowRaw);
-      } else {
-        triedDirectForUrlRef.current.add(lowRaw);
-      }
-      clearConnectTimer();
-      teardownAudioInstance();
-      const audio = ensureAudioElement();
-      setErrorMsg(null);
-      setActiveStationId(stationId);
-      setActiveStreamUrl(rawUrl);
-      setIsBuffering(true);
-      currentAttemptUrlRef.current = rawUrl;
-      activePlaybackUrlRef.current = hlsUrl;
-      usingProxyRef.current = viaProxy;
-      switchingCandidateRef.current = true;
-      lastFailureDetailRef.current = "";
-      audio.volume = 1.0;
-
-      connectTimerRef.current = window.setTimeout(() => {
-        if (token !== attemptTokenRef.current || seq !== playbackSeqRef.current) {
-          return;
-        }
-        if (!lastFailureDetailRef.current) {
-          lastFailureDetailRef.current = `HLS: timeout dopo 15s (n=${audio.networkState}, r=${audio.readyState})`;
-        }
-        onAttemptFailureRef.current(rawUrl, seq);
-      }, HLS_WATCHDOG_MS);
-
-      const triggerPlay = () => {
-        audio.play().catch((err: unknown) => {
-          if (token !== attemptTokenRef.current || seq !== playbackSeqRef.current) {
-            return;
-          }
-          if (isAbortError(err)) return;
-          lastFailureDetailRef.current = describePlayError(err);
-          onAttemptFailureRef.current(rawUrl, seq);
-        });
-      };
-
-      hlsLoadingRef.current = true;
-      void loadHlsConstructor()
-        .then((HlsCtor) => {
-          if (
-            token !== attemptTokenRef.current ||
-            seq !== playbackSeqRef.current ||
-            audioRef.current !== audio
-          ) {
-            return;
-          }
-          hlsLoadingRef.current = false;
-
-          if (HlsCtor.isSupported()) {
-            // enableWorker: false e lowLatencyMode: false evitano blocchi su WebView2 con stream radio AAC/MP3
-            const hls = new HlsCtor({
-              enableWorker: false,
-              lowLatencyMode: false,
-              backBufferLength: 30,
-            });
-            let recoveredMediaOnce = false;
-            let recoveredNetworkOnce = false;
-            hlsRef.current = hls;
-            hls.on(HlsCtor.Events.MANIFEST_PARSED, () => {
-              if (
-                token !== attemptTokenRef.current ||
-                seq !== playbackSeqRef.current ||
-                hlsRef.current !== hls
-              ) {
-                return;
-              }
-              triggerPlay();
-            });
-            hls.on(HlsCtor.Events.ERROR, (_evt, data) => {
-              if (
-                token !== attemptTokenRef.current ||
-                seq !== playbackSeqRef.current ||
-                hlsRef.current !== hls
-              ) {
-                return;
-              }
-              if (data.fatal) {
-                if (data.type === HlsCtor.ErrorTypes.NETWORK_ERROR && !recoveredNetworkOnce) {
-                  recoveredNetworkOnce = true;
-                  try {
-                    hls.startLoad();
-                    return;
-                  } catch {
-                    // Fallback standard al prossimo tentativo
-                  }
-                }
-                if (data.type === HlsCtor.ErrorTypes.MEDIA_ERROR && !recoveredMediaOnce) {
-                  recoveredMediaOnce = true;
-                  try {
-                    hls.recoverMediaError();
-                    return;
-                  } catch {
-                    // Fallback standard al prossimo tentativo
-                  }
-                }
-                const httpCode = data.response?.code;
-                const detail = data.details ? String(data.details) : String(data.type);
-                lastFailureDetailRef.current = httpCode
-                  ? `HLS HTTP ${httpCode} (${detail})`
-                  : `HLS ${detail}`;
-                onAttemptFailureRef.current(rawUrl, seq);
-              }
-            });
-            hls.loadSource(hlsUrl);
-            hls.attachMedia(audio);
-            return;
-          }
-
-          if (audio.canPlayType("application/vnd.apple.mpegurl")) {
-            audio.src = hlsUrl;
-            triggerPlay();
-            return;
-          }
-
-          onAttemptFailureRef.current(rawUrl, seq);
-        })
-        .catch((err: unknown) => {
-          if (
-            token !== attemptTokenRef.current ||
-            seq !== playbackSeqRef.current ||
-            audioRef.current !== audio
-          ) {
-            return;
-          }
-          hlsLoadingRef.current = false;
-          if (audio.canPlayType("application/vnd.apple.mpegurl")) {
-            audio.src = hlsUrl;
-            triggerPlay();
-            return;
-          }
-          lastFailureDetailRef.current = `HLS load: ${describePlayError(err)}`;
-          onAttemptFailureRef.current(rawUrl, seq);
-        });
+      startHlsStream({
+        stationId,
+        rawUrl,
+        hlsUrl,
+        token,
+        viaProxy,
+        attemptTokenRef,
+        playbackSeqRef,
+        triedProxyForUrlRef,
+        triedDirectForUrlRef,
+        audioRef,
+        hlsRef,
+        hlsLoadingRef,
+        currentAttemptUrlRef,
+        activePlaybackUrlRef,
+        usingProxyRef,
+        switchingCandidateRef,
+        lastFailureDetailRef,
+        connectTimerRef,
+        onAttemptFailureRef,
+        clearConnectTimer,
+        teardownAudioInstance,
+        ensureAudioElement,
+        setErrorMsg,
+        setActiveStationId,
+        setActiveStreamUrl,
+        setIsBuffering,
+      });
     },
     [clearConnectTimer, ensureAudioElement, teardownAudioInstance]
   );
   startHlsOnUrlRef.current = startHlsOnUrl;
 
   const runWebAudioMp3Stream = useCallback(
-    async (
+    (
       rawUrl: string,
       playbackUrl: string,
       token: number,
       seq: number,
       existingReader: ReadableStreamDefaultReader<Uint8Array> | null,
       abortCtrl: AbortController
-    ): Promise<boolean> => {
-      const AudioCtxCtor =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtxCtor) {
-        lastFailureDetailRef.current = "WebAudio: AudioContext non disponibile";
-        return false;
-      }
-
-      let reader = existingReader;
-      if (!reader) {
-        const resp = await fetch(playbackUrl, {
-          signal: abortCtrl.signal,
-          cache: "no-store",
-        });
-        if (!resp.ok || !resp.body) {
-          lastFailureDetailRef.current = `WebAudio: HTTP ${resp.status}`;
-          return false;
-        }
-        reader = resp.body.getReader();
-      }
-
-      const ctx = new AudioCtxCtor();
-      webAudioCtxRef.current = ctx;
-      webAudioActiveRef.current = true;
-      const gain = ctx.createGain();
-      gain.gain.value = 1.0;
-      gain.connect(ctx.destination);
-      void ctx.resume().catch(() => {});
-
-      const isActive = () =>
-        token === attemptTokenRef.current &&
-        seq === playbackSeqRef.current &&
-        webAudioCtxRef.current === ctx &&
-        !abortCtrl.signal.aborted;
-
-      let acc = new Uint8Array(0);
-      let startedPlayback = false;
-      let nextStartTime = 0;
-      let watchdogTimer: number | null = window.setTimeout(() => {
-        if (!isActive() || startedPlayback) return;
-        lastFailureDetailRef.current = "WebAudio: timeout decodifica MP3 dopo 7s";
-        abortCtrl.abort();
-      }, WEBAUDIO_WATCHDOG_MS);
-
-      const clearWaTimer = () => {
-        if (watchdogTimer !== null) {
-          window.clearTimeout(watchdogTimer);
-          watchdogTimer = null;
-        }
-      };
-
-      try {
-        while (isActive()) {
-          const { done, value } = await reader.read();
-          if (!isActive()) break;
-          if (done) {
-            if (startedPlayback) {
-              console.info("[WebRadio] WebAudio EOF", {
-                url: rawUrl,
-                finite: isFiniteResponseRef.current,
-              });
-              if (isFinitePlaybackRef.current) {
-                clearConnectTimer();
-                clearRecoveryTimers();
-                hasConfirmedPlayingRef.current = false;
-                setIsPlaying(false);
-                setIsBuffering(false);
-                setErrorMsg(null);
-                return true;
-              }
-              if (isFiniteResponseRef.current) {
-                hasConfirmedPlayingRef.current = false;
-                lastFailureDetailRef.current = "WebAudio: file audio finito (non live)";
-              } else {
-                lastFailureDetailRef.current = "WebAudio: flusso interrotto dal server";
-              }
-              onAttemptFailureRef.current(rawUrl, seq);
-              return true;
-            }
-            lastFailureDetailRef.current = "WebAudio: stream chiuso prima della decodifica";
-            return false;
-          }
-          if (!value || value.byteLength === 0) continue;
-          acc = concatUint8(acc, value);
-
-          const minBytes = startedPlayback
-            ? WEBAUDIO_STEADY_BUFFER_BYTES
-            : WEBAUDIO_FIRST_BUFFER_BYTES;
-
-          while (isActive()) {
-            const extracted = extractAlignedMp3Chunk(acc, minBytes);
-            if (!extracted) break;
-            acc = extracted.rest;
-
-            const audioBuf = await ctx.decodeAudioData(
-              toExactArrayBuffer(extracted.chunk)
-            );
-            if (!isActive()) break;
-
-            const srcNode = ctx.createBufferSource();
-            srcNode.buffer = audioBuf;
-            srcNode.connect(gain);
-            const now = ctx.currentTime;
-            if (nextStartTime < now + 0.04) {
-              nextStartTime = now + (startedPlayback ? 0.04 : 0.08);
-            }
-            webAudioNodesRef.current.add(srcNode);
-            srcNode.onended = () => {
-              webAudioNodesRef.current.delete(srcNode);
-              try {
-                srcNode.disconnect();
-              } catch {
-                // Ignora errori cleanup nodo
-              }
-            };
-            srcNode.start(nextStartTime);
-            nextStartTime += audioBuf.duration;
-
-            if (!startedPlayback) {
-              startedPlayback = true;
-              clearWaTimer();
-              clearConnectTimer();
-              clearRecoveryTimers();
-              hasConfirmedPlayingRef.current = true;
-              switchingCandidateRef.current = false;
-              waitingForBgLookupRef.current = false;
-              lastMediaErrorCodeRef.current = undefined;
-              lastFailureDetailRef.current = "";
-              failureTrailRef.current = [];
-              setIsBuffering(false);
-              setIsPlaying(true);
-              setErrorMsg(null);
-              if (stablePlaybackTimerRef.current !== null) {
-                window.clearTimeout(stablePlaybackTimerRef.current);
-              }
-              stablePlaybackTimerRef.current = window.setTimeout(() => {
-                stablePlaybackTimerRef.current = null;
-                if (isActive()) {
-                  autoReconnectCountRef.current = 0;
-                }
-              }, STABLE_PLAYBACK_RESET_MS);
-            }
-          }
-        }
-        return startedPlayback;
-      } catch (err: unknown) {
-        if (err instanceof DOMException && err.name === "AbortError") {
-          return startedPlayback;
-        }
-        const desc = describePlayError(err);
-        console.warn("[WebRadio] WebAudio error:", desc, { url: rawUrl, startedPlayback });
-        lastFailureDetailRef.current = `WebAudio: ${desc}`;
-        if (startedPlayback && token === attemptTokenRef.current && seq === playbackSeqRef.current) {
-          onAttemptFailureRef.current(rawUrl, seq);
-          return true;
-        }
-        return false;
-      } finally {
-        clearWaTimer();
-        if (webAudioCtxRef.current === ctx) {
-          for (const node of webAudioNodesRef.current) {
-            try {
-              node.stop();
-              node.disconnect();
-            } catch {
-              // Ignora errori cleanup
-            }
-          }
-          webAudioNodesRef.current.clear();
-          webAudioActiveRef.current = false;
-          webAudioCtxRef.current = null;
-          ctx.close().catch(() => {});
-        }
-      }
-    },
+    ): Promise<boolean> =>
+      runWebAudioMp3Pipeline({
+        rawUrl,
+        playbackUrl,
+        token,
+        seq,
+        existingReader,
+        abortCtrl,
+        attemptTokenRef,
+        playbackSeqRef,
+        webAudioCtxRef,
+        webAudioNodesRef,
+        webAudioActiveRef,
+        isFiniteResponseRef,
+        isFinitePlaybackRef,
+        hasConfirmedPlayingRef,
+        switchingCandidateRef,
+        waitingForBgLookupRef,
+        lastMediaErrorCodeRef,
+        lastFailureDetailRef,
+        failureTrailRef,
+        stablePlaybackTimerRef,
+        autoReconnectCountRef,
+        onAttemptFailureRef,
+        clearConnectTimer,
+        clearRecoveryTimers,
+        setIsPlaying,
+        setIsBuffering,
+        setErrorMsg,
+      }),
     [clearConnectTimer, clearRecoveryTimers]
   );
 
   const runMseMp3Stream = useCallback(
-    async (
+    (
       audio: HTMLAudioElement,
       rawUrl: string,
       token: number,
       seq: number,
       reader: ReadableStreamDefaultReader<Uint8Array>,
       abortCtrl: AbortController
-    ): Promise<boolean> => {
-      if (
-        typeof MediaSource === "undefined" ||
-        typeof MediaSource.isTypeSupported !== "function" ||
-        !MediaSource.isTypeSupported("audio/mpeg")
-      ) {
-        lastFailureDetailRef.current = "MSE: audio/mpeg non supportato";
-        return false;
-      }
-
-      const ms = new MediaSource();
-      const objUrl = URL.createObjectURL(ms);
-      const mseStartTs = Date.now();
-      mseActiveRef.current = true;
-      mseObjectUrlRef.current = objUrl;
-      mseLastChunkTsRef.current = mseStartTs;
-      activePlaybackUrlRef.current = objUrl;
-
-      const isActive = () =>
-        token === attemptTokenRef.current &&
-        seq === playbackSeqRef.current &&
-        audioRef.current === audio &&
-        mseActiveRef.current &&
-        !abortCtrl.signal.aborted;
-
-      let settled = false;
-      let startedPlayback = false;
-      let mseFailedReason = "";
-
-      const finish = (_ok: boolean, reason = "") => {
-        if (settled) return;
-        settled = true;
-        if (reason) mseFailedReason = reason;
-      };
-
-      const onAudioPlaying = () => {
-        if (!isActive()) return;
-        startedPlayback = true;
-        finish(true);
-      };
-      const onAudioError = () => {
-        if (!isActive()) return;
-        const code = audio.error?.code;
-        const reason = code ? describeMediaError(code) : "errore elemento audio MSE";
-        console.warn("[WebRadio] MSE audio error:", reason, {
-          url: rawUrl,
-          startedPlayback,
-          elapsedMs: Date.now() - mseStartTs,
-        });
-        finish(false, reason);
-        abortCtrl.abort();
-        if (startedPlayback && token === attemptTokenRef.current && seq === playbackSeqRef.current) {
-          lastFailureDetailRef.current = `MSE: ${reason}`;
-          onAttemptFailureRef.current(rawUrl, seq);
-        }
-      };
-      audio.addEventListener("playing", onAudioPlaying);
-      audio.addEventListener("error", onAudioError);
-
-      let waTimer: number | null = window.setTimeout(() => {
-        if (!isActive() || startedPlayback) return;
-        finish(false, `timeout MSE dopo 6s (n=${audio.networkState}, r=${audio.readyState})`);
-        abortCtrl.abort();
-      }, MSE_WATCHDOG_MS);
-
-      const clearMseTimer = () => {
-        if (waTimer !== null) {
-          window.clearTimeout(waTimer);
-          waTimer = null;
-        }
-      };
-
-      try {
-        await new Promise<void>((resolve, reject) => {
-          const onAbort = () => {
-            ms.removeEventListener("sourceopen", onOpen);
-            reject(new Error("sourceopen aborted"));
-          };
-          const onOpen = () => {
-            ms.removeEventListener("sourceopen", onOpen);
-            abortCtrl.signal.removeEventListener("abort", onAbort);
-            resolve();
-          };
-          ms.addEventListener("sourceopen", onOpen);
-          abortCtrl.signal.addEventListener("abort", onAbort, { once: true });
-          audio.src = objUrl;
-          audio.play().catch((err: unknown) => {
-            if (!isActive()) return;
-            if (isAbortError(err)) return;
-            finish(false, describePlayError(err));
-            abortCtrl.abort();
-          });
-        });
-
-        if (!isActive()) {
-          return false;
-        }
-
-        const sb = ms.addSourceBuffer("audio/mpeg");
-        sb.mode = "sequence";
-
-        const queue: Uint8Array[] = [];
-        let appending = false;
-        let aligned = false;
-        let alignBuf = new Uint8Array(0);
-        let readerDone = false;
-
-        const waitUpdateEnd = () =>
-          new Promise<void>((resolve) => {
-            if (!sb.updating) {
-              resolve();
-              return;
-            }
-            const onEnd = () => {
-              sb.removeEventListener("updateend", onEnd);
-              resolve();
-            };
-            sb.addEventListener("updateend", onEnd);
-          });
-
-        const pump = async () => {
-          if (appending || !isActive()) return;
-          appending = true;
-          try {
-            while (isActive() && queue.length > 0 && ms.readyState === "open") {
-              await waitUpdateEnd();
-              if (!isActive() || ms.readyState !== "open") break;
-
-              // Mantiene leggero il buffer in RAM rimuovendo i segmenti già ascoltati
-              if (sb.buffered.length > 0 && audio.currentTime > MSE_TRIM_TRIGGER_SEC) {
-                const startT = sb.buffered.start(0);
-                const removeEnd = Math.max(startT, audio.currentTime - MSE_MAX_BUFFER_AHEAD_KEEP_SEC);
-                if (removeEnd > startT + 1) {
-                  try {
-                    sb.remove(startT, removeEnd);
-                    await waitUpdateEnd();
-                  } catch {
-                    // Ignora trim non critico
-                  }
-                }
-              }
-
-              const next = queue.shift()!;
-              try {
-                sb.appendBuffer(toExactArrayBuffer(next));
-                await waitUpdateEnd();
-              } catch (err: unknown) {
-                if (err instanceof DOMException && err.name === "QuotaExceededError") {
-                  queue.unshift(next);
-                  if (sb.buffered.length > 0) {
-                    const st = sb.buffered.start(0);
-                    const en = Math.max(st + 1, audio.currentTime - 5);
-                    if (en > st) {
-                      sb.remove(st, en);
-                      await waitUpdateEnd();
-                      continue;
-                    }
-                  }
-                }
-                throw err;
-              }
-            }
-            if (readerDone && isActive() && ms.readyState === "open") {
-              await waitUpdateEnd();
-              try {
-                ms.endOfStream();
-              } catch {
-                // Ignora endOfStream tardivo
-              }
-            }
-          } catch (err: unknown) {
-            const msg = describePlayError(err);
-            console.warn("[WebRadio] MSE append error:", msg, {
-              url: rawUrl,
-              startedPlayback,
-              elapsedMs: Date.now() - mseStartTs,
-            });
-            finish(false, msg);
-            abortCtrl.abort();
-            if (startedPlayback && token === attemptTokenRef.current && seq === playbackSeqRef.current) {
-              lastFailureDetailRef.current = `MSE: ${msg}`;
-              onAttemptFailureRef.current(rawUrl, seq);
-            }
-          } finally {
-            appending = false;
-          }
-        };
-
-        while (isActive()) {
-          const { done, value } = await reader.read();
-          if (!isActive()) break;
-          if (done) {
-            readerDone = true;
-            void pump();
-            if (startedPlayback) {
-              console.info("[WebRadio] MSE EOF", {
-                url: rawUrl,
-                finite: isFiniteResponseRef.current,
-                elapsedMs: Date.now() - mseStartTs,
-              });
-              if (isFinitePlaybackRef.current) {
-                clearConnectTimer();
-                clearRecoveryTimers();
-                hasConfirmedPlayingRef.current = false;
-                setIsPlaying(false);
-                setIsBuffering(false);
-                setErrorMsg(null);
-                return true;
-              }
-              if (isFiniteResponseRef.current) {
-                hasConfirmedPlayingRef.current = false;
-                lastFailureDetailRef.current = "MSE: file audio finito (non live)";
-              } else {
-                lastFailureDetailRef.current = "MSE: flusso interrotto dal server";
-              }
-              onAttemptFailureRef.current(rawUrl, seq);
-              return true;
-            }
-            finish(false, "stream chiuso prima della riproduzione");
-            return false;
-          }
-          if (!value || value.byteLength === 0) continue;
-          mseLastChunkTsRef.current = Date.now();
-          if (!aligned) {
-            alignBuf = concatUint8(alignBuf, value);
-            const syncAt = findFirstMp3SyncOffset(alignBuf);
-            if (syncAt < 0) {
-              if (alignBuf.length > 65_536) {
-                aligned = true;
-                queue.push(alignBuf);
-                alignBuf = new Uint8Array(0);
-              }
-              continue;
-            }
-            aligned = true;
-            queue.push(alignBuf.slice(syncAt));
-            alignBuf = new Uint8Array(0);
-          } else {
-            queue.push(value);
-          }
-          void pump();
-          if (startedPlayback) {
-            clearMseTimer();
-          }
-        }
-        return startedPlayback;
-      } catch (err: unknown) {
-        if (!mseFailedReason && !(err instanceof DOMException && err.name === "AbortError")) {
-          mseFailedReason = describePlayError(err);
-        }
-        return startedPlayback;
-      } finally {
-        clearMseTimer();
-        audio.removeEventListener("playing", onAudioPlaying);
-        audio.removeEventListener("error", onAudioError);
-        if (!startedPlayback) {
-          mseActiveRef.current = false;
-          if (mseObjectUrlRef.current === objUrl) {
-            mseObjectUrlRef.current = null;
-          }
-          try {
-            URL.revokeObjectURL(objUrl);
-          } catch {
-            // Ignora errori revoke
-          }
-          if (mseFailedReason) {
-            lastFailureDetailRef.current = `MSE: ${mseFailedReason}`;
-          }
-        }
-      }
-    },
+    ): Promise<boolean> =>
+      runMseMp3Pipeline({
+        audio,
+        rawUrl,
+        token,
+        seq,
+        reader,
+        abortCtrl,
+        attemptTokenRef,
+        playbackSeqRef,
+        audioRef,
+        mseActiveRef,
+        mseObjectUrlRef,
+        mseLastChunkTsRef,
+        activePlaybackUrlRef,
+        isFiniteResponseRef,
+        isFinitePlaybackRef,
+        hasConfirmedPlayingRef,
+        lastFailureDetailRef,
+        onAttemptFailureRef,
+        clearConnectTimer,
+        clearRecoveryTimers,
+        setIsPlaying,
+        setIsBuffering,
+        setErrorMsg,
+      }),
     [clearConnectTimer, clearRecoveryTimers]
   );
 
@@ -2936,96 +2355,18 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
     [prefs.stations]
   );
 
-  const radioActionsRef = useRef({
+  useRadioMediaSession({
+    enableAudio,
+    activeStation,
+    activeStationId,
+    nowPlaying,
+    isPlaying,
+    isBuffering,
     togglePlayPauseRadio,
     pauseRadio,
     stopRadio,
     skipStation,
   });
-  radioActionsRef.current = {
-    togglePlayPauseRadio,
-    pauseRadio,
-    stopRadio,
-    skipStation,
-  };
-
-  useEffect(() => {
-    if (!enableAudio || typeof navigator === "undefined" || !("mediaSession" in navigator)) {
-      return;
-    }
-    const ms = navigator.mediaSession;
-    if (!activeStation) {
-      try {
-        ms.metadata = null;
-        ms.playbackState = "none";
-      } catch {
-        // Ignora se non supportato
-      }
-      return;
-    }
-
-    const title = nowPlaying?.title?.trim() || activeStation.name;
-    const artist = nowPlaying?.title?.trim()
-      ? nowPlaying.artist?.trim()
-        ? `${nowPlaying.artist.trim()} · ${activeStation.name}`
-        : activeStation.name
-      : "Web Radio";
-    const artwork =
-      activeStation.iconUrl && activeStation.iconUrl.trim()
-        ? [{ src: activeStation.iconUrl.trim() }]
-        : [];
-
-    try {
-      ms.metadata = new MediaMetadata({
-        title,
-        artist,
-        album: "Lembo",
-        artwork,
-      });
-      ms.playbackState = isPlaying || isBuffering ? "playing" : "paused";
-    } catch {
-      // Ignora eventuali restrizioni WebView2
-    }
-  }, [enableAudio, activeStation, nowPlaying, isPlaying, isBuffering]);
-
-  useEffect(() => {
-    if (!enableAudio || typeof navigator === "undefined" || !("mediaSession" in navigator)) {
-      return;
-    }
-    const ms = navigator.mediaSession;
-    if (!activeStationId) {
-      for (const action of ["play", "pause", "stop", "previoustrack", "nexttrack"] as const) {
-        try {
-          ms.setActionHandler(action, null);
-        } catch {
-          // Ignora azione non supportata
-        }
-      }
-      return;
-    }
-
-    const bind = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
-      try {
-        ms.setActionHandler(action, handler);
-      } catch {
-        // Ignora azione non supportata
-      }
-    };
-
-    bind("play", () => radioActionsRef.current.togglePlayPauseRadio());
-    bind("pause", () => radioActionsRef.current.pauseRadio());
-    bind("stop", () => radioActionsRef.current.stopRadio());
-    bind("previoustrack", () => radioActionsRef.current.skipStation(-1));
-    bind("nexttrack", () => radioActionsRef.current.skipStation(1));
-
-    return () => {
-      bind("play", null);
-      bind("pause", null);
-      bind("stop", null);
-      bind("previoustrack", null);
-      bind("nexttrack", null);
-    };
-  }, [enableAudio, activeStationId]);
 
   return {
     prefs,

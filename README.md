@@ -87,6 +87,8 @@ git commit -m "chore(ci): commit lockfiles for reproducible builds"
 - **`src-tauri/src/plugins/filetools/`:** modulo *Strumenti File* suddiviso per dominio (`mod.rs`, `models.rs`, `helpers.rs`, `images.rs`, `rename.rs`, `pdf.rs`, `archive.rs`).
 - **`src/components/settings/appearance/`:** sotto-componenti estratti da `AppearanceSettingsSection.tsx` (`constants.ts`, `AppearanceLivePreview`, `AppearanceThemeTab`, `AppearanceSurfaceTab`, `AppearanceEffectsTab`, `AppearanceMotionTab`).
 - **`src/components/settings/RadioSettingsSection.tsx`:** linguetta dedicata *Web Radio* nella barra laterale delle Impostazioni (`WebRadioSettingsCard`).
+- **`src/hooks/radio/`:** moduli estratti da `useWebRadio.ts` (`radioTypes.ts`, `hlsLoader.ts`, `hlsStreamRunner.ts`, `mp3WebAudioPipeline.ts`, `mp3MsePipeline.ts`, `useRadioMediaSession.ts`).
+- **`src/components/settings/SettingsSidebar.tsx` + `settingsWindowHelpers.ts`:** barra laterale e helper di backup/avatar estratti da `SettingsWindow.tsx`.
 - **`src/components/settings/utilities/`:** sezioni estratte da `UtilitiesSystemSettings.tsx` (`Dashboard`, `Screenshot`, `ClipboardDropShelf`, `Focus`, `Weather`, `Contacts`, `Spotlight`, `Translator`, `News`, `QuickActions`, `Support`).
 - **`src-tauri/src/plugins/news.rs` + `src/utils/newsCore.ts`:** aggregatore RSS/Atom e parser `<enclosure>` podcast con cache TTL `10 min`, guardia SSRF e tile audio *News* (`tests/newsCore.test.mjs`).
 - **`src-tauri/src/plugins/translator.rs` + `src/utils/translatorCore.ts`:** modulo Traduttore (MyMemory/DeepL, rilevamento lingua offline, locale Windows, dettatura `Win+H` e cache; `tests/translator.test.mjs`).
