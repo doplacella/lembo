@@ -192,8 +192,8 @@ fn build_os_label(display_version: Option<&str>, build: Option<&str>, ubr: Optio
 fn read_windows_os_label() -> String {
     use windows::core::{w, PCWSTR};
     use windows::Win32::System::Registry::{
-        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD,
-        REG_SZ,
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ,
+        REG_DWORD, REG_SZ,
     };
 
     fn read_sz(hkey: HKEY, name: PCWSTR) -> Option<String> {
@@ -621,7 +621,8 @@ pub async fn fetch_store_reviews(
 
     let html_result: Result<String, String> = match fetch_res {
         Ok(Ok(resp)) if resp.status().is_success() => {
-            match tokio::time::timeout(Duration::from_secs(FETCH_TIMEOUT_SECS), resp.bytes()).await {
+            match tokio::time::timeout(Duration::from_secs(FETCH_TIMEOUT_SECS), resp.bytes()).await
+            {
                 Ok(Ok(bytes)) => {
                     let slice = if bytes.len() > MAX_STORE_BODY_BYTES {
                         &bytes[..MAX_STORE_BODY_BYTES]
