@@ -94,9 +94,11 @@ use plugins::screenshot::{
 };
 use plugins::smtc::{
     get_detected_media_apps, get_media_lyrics, get_media_state, init_smtc, media_next_track,
-    media_pause, media_prev_track, media_seek_ms, media_stop, media_toggle_play_pause,
-    media_toggle_shuffle, retry_media_lyrics, scan_media_apps, set_media_app_enabled,
-    set_smtc_live_in_ultra,
+    media_pause, media_prev_track, media_seek_ms, media_stop, media_toggle_play_pause, media_toggle_shuffle,
+    retry_media_lyrics, scan_media_apps, set_media_app_enabled, set_smtc_live_in_ultra,
+};
+use plugins::support::{
+    fetch_store_reviews, get_support_diagnostics, init_support, open_support_uri,
 };
 use plugins::sysmon::{get_sysmon_state, init_sysmon, kill_process, set_sysmon_detailed_active};
 use plugins::translator::{
@@ -1461,6 +1463,9 @@ pub fn run() {
             copy_translation_to_clipboard,
             trigger_voice_dictation,
             fetch_news_bundle,
+            fetch_store_reviews,
+            get_support_diagnostics,
+            open_support_uri,
         ])
         .setup(move |app| {
             let data_dir = app
@@ -1542,6 +1547,9 @@ pub fn run() {
 
             let translator_state = init_translator(app.handle());
             app.manage(translator_state);
+
+            let support_state = init_support(app.handle());
+            app.manage(support_state);
 
             let _ = setup_system_tray(app.handle());
 

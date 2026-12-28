@@ -17,6 +17,7 @@ pub mod quickactions;
 pub mod recent_files;
 pub mod screenshot;
 pub mod smtc;
+pub mod support;
 pub mod sysmon;
 pub mod translator;
 pub mod volume;

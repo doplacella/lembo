@@ -15,13 +15,13 @@ const {
 } = prefsCore;
 
 test("DEFAULT_PLUGINS and storage keys are unique and well-formed", () => {
-  assert.equal(DEFAULT_PLUGINS.length, 17);
+  assert.equal(DEFAULT_PLUGINS.length, 18);
   const ids = DEFAULT_PLUGINS.map((p) => p.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const plugin of DEFAULT_PLUGINS) {
     assert.equal(typeof plugin.label, "string");
     assert.ok(plugin.label.trim().length > 0);
-    assert.equal(plugin.enabled, true);
+    assert.equal(plugin.enabled, plugin.id !== "support");
   }
 
   const keyNames = Object.keys(prefsCore).filter((k) => k.endsWith("_KEY"));

@@ -23,7 +23,7 @@ export const WIDGET_GROUPS: { title: string; ids: PluginId[] }[] = [
   },
   {
     title: "Sistema",
-    ids: ["weather", "quickactions", "sysmon"],
+    ids: ["weather", "quickactions", "sysmon", "support"],
   },
 ];
 
@@ -262,6 +262,14 @@ export const SidebarStaticPluginIcon: React.FC<{
             strokeLinecap="round"
             d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"
           />
+        </svg>
+      );
+    case "support":
+      return (
+        <svg className={cls} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.12" />
+          <circle cx="12" cy="12" r="3.5" />
+          <path d="m14.8 9.2 3.4-3.4M9.2 9.2 5.8 5.8M14.8 14.8l3.4 3.4M9.2 14.8l-3.4 3.4" />
         </svg>
       );
   }

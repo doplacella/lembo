@@ -114,7 +114,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
                 </span>
               </div>
               <p className="mt-0.5 text-[11px] opacity-70">
-                Barra fluttuante per Windows 10/11 con 17 widget nativi.
+                Barra fluttuante per Windows 10/11 con 18 widget nativi.
               </p>
             </div>
           </div>

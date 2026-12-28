@@ -75,6 +75,9 @@ When you use online widgets, your device sends requests directly to the respecti
   - Audio streams connect directly (or via Lembo's local loopback proxy with no `Referer` header) to the third-party broadcaster URLs you play. Note that some radio stations offer unencrypted `http://` streams.
 - **News & Radio Bulletins (RSS):**
   - When enabled, Lembo fetches RSS/podcast feeds and artwork/audio from **ANSA**, **Sky TG24**, and **Rai News** (cached locally for 10 minutes).
+- **Feedback, Support & Microsoft Store Reviews (Optional Widget):**
+  - When you open the **Recensioni** tab in the optional *Feedback e Supporto* widget (disabled by default), Lembo fetches the public Microsoft Store product page (`https://apps.microsoft.com/detail/9PGLG0VFZ2R1`) to display publicly available ratings/reviews and caches the result locally for 24 hours in `store_reviews_cache.json`.
+  - Submitting feedback, feature requests, or bug reports opens your own email client (`mailto:domenico.placella@outlook.com`) or a prefilled GitHub issue page (`github.com/doplacella/lembo/issues/new`); optional system diagnostics on bug reports contain only app version, OS build, architecture, monitor count, theme, and DPI/canvas dimensions, and are included only when you tick the checkbox.
 - **Software Updates:**
   - Lembo is distributed exclusively through the **Microsoft Store**. Application updates are delivered and verified directly by the Microsoft Store under Microsoft's privacy terms; the app does not contact external update servers.
 

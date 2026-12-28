@@ -20,6 +20,7 @@ import { SpotlightExpandedCard } from "../plugins/SpotlightWidget";
 import { FocusExpandedCard } from "../plugins/FocusWidget";
 import { TranslatorExpandedCard } from "../plugins/TranslatorWidget";
 import { NewsExpandedCard } from "../plugins/NewsWidget";
+import { FeedbackSupportExpandedCard } from "../plugins/FeedbackSupportWidget";
 
 export interface IslandExpandedPanelProps {
   activePlugin: PluginId;
@@ -42,6 +43,7 @@ export interface IslandExpandedPanelProps {
   contactsProps: React.ComponentProps<typeof ContactsExpandedCard>;
   quickActionsProps: React.ComponentProps<typeof QuickActionsExpandedCard>;
   telemetryProps: React.ComponentProps<typeof SystemTelemetryExpandedCard>;
+  supportProps: React.ComponentProps<typeof FeedbackSupportExpandedCard>;
 }
 
 export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
@@ -65,6 +67,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
   contactsProps,
   quickActionsProps,
   telemetryProps,
+  supportProps,
 }) => {
   return (
     <motion.div
@@ -94,6 +97,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
       {activePlugin === "whatsapp" && <ContactsExpandedCard {...contactsProps} />}
       {activePlugin === "quickactions" && <QuickActionsExpandedCard {...quickActionsProps} />}
       {activePlugin === "sysmon" && <SystemTelemetryExpandedCard {...telemetryProps} />}
+      {activePlugin === "support" && <FeedbackSupportExpandedCard {...supportProps} />}
     </motion.div>
   );
 };

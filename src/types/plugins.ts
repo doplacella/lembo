@@ -15,7 +15,8 @@ export type PluginId =
   | "notes"
   | "translator"
   | "news"
-  | "whatsapp";
+  | "whatsapp"
+  | "support";
 
 export type DashboardProfile = "work" | "personal";
 

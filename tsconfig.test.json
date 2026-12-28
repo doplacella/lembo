@@ -27,6 +27,7 @@
     "src/utils/mp3FrameCore.ts",
     "src/utils/newsCore.ts",
     "src/utils/localMediaCore.ts",
+    "src/utils/supportCore.ts",
     "src/components/plugins/media/mediaUtils.ts"
   ]
 }

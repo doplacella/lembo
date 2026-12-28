@@ -3031,6 +3031,12 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 isRefreshingBt,
                 onRefreshBt: refreshBt,
               }}
+              supportProps={{
+                effectiveTheme,
+                surfaceTheme: appearancePrefs.surfaceTheme,
+                accentColor: appearancePrefs.accentColor,
+                onOpenSettings: openSettings,
+              }}
             />
           )}
         </div>

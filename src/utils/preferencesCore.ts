@@ -46,6 +46,7 @@ export const DEFAULT_PLUGINS: PluginConfig[] = [
   { id: "weather", label: "Meteo", enabled: true },
   { id: "quickactions", label: "Azioni rapide", enabled: true },
   { id: "sysmon", label: "Sistema e Batteria", enabled: true },
+  { id: "support", label: "Feedback e Supporto", enabled: false },
 ];
 
 export const PLUGIN_STORAGE_KEY = "wdi_plugins_config_v1";
