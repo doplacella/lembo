@@ -681,12 +681,16 @@ html.dark .wdi-bar-icons .wdi-bar-divider,
   animation: wdi-karaoke-wave 1.8s ease-in-out infinite;
 }
 
-html.no-animations .wdi-karaoke-wave {
+html.no-animations .wdi-karaoke-wave,
+html.no-animations .wdi-mini-wave-a,
+html.no-animations .wdi-mini-wave-b {
   animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wdi-karaoke-wave {
+  .wdi-karaoke-wave,
+  .wdi-mini-wave-a,
+  .wdi-mini-wave-b {
     animation: none !important;
   }
 }
@@ -922,4 +926,42 @@ html.no-animations .wdi-tooltip-pill--ready {
   .wdi-tooltip-pill--ready {
     animation: none !important;
   }
+}
+
+/* Mini-waveform armonica SVG per la pillola Media Ultra-compatta (0% cattura FFT) */
+@keyframes wdi-mini-wave-a {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  35% {
+    transform: scaleY(0.95);
+  }
+  65% {
+    transform: scaleY(0.5);
+  }
+}
+
+@keyframes wdi-mini-wave-b {
+  0%, 100% {
+    transform: scaleY(0.45);
+  }
+  45% {
+    transform: scaleY(0.28);
+  }
+  75% {
+    transform: scaleY(1);
+  }
+}
+
+.wdi-mini-wave-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.wdi-mini-wave-a {
+  animation: wdi-mini-wave-a 0.92s ease-in-out infinite;
+}
+
+.wdi-mini-wave-b {
+  animation: wdi-mini-wave-b 1.12s ease-in-out infinite;
 }

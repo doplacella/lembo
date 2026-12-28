@@ -52,7 +52,8 @@
    - Test unitari Rust residui solo sui `3` wrapper infrastrutturali (`vibrancy.rs`, `tray.rs`, `http_client.rs`).
    - Refactoring moduli `> 1.000` righe (`webradio.rs`, `DynamicIsland.tsx`, `useWebRadio.ts`, `acrylic.rs`, `smtc.rs`, `lib.rs`, `local_media.rs`, `SettingsWindow.tsx`, ecc.).
    - Micro-residui: eventuale rinomina `win-dynamic-island.exe` → `lembo.exe` (comandi orfani `add_local_media_paths` / `open_local_media_external` già rimossi; `is_multiple_of` in `smtc.rs:1106` mantenuto per compatibilità `clippy` Rust 1.87+).
-   - Feature opzionali: mini-waveform reale in `UltraMediaPill`, barra progresso bordo inferiore notch, *blur-crossfade* titolo/artista Media, anteprima temporale hover `WavyProgressBar`, vista estesa Calendario `⤢` / Reminders, *File Basket*, *Color Picker*, monitor download `.crdownload`/`.part`, registrazione schermo/GIF, teleprompter, modalità monitor attivo.
+   - Rifiniture UX Lotto 2 applicate (`lembo-patch-v218-ux-media-notch.zip`): anteprima temporale hover/drag su `WavyProgressBar.tsx`, *blur-crossfade* titolo/artista in `MediaPlayerColumn.tsx`, `NotchBottomProgress.tsx` sul bordo inferiore notch/Ultra-compatta, `CompactMiniWaveform.tsx` SVG/CSS a 0% FFT in `UltraMediaPill` (LED arancione microfono in `PluginIcon.tsx` mantenuto).
+   - Feature opzionali residue: vista estesa Calendario `⤢` / Reminders, *File Basket*, *Color Picker*, monitor download `.crdownload`/`.part`, registrazione schermo/GIF, teleprompter, modalità monitor attivo.
 
 ## 4. Troubleshooting e comandi rapidi (PowerShell)
 ```powershell

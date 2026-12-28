@@ -163,6 +163,7 @@ import {
 import { IslandOverflowDrawer } from "./island/IslandOverflowDrawer";
 import { IslandExpandedPanel } from "./island/IslandExpandedPanel";
 import { SystemHudStrip, type SystemHudEvent } from "./island/SystemHudStrip";
+import { NotchBottomProgress } from "./island/NotchBottomProgress";
 import { UltraCompactPill } from "./island/UltraCompactPill";
 
 interface ActiveWorkspaceProps {
@@ -1968,6 +1969,140 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     "surface"
   );
 
+  // Barra progresso ambient lungo il bordo inferiore della notch (priorità: Locale → GR finito → SMTC → Pomodoro)
+  const smtcDurMs = media
+    ? media.durationMs > 0
+      ? media.durationMs
+      : media.durationSec * 1000
+    : 0;
+  const smtcBasePosMs = media
+    ? livePositionMs > 0
+      ? livePositionMs
+      : media.positionMs > 0
+      ? media.positionMs
+      : media.positionSec * 1000
+    : 0;
+  const showAmbientLocal =
+    activePlugin !== "media" && localMedia.isPlaying && localMedia.durationMs > 0;
+  const showAmbientRadioFinite =
+    !showAmbientLocal &&
+    activePlugin !== "media" &&
+    webRadio.isFiniteActive &&
+    webRadio.isPlaying &&
+    webRadio.finiteDurationMs > 0;
+  const showAmbientSmtc =
+    !showAmbientLocal &&
+    !showAmbientRadioFinite &&
+    activePlugin !== "media" &&
+    Boolean(media?.isPlaying) &&
+    smtcDurMs > 0;
+  const hasAmbientMediaTicker =
+    showAmbientLocal || showAmbientRadioFinite || showAmbientSmtc;
+  const ambientAnchorKey = showAmbientLocal
+    ? `local:${localMedia.activeTrack?.id ?? ""}:${localMedia.durationMs}`
+    : showAmbientRadioFinite
+    ? `radio:${webRadio.activeStationId ?? ""}:${webRadio.finiteDurationMs}`
+    : showAmbientSmtc
+    ? `smtc:${media?.title ?? ""}:${media?.artist ?? ""}:${smtcDurMs}`
+    : "";
+  const ambientBaseMs = showAmbientLocal
+    ? localMedia.positionMs
+    : showAmbientRadioFinite
+    ? webRadio.finitePositionMs
+    : showAmbientSmtc
+    ? smtcBasePosMs
+    : 0;
+  const [ambientProgressTick, setAmbientProgressTick] = useState<number>(0);
+  const ambientAnchorRef = useRef<{ key: string; baseMs: number; at: number } | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (!hasAmbientMediaTicker) {
+      ambientAnchorRef.current = null;
+      return;
+    }
+    ambientAnchorRef.current = {
+      key: ambientAnchorKey,
+      baseMs: ambientBaseMs,
+      at: Date.now(),
+    };
+    const id = window.setInterval(() => {
+      setAmbientProgressTick((t) => (t + 1) % 100000);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [hasAmbientMediaTicker, ambientAnchorKey, ambientBaseMs]);
+
+  const notchBottomProgress = useMemo<{
+    pct: number;
+    color: string;
+  } | null>(() => {
+    if (showAmbientLocal) {
+      const anchor = ambientAnchorRef.current;
+      const elapsed =
+        anchor && anchor.key === ambientAnchorKey
+          ? Math.max(0, Date.now() - anchor.at)
+          : 0;
+      const pos = Math.min(localMedia.durationMs, ambientBaseMs + elapsed);
+      return {
+        pct: (pos / localMedia.durationMs) * 100,
+        color: "var(--wdi-accent)",
+      };
+    }
+    if (showAmbientRadioFinite) {
+      const anchor = ambientAnchorRef.current;
+      const elapsed =
+        anchor && anchor.key === ambientAnchorKey
+          ? Math.max(0, Date.now() - anchor.at)
+          : 0;
+      const pos = Math.min(webRadio.finiteDurationMs, ambientBaseMs + elapsed);
+      return {
+        pct: (pos / webRadio.finiteDurationMs) * 100,
+        color: webRadio.activeStation?.accentHex?.trim() || "var(--wdi-accent)",
+      };
+    }
+    if (showAmbientSmtc) {
+      const anchor = ambientAnchorRef.current;
+      const elapsed =
+        anchor && anchor.key === ambientAnchorKey
+          ? Math.max(0, Date.now() - anchor.at)
+          : 0;
+      const pos = Math.min(smtcDurMs, ambientBaseMs + elapsed);
+      return {
+        pct: (pos / smtcDurMs) * 100,
+        color: "var(--wdi-accent)",
+      };
+    }
+    if (
+      activePlugin !== "notes" &&
+      pomodoro.isRunning &&
+      pomodoro.totalSeconds > 0
+    ) {
+      const done = Math.max(0, pomodoro.totalSeconds - pomodoro.secondsLeft);
+      return {
+        pct: (done / pomodoro.totalSeconds) * 100,
+        color: pomodoro.phase === "focus" ? "var(--wdi-accent)" : "#10b981",
+      };
+    }
+    return null;
+  }, [
+    showAmbientLocal,
+    showAmbientRadioFinite,
+    showAmbientSmtc,
+    ambientAnchorKey,
+    ambientBaseMs,
+    ambientProgressTick,
+    localMedia.durationMs,
+    webRadio.finiteDurationMs,
+    webRadio.activeStation?.accentHex,
+    smtcDurMs,
+    activePlugin,
+    pomodoro.isRunning,
+    pomodoro.totalSeconds,
+    pomodoro.secondsLeft,
+    pomodoro.phase,
+  ]);
+
   return (
     <div
       className="relative flex h-screen w-screen items-start justify-center pt-0 m-0"
@@ -3038,6 +3173,17 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             />
           )}
         </div>
+
+        {!isCollapsingToUltra && !isEnteringFromUltra && notchBottomProgress && (
+          <NotchBottomProgress
+            progressPct={notchBottomProgress.pct}
+            accentColor={notchBottomProgress.color}
+            insetX={activeBotR > 0 ? Math.max(12, Math.round(activeBotR)) : 10}
+            heightPx={2}
+            bottomOffsetPx={0.5}
+            animationsEnabled={appearancePrefs.animationsEnabled}
+          />
+        )}
       </motion.div>
     </div>
   );
@@ -3505,6 +3651,11 @@ export const DynamicIsland: React.FC<{
             : null
         }
         localPlaying={localMedia.isPlaying}
+        localPositionMs={localMedia.positionMs}
+        localDurationMs={localMedia.durationMs}
+        radioIsFinite={webRadio.isFiniteActive}
+        radioPositionMs={webRadio.finitePositionMs}
+        radioDurationMs={webRadio.finiteDurationMs}
         systemHud={systemHud}
         morphFromBar={morphFromBarRef.current}
         expandTargetWidth={lastBarWidthRef.current}

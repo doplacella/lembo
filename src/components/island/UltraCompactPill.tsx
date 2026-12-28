@@ -42,6 +42,7 @@ import {
   normalizeWheelDeltaY,
 } from "./constants";
 import { SystemHudStrip, type SystemHudEvent } from "./SystemHudStrip";
+import { NotchBottomProgress } from "./NotchBottomProgress";
 import {
   UltraBatteryPill,
   UltraGooglePills,
@@ -66,6 +67,11 @@ export const UltraCompactPill: React.FC<{
   localArtist?: string | null;
   localCoverUrl?: string | null;
   localPlaying?: boolean;
+  localPositionMs?: number;
+  localDurationMs?: number;
+  radioIsFinite?: boolean;
+  radioPositionMs?: number;
+  radioDurationMs?: number;
   systemHud?: SystemHudEvent | null;
   morphFromBar: UltraMorphGeometry | null;
   expandTargetWidth: number;
@@ -90,6 +96,11 @@ export const UltraCompactPill: React.FC<{
   localArtist = null,
   localCoverUrl = null,
   localPlaying = false,
+  localPositionMs = 0,
+  localDurationMs = 0,
+  radioIsFinite = false,
+  radioPositionMs = 0,
+  radioDurationMs = 0,
   systemHud = null,
   morphFromBar,
   expandTargetWidth,
@@ -154,6 +165,10 @@ export const UltraCompactPill: React.FC<{
     Boolean(morphFromBar)
   );
   const isExitingRef = useRef<boolean>(false);
+  const [ultraProgressTick, setUltraProgressTick] = useState<number>(0);
+  const ultraAnchorRef = useRef<{ key: string; baseMs: number; at: number } | null>(
+    null
+  );
   const enterMorphTimerRef = useRef<number | null>(null);
   const exitTimerRef = useRef<number | null>(null);
   const wheelAccumRef = useRef<number>(0);
@@ -331,6 +346,88 @@ export const UltraCompactPill: React.FC<{
   const svgW = ultraGeom.svgW;
   const fillD = ultraGeom.fillPath;
   const strokeD = ultraGeom.strokePath;
+
+  const hasUltraLocalProgress = Boolean(localPlaying && localDurationMs > 0);
+  const hasUltraRadioProgress = Boolean(
+    !hasUltraLocalProgress && radioPlaying && radioIsFinite && radioDurationMs > 0
+  );
+  const hasUltraMediaTicker = hasUltraLocalProgress || hasUltraRadioProgress;
+  const ultraMediaAnchorKey = hasUltraLocalProgress
+    ? `local:${localTitle ?? ""}:${localDurationMs}`
+    : hasUltraRadioProgress
+    ? `radio:${radioName ?? ""}:${radioDurationMs}`
+    : "";
+  const ultraMediaBaseMs = hasUltraLocalProgress
+    ? localPositionMs
+    : hasUltraRadioProgress
+    ? radioPositionMs
+    : 0;
+
+  useEffect(() => {
+    if (!hasUltraMediaTicker) {
+      ultraAnchorRef.current = null;
+      return;
+    }
+    ultraAnchorRef.current = {
+      key: ultraMediaAnchorKey,
+      baseMs: ultraMediaBaseMs,
+      at: Date.now(),
+    };
+    const id = window.setInterval(() => {
+      setUltraProgressTick((t) => (t + 1) % 100000);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [hasUltraMediaTicker, ultraMediaAnchorKey, ultraMediaBaseMs]);
+
+  const ultraBottomProgress = useMemo<{
+    pct: number;
+    color: string;
+  } | null>(() => {
+    if (hasUltraLocalProgress) {
+      const anchor = ultraAnchorRef.current;
+      const elapsed =
+        anchor && anchor.key === ultraMediaAnchorKey
+          ? Math.max(0, Date.now() - anchor.at)
+          : 0;
+      const pos = Math.min(localDurationMs, ultraMediaBaseMs + elapsed);
+      return {
+        pct: (pos / localDurationMs) * 100,
+        color: "var(--wdi-accent)",
+      };
+    }
+    if (hasUltraRadioProgress) {
+      const anchor = ultraAnchorRef.current;
+      const elapsed =
+        anchor && anchor.key === ultraMediaAnchorKey
+          ? Math.max(0, Date.now() - anchor.at)
+          : 0;
+      const pos = Math.min(radioDurationMs, ultraMediaBaseMs + elapsed);
+      return {
+        pct: (pos / radioDurationMs) * 100,
+        color: "var(--wdi-accent)",
+      };
+    }
+    if (pomodoro.isRunning && pomodoro.totalSeconds > 0) {
+      const done = Math.max(0, pomodoro.totalSeconds - pomodoro.secondsLeft);
+      return {
+        pct: (done / pomodoro.totalSeconds) * 100,
+        color: pomodoro.phase === "focus" ? "var(--wdi-accent)" : "#10b981",
+      };
+    }
+    return null;
+  }, [
+    hasUltraLocalProgress,
+    hasUltraRadioProgress,
+    ultraMediaAnchorKey,
+    ultraMediaBaseMs,
+    ultraProgressTick,
+    localDurationMs,
+    radioDurationMs,
+    pomodoro.isRunning,
+    pomodoro.totalSeconds,
+    pomodoro.secondsLeft,
+    pomodoro.phase,
+  ]);
 
   const measureLayout = useCallback(() => {
     if (isExitingRef.current || wheelStretchActiveRef.current) return;
@@ -1138,6 +1235,7 @@ export const UltraCompactPill: React.FC<{
                 localArtist={localArtist}
                 localCoverUrl={localCoverUrl}
                 localPlaying={localPlaying}
+                animationsEnabled={appearancePrefs.animationsEnabled}
                 slotRef={getSlotRef("media")}
                 slotStyle={getSideSlotStyle("media")}
                 onWakeToMedia={() => beginSmoothExpandToNormal("media")}
@@ -1212,6 +1310,16 @@ export const UltraCompactPill: React.FC<{
             </div>
           </motion.div>
         </div>
+        {!isExiting && ultraBottomProgress && (
+          <NotchBottomProgress
+            progressPct={ultraBottomProgress.pct}
+            accentColor={ultraBottomProgress.color}
+            insetX={10}
+            heightPx={1.5}
+            bottomOffsetPx={0.5}
+            animationsEnabled={appearancePrefs.animationsEnabled}
+          />
+        )}
         {systemHud && !isExiting && (
           <SystemHudStrip
             hud={systemHud}

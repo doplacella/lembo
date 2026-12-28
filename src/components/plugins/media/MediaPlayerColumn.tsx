@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   LocalMediaRepeatMode,
   MediaPayload,
@@ -303,20 +304,52 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
         )}
       </div>
 
-      {/* Titolo e sottotitolo a tutta larghezza sotto la copertina */}
-      <div className="relative z-10 min-w-0 w-full text-left">
-        <div
-          title={leftCardTitle}
-          className="truncate text-[13.5px] font-bold leading-tight text-zinc-950 dark:text-white"
-        >
-          {leftCardTitle}
-        </div>
-        <div
-          title={subtitleText}
-          className="mt-0.5 truncate text-[10.5px] font-medium leading-snug text-zinc-600 dark:text-zinc-400"
-        >
-          {subtitleText}
-        </div>
+      {/* Titolo e sottotitolo a tutta larghezza sotto la copertina (blur-crossfade su cambio brano) */}
+      <div className="relative z-10 min-h-8.5 min-w-0 w-full overflow-hidden text-left">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={`${isRadioMode ? "r" : "m"}::${leftCardTitle}::${subtitleText}`}
+            initial={
+              animationsEnabled
+                ? { opacity: 0, y: 3, filter: "blur(4px)" }
+                : false
+            }
+            animate={
+              animationsEnabled
+                ? {
+                    opacity: 1,
+                    y: 0,
+                    filter: "blur(0px)",
+                    transitionEnd: { filter: "none", transform: "none" },
+                  }
+                : { opacity: 1, y: 0, filter: "none" }
+            }
+            exit={
+              animationsEnabled
+                ? { opacity: 0, y: -3, filter: "blur(4px)" }
+                : { opacity: 0 }
+            }
+            transition={
+              animationsEnabled
+                ? { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+                : { duration: 0 }
+            }
+            className="min-w-0 w-full"
+          >
+            <div
+              title={leftCardTitle}
+              className="truncate text-[13.5px] font-bold leading-tight text-zinc-950 dark:text-white"
+            >
+              {leftCardTitle}
+            </div>
+            <div
+              title={subtitleText}
+              className="mt-0.5 truncate text-[10.5px] font-medium leading-snug text-zinc-600 dark:text-zinc-400"
+            >
+              {subtitleText}
+            </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {/* Barra di avanzamento sinusoidale Material 3 Expressive (SMTC, GR, LIVE) */}
@@ -345,6 +378,7 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
                 isBuffering={radioIsBuffering}
                 isIndeterminate={radioDurationMs <= 0}
                 interactive={canSeekFinite}
+                durationSec={radioDurationMs > 0 ? radioDurationMs / 1000 : undefined}
                 accentColor={
                   radioIsBuffering && radioDurationMs <= 0
                     ? "#fbbf24"
@@ -411,6 +445,7 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
             progressPct={displayedSmtcProgressPct}
             isPlaying={Boolean(media?.isPlaying)}
             interactive={Boolean(media && durationMs > 0)}
+            durationSec={durationMs > 0 ? durationMs / 1000 : undefined}
             accentColor={trackAccentColor ?? "var(--wdi-accent)"}
             animationsEnabled={animationsEnabled}
             ariaLabel="Avanzamento brano"

@@ -13,14 +13,7 @@ import { useGoogleWorkspace } from "../../hooks/useGoogleWorkspace";
 import { useBattery } from "../../hooks/useBattery";
 import { useCoverAccent, useIsDarkSurface } from "../../hooks/useCoverAccent";
 import type { UltraSlotRefFn } from "./constants";
-
-const COMPACT_WAVEFORM_BARS: { hClass: string; delay: number }[] = [
-  { hClass: "h-1.5", delay: 0 },
-  { hClass: "h-2", delay: 0.14 },
-  { hClass: "h-2.5", delay: 0.28 },
-  { hClass: "h-2", delay: 0.42 },
-  { hClass: "h-1.5", delay: 0.2 },
-];
+import { CompactMiniWaveform } from "./CompactMiniWaveform";
 
 // Sotto-pillole modulari in modalità Ultra-compatta: ogni hook si attiva SOLO se la relativa pillola è abilitata
 export const UltraPrivacyPill: React.FC<{
@@ -76,6 +69,7 @@ export const UltraMediaPill: React.FC<{
   localArtist?: string | null;
   localCoverUrl?: string | null;
   localPlaying?: boolean;
+  animationsEnabled?: boolean;
   slotRef?: UltraSlotRefFn;
   slotStyle?: React.CSSProperties;
   onWakeToMedia: () => void;
@@ -86,6 +80,7 @@ export const UltraMediaPill: React.FC<{
   localArtist = null,
   localCoverUrl = null,
   localPlaying = false,
+  animationsEnabled = true,
   slotRef,
   slotStyle,
   onWakeToMedia,
@@ -144,21 +139,10 @@ export const UltraMediaPill: React.FC<{
         <span className="min-w-0 truncate font-semibold leading-none">
           {localTitle}
         </span>
-        <span
-          aria-hidden="true"
-          className="flex h-2.5 shrink-0 items-end gap-[1.5px]"
-        >
-          {COMPACT_WAVEFORM_BARS.map((bar, idx) => (
-            <span
-              key={idx}
-              style={{
-                animationDelay: `${bar.delay}s`,
-                backgroundColor: smtcBarColor,
-              }}
-              className={`wdi-eq-active ${bar.hClass} w-[1.5px] rounded-full`}
-            />
-          ))}
-        </span>
+        <CompactMiniWaveform
+          color={smtcBarColor}
+          animationsEnabled={animationsEnabled}
+        />
       </button>
     );
   }
@@ -180,21 +164,10 @@ export const UltraMediaPill: React.FC<{
         <span className="min-w-0 truncate font-semibold leading-none">
           {radioName}
         </span>
-        <span
-          aria-hidden="true"
-          className="flex h-2.5 shrink-0 items-end gap-[1.5px]"
-        >
-          {COMPACT_WAVEFORM_BARS.map((bar, idx) => (
-            <span
-              key={idx}
-              style={{
-                animationDelay: `${bar.delay}s`,
-                backgroundColor: "#f43f5e",
-              }}
-              className={`wdi-eq-active ${bar.hClass} w-[1.5px] rounded-full`}
-            />
-          ))}
-        </span>
+        <CompactMiniWaveform
+          color="#f43f5e"
+          animationsEnabled={animationsEnabled}
+        />
       </button>
     );
   }
@@ -238,21 +211,10 @@ export const UltraMediaPill: React.FC<{
       <span className="min-w-0 truncate font-semibold leading-none">
         {media.title}
       </span>
-      <span
-        aria-hidden="true"
-        className="flex h-2.5 shrink-0 items-end gap-[1.5px]"
-      >
-        {COMPACT_WAVEFORM_BARS.map((bar, idx) => (
-          <span
-            key={idx}
-            style={{
-              animationDelay: `${bar.delay}s`,
-              backgroundColor: smtcBarColor,
-            }}
-            className={`wdi-eq-active ${bar.hClass} w-[1.5px] rounded-full`}
-          />
-        ))}
-      </span>
+      <CompactMiniWaveform
+        color={smtcBarColor}
+        animationsEnabled={animationsEnabled}
+      />
     </button>
   );
 };

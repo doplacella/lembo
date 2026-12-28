@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { formatTime } from "./mediaUtils";
 
 const SVG_HEIGHT = 20;
 const CENTER_Y = SVG_HEIGHT / 2;
@@ -92,6 +93,7 @@ export interface WavyProgressBarProps {
   isBuffering?: boolean;
   isIndeterminate?: boolean;
   interactive?: boolean;
+  durationSec?: number;
   accentColor: string;
   animationsEnabled?: boolean;
   ariaLabel?: string;
@@ -110,6 +112,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
   isBuffering = false,
   isIndeterminate = false,
   interactive = false,
+  durationSec,
   accentColor,
   animationsEnabled = true,
   ariaLabel,
@@ -126,6 +129,9 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
   const inactiveLineRef = useRef<SVGLineElement | null>(null);
   const endDotRef = useRef<SVGCircleElement | null>(null);
   const thumbRectRef = useRef<SVGRectElement | null>(null);
+  const hoverPillRef = useRef<HTMLDivElement | null>(null);
+  const hoverLabelRef = useRef<HTMLSpanElement | null>(null);
+  const hoverRatioRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const dragRafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number>(0);
@@ -144,6 +150,11 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
   const prefersReducedMotion = usePrefersReducedMotion();
 
   const canInteract = Boolean(interactive && !isIndeterminate && onSeekRatio);
+  const safeDurationSec =
+    typeof durationSec === "number" && Number.isFinite(durationSec) && durationSec > 0
+      ? durationSec
+      : 0;
+  const canPreviewTime = Boolean(canInteract && safeDurationSec > 0);
   const clampedProgressRatio = clampUnitRatio(progressPct / 100);
   const motionAllowed = animationsEnabled && !prefersReducedMotion;
   const wantWave = isPlaying && motionAllowed;
@@ -158,6 +169,8 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     isPlaying,
     isBuffering,
     thumbW,
+    safeDurationSec,
+    canPreviewTime,
   });
   waveGeometryRef.current = {
     width,
@@ -167,6 +180,8 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     isPlaying,
     isBuffering,
     thumbW,
+    safeDurationSec,
+    canPreviewTime,
   };
 
   // Aggiorna SVG direttamente via ref senza re-render React durante il trascinamento
@@ -241,6 +256,24 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     }
   }, []);
 
+  const updateHoverPill = useCallback((ratio: number | null) => {
+    const pillEl = hoverPillRef.current;
+    const labelEl = hoverLabelRef.current;
+    if (!pillEl || !labelEl) return;
+    const geom = waveGeometryRef.current;
+    if (!geom.canPreviewTime || ratio === null || geom.width <= 0) {
+      pillEl.style.opacity = "0";
+      return;
+    }
+    const clamped = clampUnitRatio(ratio);
+    const usableW = Math.max(1, geom.width - TRACK_PAD_X * 2);
+    const rawX = TRACK_PAD_X + clamped * usableW;
+    const clampedX = Math.max(20, Math.min(Math.max(20, geom.width - 20), rawX));
+    labelEl.textContent = formatTime(clamped * geom.safeDurationSec);
+    pillEl.style.left = `${clampedX.toFixed(1)}px`;
+    pillEl.style.opacity = "1";
+  }, []);
+
   const cancelDragRaf = useCallback(() => {
     if (dragRafRef.current !== null) {
       window.cancelAnimationFrame(dragRafRef.current);
@@ -295,7 +328,11 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
       setIsDragging(false);
       onScrubRatioChange?.(null);
     }
-  }, [canInteract, cancelDragRaf, onScrubRatioChange]);
+    if (!canPreviewTime) {
+      hoverRatioRef.current = null;
+      updateHoverPill(null);
+    }
+  }, [canInteract, canPreviewTime, cancelDragRaf, onScrubRatioChange, updateHoverPill]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -411,11 +448,23 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     lastNotifiedKeyRef.current = null;
     setIsDragging(true);
     paintGeometry(ampRef.current, phaseRef.current);
+    updateHoverPill(ratio);
     notifyScrub(ratio, true);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (activePointerIdRef.current !== e.pointerId || !canInteract) return;
+    if (activePointerIdRef.current !== e.pointerId) {
+      if (canPreviewTime && e.pointerType !== "touch") {
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (rect.width > 0) {
+          const hoverRatio = ratioFromRect(e.clientX, rect);
+          hoverRatioRef.current = hoverRatio;
+          updateHoverPill(hoverRatio);
+        }
+      }
+      return;
+    }
+    if (!canInteract) return;
     let rect = dragRectRef.current;
     if (!rect || rect.width <= 0) {
       rect = e.currentTarget.getBoundingClientRect();
@@ -424,6 +473,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     const ratio = ratioFromRect(e.clientX, rect);
     dragRatioRef.current = ratio;
     scheduleDragPaint();
+    updateHoverPill(ratio);
     notifyScrub(ratio, false);
   };
 
@@ -454,6 +504,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     dragRatioRef.current = null;
     setIsDragging(false);
     onScrubRatioChange?.(null);
+    updateHoverPill(hoverRatioRef.current);
   };
 
   return (
@@ -471,13 +522,45 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
       onPointerUp={(e) => finishDrag(e, true)}
       onPointerCancel={(e) => finishDrag(e, false)}
       onLostPointerCapture={(e) => finishDrag(e, false)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseEnter={(e) => {
+        setIsHovered(true);
+        if (canPreviewTime) {
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (rect.width > 0) {
+            const hoverRatio = ratioFromRect(e.clientX, rect);
+            hoverRatioRef.current = hoverRatio;
+            updateHoverPill(hoverRatio);
+          }
+        }
+      }}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        hoverRatioRef.current = null;
+        if (!isDraggingRef.current) {
+          updateHoverPill(null);
+        }
+      }}
       onKeyDown={onKeyDown}
       className={`relative flex h-5 w-full select-none items-center outline-none touch-none ${
         canInteract ? "cursor-pointer" : ""
       } ${isBuffering && isIndeterminate ? "animate-pulse" : ""}`}
     >
+      {canPreviewTime && width > 0 && (
+        <div
+          ref={hoverPillRef}
+          aria-hidden="true"
+          style={{
+            bottom: "calc(100% + 2px)",
+            left: "20px",
+            opacity: 0,
+            borderColor: `color-mix(in srgb, ${accentColor} 45%, rgba(255, 255, 255, 0.16))`,
+            transition: motionAllowed ? "opacity 120ms ease" : "none",
+          }}
+          className="pointer-events-none absolute z-30 -translate-x-1/2 rounded-full border bg-zinc-900/92 px-1.5 py-0.5 text-[9px] font-bold leading-none tabular-nums text-white shadow-sm backdrop-blur-xs dark:bg-zinc-950/92 dark:text-zinc-50"
+        >
+          <span ref={hoverLabelRef}>0:00</span>
+        </div>
+      )}
       {width > 0 && (
         <svg
           aria-hidden="true"
