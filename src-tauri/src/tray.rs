@@ -87,34 +87,36 @@ pub fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         .tooltip(TRAY_TOOLTIP)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match resolve_tray_action(event.id().as_ref()) {
-            Some(TrayAction::OpenSpotlight) => {
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.show();
+        .on_menu_event(
+            |app, event| match resolve_tray_action(event.id().as_ref()) {
+                Some(TrayAction::OpenSpotlight) => {
+                    if let Some(win) = app.get_webview_window("main") {
+                        let _ = win.show();
+                    }
+                    let _ = app.emit("hotkey:open-plugin", "spotlight");
                 }
-                let _ = app.emit("hotkey:open-plugin", "spotlight");
-            }
-            Some(TrayAction::ToggleCompact) => {
-                let next = !crate::is_widgets_paused();
-                crate::set_widgets_paused_state(app, next);
-            }
-            Some(action @ (TrayAction::OpenSettings | TrayAction::OpenAbout)) => {
-                if let Some((section, label)) = settings_target_for_action(action) {
-                    let app_handle = app.clone();
-                    std::thread::spawn(move || {
-                        if let Err(err) =
-                            crate::show_settings_window(Some(section.to_string()), &app_handle)
-                        {
-                            eprintln!("[Tray] Errore apertura {label}: {err}");
-                        }
-                    });
+                Some(TrayAction::ToggleCompact) => {
+                    let next = !crate::is_widgets_paused();
+                    crate::set_widgets_paused_state(app, next);
                 }
-            }
-            Some(TrayAction::Quit) => {
-                crate::exit_application(app);
-            }
-            None => {}
-        })
+                Some(action @ (TrayAction::OpenSettings | TrayAction::OpenAbout)) => {
+                    if let Some((section, label)) = settings_target_for_action(action) {
+                        let app_handle = app.clone();
+                        std::thread::spawn(move || {
+                            if let Err(err) =
+                                crate::show_settings_window(Some(section.to_string()), &app_handle)
+                            {
+                                eprintln!("[Tray] Errore apertura {label}: {err}");
+                            }
+                        });
+                    }
+                }
+                Some(TrayAction::Quit) => {
+                    crate::exit_application(app);
+                }
+                None => {}
+            },
+        )
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
                 button,
