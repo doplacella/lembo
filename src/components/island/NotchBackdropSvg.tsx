@@ -1,4 +1,4 @@
-import React, { useImperativeHandle, useRef } from "react";
+import React, { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { motion } from "motion/react";
 import type { AppearancePreferences, PluginId } from "../../types/plugins";
 import type { ResolvedSurfaceVisuals } from "../../utils/themeSkins";
@@ -157,14 +157,18 @@ export const NotchBackdropSvg: React.FC<NotchBackdropSvgProps> = ({
   const isLiquid = Boolean(surfaceVisuals.isLiquidGlass && surfaceVisuals.liquidRimColors);
   const rimColors = surfaceVisuals.liquidRimColors;
   const glassOn = appearancePrefs.glassEffects ?? true;
-  const useCausticDisp =
-    isLiquid &&
-    glassOn &&
-    !suppressCaustic &&
-    !isCollapsingToUltra &&
-    !isEnteringFromUltra &&
+  const isLiquidGooActive =
     (appearancePrefs.liquidMorph ?? true) &&
-    appearancePrefs.animationsEnabled;
+    appearancePrefs.animationsEnabled &&
+    (isCollapsingToUltra || isEnteringFromUltra) &&
+    surfaceVisuals.fillOpacity > 0.08;
+  const causticShouldRun =
+    glassOn &&
+    surfaceVisuals.fillOpacity > 0.04 &&
+    (appearancePrefs.liquidMorph ?? true) &&
+    appearancePrefs.animationsEnabled &&
+    !suppressCaustic &&
+    Boolean(activePlugin || isOverflowDrawerVisible || isEnteringFromUltra);
   const causticKey = isEnteringFromUltra
     ? "wake"
     : isOverflowDrawerVisible
@@ -172,6 +176,33 @@ export const NotchBackdropSvg: React.FC<NotchBackdropSvgProps> = ({
     : activePlugin
     ? "panel-open"
     : "idle";
+  const [causticDoneKey, setCausticDoneKey] = useState<string | null>(null);
+  const causticTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (causticTimerRef.current !== null) {
+      window.clearTimeout(causticTimerRef.current);
+      causticTimerRef.current = null;
+    }
+    if (!causticShouldRun) {
+      setCausticDoneKey(null);
+      return;
+    }
+    setCausticDoneKey(null);
+    // Fallback di sicurezza (animazione CSS wdi-liquid-caustic = 2.4s): smonta il rect a fine sweep
+    causticTimerRef.current = window.setTimeout(() => {
+      causticTimerRef.current = null;
+      setCausticDoneKey(causticKey);
+    }, 2600);
+    return () => {
+      if (causticTimerRef.current !== null) {
+        window.clearTimeout(causticTimerRef.current);
+        causticTimerRef.current = null;
+      }
+    };
+  }, [causticShouldRun, causticKey]);
+
+  const showCaustic = causticShouldRun && causticDoneKey !== causticKey;
 
   return (
     <div
@@ -196,15 +227,17 @@ export const NotchBackdropSvg: React.FC<NotchBackdropSvgProps> = ({
         className="pointer-events-none absolute inset-0 overflow-visible"
       >
         <defs>
-          <filter id="wdi-liquid-goo" x="-25%" y="-35%" width="150%" height="190%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="4.5" result="blur" />
-            <feColorMatrix
-              in="blur"
-              mode="matrix"
-              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"
-              result="goo"
-            />
-          </filter>
+          {isLiquidGooActive && (
+            <filter id="wdi-liquid-goo" x="-25%" y="-35%" width="150%" height="190%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="4.5" result="blur" />
+              <feColorMatrix
+                in="blur"
+                mode="matrix"
+                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"
+                result="goo"
+              />
+            </filter>
+          )}
           <clipPath id="wdi-liquid-top-guard">
             <rect ref={topGuardRectRef} x="-40" y="0" width={svgW + 80} height={svgH + 64} />
           </clipPath>
@@ -276,10 +309,7 @@ export const NotchBackdropSvg: React.FC<NotchBackdropSvgProps> = ({
             </>
           )}
         </defs>
-        {(appearancePrefs.liquidMorph ?? true) &&
-          appearancePrefs.animationsEnabled &&
-          (isCollapsingToUltra || isEnteringFromUltra) &&
-          surfaceVisuals.fillOpacity > 0.08 && (
+        {isLiquidGooActive && (
             <g clipPath="url(#wdi-liquid-top-guard)">
               <g filter="url(#wdi-liquid-goo)">
                 <rect
@@ -439,46 +469,31 @@ export const NotchBackdropSvg: React.FC<NotchBackdropSvgProps> = ({
                 <stop offset="52%" stopColor={rimColors.mid} stopOpacity="0.28" />
                 <stop offset="100%" stopColor={rimColors.end} stopOpacity="0" />
               </radialGradient>
-              {useCausticDisp && (
-                <filter id="wdi-liquid-caustic-disp" x="-12%" y="-12%" width="124%" height="124%">
-                  <feTurbulence
-                    type="fractalNoise"
-                    baseFrequency="0.014 0.035"
-                    numOctaves="1"
-                    seed="7"
-                    result="warp"
-                  />
-                  <feDisplacementMap
-                    in="SourceGraphic"
-                    in2="warp"
-                    scale="3.5"
-                    xChannelSelector="R"
-                    yChannelSelector="G"
-                  />
-                </filter>
-              )}
+              {/* Filtro SVG feTurbulence+feDisplacementMap rimosso: allocava ~100 MB in WV2:GPU e +15 pp su WV2:Renderer */}
             </>
           )}
         </defs>
         {glassOn && surfaceVisuals.fillOpacity > 0.04 && (
           <g clipPath="url(#wdi-notch-fx-clip)">
-            {(appearancePrefs.liquidMorph ?? true) &&
-              appearancePrefs.animationsEnabled &&
-              !suppressCaustic &&
-              (activePlugin || isOverflowDrawerVisible || isEnteringFromUltra) && (
-                <g filter={useCausticDisp ? "url(#wdi-liquid-caustic-disp)" : undefined}>
-                  <rect
-                    ref={causticRectRef}
-                    key={causticKey}
-                    x="0"
-                    y="0"
-                    width={Math.max(120, svgW * 0.45)}
-                    height={svgH}
-                    fill="url(#wdi-liquid-caustic-grad)"
-                    className="wdi-liquid-caustic"
-                  />
-                </g>
-              )}
+            {showCaustic && (
+              <rect
+                ref={causticRectRef}
+                key={causticKey}
+                x="0"
+                y="0"
+                width={Math.max(120, svgW * 0.45)}
+                height={svgH}
+                fill="url(#wdi-liquid-caustic-grad)"
+                className="wdi-liquid-caustic"
+                onAnimationEnd={() => {
+                  if (causticTimerRef.current !== null) {
+                    window.clearTimeout(causticTimerRef.current);
+                    causticTimerRef.current = null;
+                  }
+                  setCausticDoneKey(causticKey);
+                }}
+              />
+            )}
             <circle
               ref={notchSpotlightRef}
               cx={svgW / 2}
