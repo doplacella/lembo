@@ -127,4 +127,24 @@ $summary | Format-List
 
 $csv = Join-Path $env:USERPROFILE "Desktop\wdi-idle-profile.csv"
 $summary | Export-Csv -Path $csv -Append -NoTypeInformation
+
+$detailsCsv = Join-Path $env:USERPROFILE "Desktop\wdi-idle-profile-details.csv"
+$detailRows = $rows | ForEach-Object {
+  [pscustomobject]@{
+    Timestamp = $summary.Timestamp
+    Scenario  = $Scenario
+    RefreshHz = $hzTag
+    PID       = $_.PID
+    Role      = $_.Role
+    Cpu1C     = $_.Cpu1C
+    GpuPct    = $_.GpuPct
+    WsMB      = $_.WsMB
+    PrivMB    = $_.PrivMB
+    Threads   = $_.Threads
+    Handles   = $_.Handles
+  }
+}
+$detailRows | Export-Csv -Path $detailsCsv -Append -NoTypeInformation
+
 Write-Host "Salvato in: $csv (campioni GPU validi: $okGpuTicks)" -ForegroundColor Green
+Write-Host "Dettaglio per ruolo: $detailsCsv" -ForegroundColor Gray
