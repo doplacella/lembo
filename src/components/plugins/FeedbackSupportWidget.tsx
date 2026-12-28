@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { invoke } from "@tauri-apps/api/core";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import { GUIDE_CHAPTERS } from "../../data/guideChapters";
-import type { SurfaceTheme } from "../../types/plugins";
+import type { BarSurfaceTheme } from "../../types/plugins";
 import {
   MAX_SUPPORT_MESSAGE_LEN,
   MAX_SUPPORT_SUBJECT_LEN,
@@ -23,7 +23,7 @@ import {
 
 interface FeedbackSupportExpandedCardProps {
   effectiveTheme: "light" | "dark";
-  surfaceTheme: SurfaceTheme;
+  surfaceTheme: BarSurfaceTheme;
   accentColor: string;
   onOpenSettings: (section?: string) => void;
 }
