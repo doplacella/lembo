@@ -15,7 +15,23 @@ import {
   transparencyPercentToOpacity,
 } from "../../../utils/themeSkins";
 import { GlassSlider } from "../../ui/GlassSlider";
+import { type TranslationKey, useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
+
+const TRANSPARENCY_PRESET_KEYS: Record<number, TranslationKey> = {
+  0: "settings.appearance.surface.transPreset.0",
+  25: "settings.appearance.surface.transPreset.25",
+  50: "settings.appearance.surface.transPreset.50",
+  75: "settings.appearance.surface.transPreset.75",
+  100: "settings.appearance.surface.transPreset.100",
+};
+
+const SHADOW_PRESET_KEYS: Record<string, TranslationKey> = {
+  none: "settings.appearance.surface.shadowPreset.none",
+  subtle: "settings.appearance.surface.shadowPreset.subtle",
+  medium: "settings.appearance.surface.shadowPreset.medium",
+  deep: "settings.appearance.surface.shadowPreset.deep",
+};
 
 interface SystemZoomInfoPayload {
   activeMonitorId?: string;
@@ -32,6 +48,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
   appearance,
   updateAppearance,
 }) => {
+  const { t } = useI18n();
   const [liveZoomInfo, setLiveZoomInfo] = useState<{
     effectiveZoom: number | null;
     monitorRes: string | null;
@@ -99,7 +116,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Trasparenza
+              {t("settings.appearance.surface.transparencyHeading")}
             </h2>
           </div>
           <span
@@ -109,13 +126,13 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
             }}
             className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums"
           >
-            Trasparenza {curTransPct}%
+            {t("settings.appearance.surface.transparencyBadge", { pct: curTransPct })}
           </span>
         </div>
 
         <div className="flex items-center gap-3">
           <span className="shrink-0 text-[10.5px] font-semibold opacity-65">
-            Opaca (0%)
+            {t("settings.appearance.surface.opaqueLabel")}
           </span>
           <GlassSlider
             min={0}
@@ -129,11 +146,11 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
             }
             size="md"
             formatValue={(v) => `${v}%`}
-            ariaLabel="Trasparenza della barra"
+            ariaLabel={t("settings.appearance.surface.transparencyAria")}
             className="flex-1"
           />
           <span className="shrink-0 text-[10.5px] font-semibold opacity-65">
-            Trasparente (100%)
+            {t("settings.appearance.surface.transparentLabel")}
           </span>
         </div>
 
@@ -151,7 +168,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
                     ),
                   })
                 }
-                aria-label={preset.label}
+                aria-label={`${TRANSPARENCY_PRESET_KEYS[preset.transparency] ? t(TRANSPARENCY_PRESET_KEYS[preset.transparency]) : preset.name} (${preset.transparency}%)`}
                 className={`flex flex-col items-center justify-center rounded-xl px-1.5 py-1.5 text-center leading-tight transition last:col-span-2 md:last:col-span-1 cursor-pointer ${
                   active
                     ? "wdi-accent-solid shadow-sm"
@@ -159,7 +176,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
                 }`}
               >
                 <span className="text-[10.5px] font-semibold">
-                  {preset.name}
+                  {TRANSPARENCY_PRESET_KEYS[preset.transparency] ? t(TRANSPARENCY_PRESET_KEYS[preset.transparency]) : preset.name}
                 </span>
                 <span className="mt-0.5 text-[9.5px] font-bold tabular-nums opacity-80">
                   ({preset.transparency}%)
@@ -174,10 +191,10 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
       <div className="flex items-center justify-between gap-3 pt-3.5">
         <div>
           <div className="text-xs font-semibold">
-            Rinforzo automatico visibilità icone
+            {t("settings.appearance.surface.adaptiveIconsTitle")}
           </div>
           <div className="text-[11px] opacity-60">
-            Oltre il 20% di trasparenza aumenta progressivamente spessore dei tratti SVG, alone di contrasto e micro-capsule sulle icone della barra e della pillola Ultra-compatta.
+            {t("settings.appearance.surface.adaptiveIconsDesc")}
           </div>
         </div>
         <button
@@ -202,7 +219,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Ombra
+            {t("settings.appearance.surface.shadowHeading")}
           </h2>
         </div>
         <span
@@ -213,14 +230,14 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
           className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums"
         >
           {shadowIntensity === 0
-            ? "Disattivata"
+            ? t("settings.appearance.surface.shadowOff")
             : `${shadowIntensity}% · ${shadowBlur}px`}
         </span>
       </div>
 
       <div className="flex items-center gap-3">
         <span className="shrink-0 text-[10.5px] font-semibold opacity-65">
-          Nessuna (0%)
+          {t("settings.appearance.surface.shadowNoneLabel")}
         </span>
         <GlassSlider
           min={0}
@@ -232,11 +249,11 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
           }
           size="md"
           formatValue={(v) => `${v}%`}
-          ariaLabel="Intensità ombra della barra"
+          ariaLabel={t("settings.appearance.surface.shadowIntensityAria")}
           className="flex-1"
         />
         <span className="shrink-0 text-[10.5px] font-semibold opacity-65">
-          Forte (100%)
+          {t("settings.appearance.surface.shadowStrongLabel")}
         </span>
       </div>
 
@@ -262,7 +279,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
               }`}
             >
               <span className="text-[10.5px] font-semibold">
-                {preset.name}
+                {SHADOW_PRESET_KEYS[preset.id] ? t(SHADOW_PRESET_KEYS[preset.id]) : preset.name}
               </span>
               <span className="mt-0.5 text-[9.5px] font-bold tabular-nums opacity-80">
                 {preset.intensity === 0
@@ -282,7 +299,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
         }`}
       >
         <span className="w-24 shrink-0 text-[10.5px] font-semibold opacity-75">
-          Morbidezza
+          {t("settings.appearance.surface.shadowBlurLabel")}
         </span>
         <GlassSlider
           min={2}
@@ -293,7 +310,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
           onChange={(val) => updateAppearance({ barShadowBlur: val })}
           size="sm"
           formatValue={(v) => `${v}px`}
-          ariaLabel="Morbidezza sfocatura ombra"
+          ariaLabel={t("settings.appearance.surface.shadowBlurAria")}
           className="flex-1"
         />
         <span className="w-10 shrink-0 text-right text-[10.5px] font-bold tabular-nums opacity-75">
@@ -303,7 +320,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
 
       {shadowIntensity > 0 && curTransPct >= 96 && (
         <div className="rounded-xl border wdi-accent-card px-2.5 py-1.5 text-[10.5px] opacity-85">
-          Con trasparenza superiore al 95% l'ombra viene attenuata automaticamente per evitare aloni dietro il vetro trasparente.
+          {t("settings.appearance.surface.shadowAttenuatedHint")}
         </div>
       )}
     </section>
@@ -312,10 +329,10 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Zoom
+            {t("settings.appearance.surface.zoomHeading")}
           </h2>
           <p className="text-[11px] opacity-60">
-            Scala solo la barra via WebView2 (Impostazioni sempre al 100%).
+            {t("settings.appearance.surface.zoomSubtitle")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -325,7 +342,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
               onClick={() => updateAppearance({ barZoomAuto: false, barZoom: 1.0 })}
               className="rounded-lg border border-zinc-200 px-2 py-0.5 text-[10.5px] font-semibold opacity-80 transition hover:bg-zinc-100 hover:opacity-100 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer"
             >
-              Reset
+              {t("settings.appearance.surface.zoomReset")}
             </button>
           )}
           <span
@@ -335,7 +352,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
             }}
             className="rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums"
           >
-            {isBarZoomAuto ? `Auto · ${displayBarZoomPct}%` : `${curBarZoomPct}%`}
+            {isBarZoomAuto ? t("settings.appearance.surface.zoomAutoBadge", { pct: displayBarZoomPct }) : `${curBarZoomPct}%`}
           </span>
         </div>
       </div>
@@ -357,7 +374,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
           }
           size="md"
           formatValue={(v) => `${v}%`}
-          ariaLabel="Zoom nativo della barra"
+          ariaLabel={t("settings.appearance.surface.zoomAria")}
           className="flex-1"
         />
         <span className="shrink-0 text-[10.5px] font-semibold opacity-65">
@@ -375,7 +392,7 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
               : "border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950"
           }`}
         >
-          Auto
+          {t("settings.appearance.surface.zoomAutoBtn")}
         </button>
         {BAR_ZOOM_PRESETS.map((preset) => {
           const active =
@@ -401,13 +418,13 @@ export const AppearanceSurfaceTab: React.FC<AppearanceSurfaceTabProps> = ({
 
       {isBarZoomAuto && (
         <div className="rounded-xl border wdi-accent-card px-2.5 py-1.5 text-[10.5px] opacity-85">
-          Modalità Auto attiva{liveZoomInfo.monitorRes ? ` (${liveZoomInfo.monitorRes})` : ""}: scala all'85%–95% sui portatili/schermi HiDPI (≥125%), resta almeno al 100% sui display standard per mantenere nitidi i font da 10px e sale fino al 135% su 4K. Sposta lo slider o scegli una percentuale per passare al manuale.
+          {t("settings.appearance.surface.zoomAutoHint", { res: liveZoomInfo.monitorRes ? ` (${liveZoomInfo.monitorRes})` : "" })}
         </div>
       )}
 
       {displayBarZoomPct > 110 && (
         <div className="rounded-xl border wdi-accent-card px-2.5 py-1.5 text-[10.5px] opacity-85">
-          Su schermi piccoli o con scaling Windows elevato (150%–175%) i pannelli larghi a 3 colonne come Media Player vengono limitati automaticamente alla larghezza del monitor per evitare tagli ai lati.
+          {t("settings.appearance.surface.zoomHighHint")}
         </div>
       )}
     </section>

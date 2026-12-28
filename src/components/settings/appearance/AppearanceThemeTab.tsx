@@ -6,6 +6,7 @@ import {
   BAR_SURFACE_THEMES,
   getAccentMeta,
 } from "../../../utils/themeSkins";
+import { useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
 
 interface AppearanceThemeTabProps {
@@ -21,6 +22,9 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
   effectiveTheme,
   osTheme,
 }) => {
+  const { t } = useI18n();
+  const osThemeLabel = osTheme === "dark" ? t("settings.appearance.theme.dark") : t("settings.appearance.theme.light");
+  const effectiveThemeLabel = effectiveTheme === "dark" ? t("settings.appearance.theme.dark") : t("settings.appearance.theme.light");
   const prevAcc = getAccentMeta(appearance.accentColor);
   const skinMeta =
     BAR_SURFACE_THEMES.find(
@@ -34,14 +38,14 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Tema Interfaccia
+            {t("settings.appearance.theme.heading")}
           </h2>
           <p className="text-[11px] opacity-60">
-            Solo barra superiore (Impostazioni: {osTheme === "dark" ? "Scuro" : "Chiaro"}).
+            {t("settings.appearance.theme.subtitle", { osTheme: osThemeLabel })}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-black/5 px-2.5 py-0.5 text-[10.5px] font-semibold dark:bg-white/10">
-          Barra: {effectiveTheme === "dark" ? "Scuro" : "Chiaro"}
+          {t("settings.appearance.theme.barBadge", { theme: effectiveThemeLabel })}
         </span>
       </div>
 
@@ -50,22 +54,22 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
           [
             {
               id: "light" as ThemeMode,
-              label: "Chiaro",
-              desc: "Superficie luminosa",
+              label: t("settings.appearance.theme.light"),
+              desc: t("settings.appearance.theme.lightDesc"),
               previewClass:
                 "bg-zinc-200/80 border-zinc-300 text-zinc-900",
             },
             {
               id: "dark" as ThemeMode,
-              label: "Scuro",
-              desc: "Contrasto cornice OLED",
+              label: t("settings.appearance.theme.dark"),
+              desc: t("settings.appearance.theme.darkDesc"),
               previewClass:
                 "bg-zinc-900 border-zinc-700 text-zinc-100",
             },
             {
               id: "system" as ThemeMode,
-              label: "Segui dispositivo",
-              desc: `Windows (${osTheme === "dark" ? "Scuro" : "Chiaro"})`,
+              label: t("settings.appearance.theme.systemLabel"),
+              desc: t("settings.appearance.theme.systemDesc", { osTheme: osThemeLabel }),
               previewClass:
                 "bg-linear-to-r from-zinc-200 via-zinc-200 to-zinc-900 border-zinc-400 text-zinc-800",
             },
@@ -101,7 +105,7 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Stile Barra
+            {t("settings.appearance.skin.heading")}
           </h2>
         </div>
         <span
@@ -111,7 +115,7 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
           }}
           className="rounded-full px-2.5 py-0.5 text-[10.5px] font-bold"
         >
-          {skinMeta.label}
+          {t(`settings.appearance.skin.${skinMeta.id}.label`)}
         </span>
       </div>
 
@@ -158,9 +162,9 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
                   <span className="h-1 w-1 rounded-full bg-current opacity-80" />
                 </div>
               </div>
-              <div className="text-xs font-bold">{skin.label}</div>
+              <div className="text-xs font-bold">{t(`settings.appearance.skin.${skin.id}.label`)}</div>
               <div className="text-[10px] opacity-60">
-                {skin.description}
+                {t(`settings.appearance.skin.${skin.id}.desc`)}
               </div>
             </button>
           );
@@ -213,13 +217,13 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold">{skin.label}</span>
+                <span className="text-xs font-bold">{t(`settings.appearance.skin.${skin.id}.label`)}</span>
                 <span className="rounded-full wdi-accent-chip px-2 py-0.5 text-[9.5px] font-bold">
-                  Adattivo · Ottico
+                  {t("settings.appearance.skin.featuredBadge")}
                 </span>
               </div>
               <div className="mt-0.5 text-[10.5px] opacity-65">
-                {skin.description}
+                {t(`settings.appearance.skin.${skin.id}.desc`)}
               </div>
             </div>
           </button>
@@ -233,14 +237,14 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Colore Accento
+              {t("settings.appearance.accent.heading")}
             </h2>
             <p className="text-[11px] opacity-60">
-              Applicato a barra, anteprima e divisori delle Impostazioni.
+              {t("settings.appearance.accent.subtitle")}
             </p>
           </div>
           <span className="shrink-0 text-[11px] font-semibold opacity-75">
-            {prevAcc.label}
+            {t(`settings.appearance.accent.${prevAcc.id}`)}
           </span>
         </div>
 
@@ -274,7 +278,7 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
                       : ""
                   }`}
                 />
-                <span className="truncate">{acc.label}</span>
+                <span className="truncate">{t(`settings.appearance.accent.${acc.id}`)}</span>
               </button>
             );
           })}
@@ -285,10 +289,10 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
       <div className="flex items-center justify-between pt-3.5">
         <div>
           <div className="text-xs font-semibold">
-            Tipografia compatta ad alta leggibilità
+            {t("settings.appearance.typography.title")}
           </div>
           <div className="text-[11px] opacity-60">
-            Ottimizza spaziatura dei caratteri e numeri tabellari su barra, tendine e widget.
+            {t("settings.appearance.typography.desc")}
           </div>
         </div>
         <button
@@ -305,9 +309,9 @@ export const AppearanceThemeTab: React.FC<AppearanceThemeTabProps> = ({
       </div>
 
       <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/90 px-3 py-2.5 text-[11px] leading-relaxed dark:border-zinc-800 dark:bg-zinc-950/60">
-        <span className="font-semibold">Finestra Impostazioni:</span>{" "}
+        <span className="font-semibold">{t("settings.appearance.settingsWindowNoteLabel")}</span>{" "}
         <span className="opacity-75">
-          mantiene sempre sfondo solido opaco e tema nativo di Windows ({osTheme === "dark" ? "Scuro" : "Chiaro"}), indipendentemente da tema, skin o accento scelti per la barra, così da evitare artefatti grafici all'apertura.
+          {t("settings.appearance.settingsWindowNoteBody", { osTheme: osThemeLabel })}
         </span>
       </div>
     </section>

@@ -3,10 +3,12 @@ import { EtchedDivider } from "../ui/EtchedDivider";
 import { PowerProfileId } from "../../types/plugins";
 import { formatBytesTotal } from "../plugins/NetworkWidget";
 import { GlassSelect } from "../ui/GlassSelect";
+import { useI18n } from "../../i18n";
 import { ToggleSwitch } from "./shared";
 import type { SettingsSectionsContext } from "./context";
 
 export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -31,10 +33,10 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-semibold">
-                    Monitoraggio attivo della CPU
+                    {t("settings.telemetry.cpuTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Mostra il carico percentuale del processore nella linguetta.
+                    {t("settings.telemetry.cpuDesc")}
                   </div>
                 </div>
                 <button
@@ -54,10 +56,10 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
               <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Monitoraggio attivo della RAM
+                    {t("settings.telemetry.ramTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Mostra la memoria RAM in uso e il grafico live nella linguetta.
+                    {t("settings.telemetry.ramDesc")}
                   </div>
                 </div>
                 <button
@@ -77,10 +79,10 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
               <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Mostra unità disco collegate (usato / residuo)
+                    {t("settings.telemetry.diskTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Visualizza lo spazio usato e libero per tutti i dischi fissi ed esterni collegati.
+                    {t("settings.telemetry.diskDesc")}
                   </div>
                 </div>
                 <button
@@ -100,10 +102,10 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
               <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Mostra Top 3 processi (CPU / RAM)
+                    {t("settings.telemetry.topProcTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Elenca i 3 processi con maggior consumo di CPU o RAM con chiusura rapida.
+                    {t("settings.telemetry.topProcDesc")}
                   </div>
                 </div>
                 <button
@@ -121,11 +123,11 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
             </section>
 
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
-              <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">Rete & Velocità Live</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">{t("settings.telemetry.networkHeading")}</h2>
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <label className="text-xs font-semibold">
-                    Server destinazione Ping
+                    {t("settings.telemetry.pingLabel")}
                   </label>
                   <span className="text-[11px] font-mono opacity-60">
                     {network?.pingTarget ?? networkPrefs.pingHost}
@@ -143,14 +145,14 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
                     type="text"
                     value={pingHostDraft}
                     onChange={(e) => setPingHostDraft(e.target.value)}
-                    placeholder="Es. 1.1.1.1 oppure 8.8.8.8"
+                    placeholder={t("settings.telemetry.pingPlaceholder")}
                     className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-700 dark:bg-zinc-950"
                   />
                   <button
                     type="submit"
                     className="shrink-0 rounded-xl wdi-accent-solid px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer"
                   >
-                    Salva
+                    {t("common.save")}
                   </button>
                 </form>
               </div>
@@ -159,14 +161,15 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
               <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Mostra totali traffico sessione nella tendina
+                    {t("settings.telemetry.sessionTotalsTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
                     {network
-                      ? `Attuale: ↓${formatBytesTotal(
-                          network.sessionDownloadBytes
-                        )} · ↑${formatBytesTotal(network.sessionUploadBytes)}`
-                      : "Contatore cumulativo dall'avvio"}
+                      ? t("settings.telemetry.sessionTotalsCurrent", {
+                          down: formatBytesTotal(network.sessionDownloadBytes),
+                          up: formatBytesTotal(network.sessionUploadBytes),
+                        })
+                      : t("settings.telemetry.sessionTotalsHint")}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -175,7 +178,7 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
                     onClick={resetNetworkSession}
                     className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold opacity-80 hover:opacity-100 dark:border-zinc-700 cursor-pointer"
                   >
-                    Azzera
+                    {t("settings.telemetry.resetBtn")}
                   </button>
                   <button
                     type="button"
@@ -193,15 +196,15 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
             </section>
 
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
-              <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">Batteria & Luminosità</h2>
+              <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">{t("settings.telemetry.batteryHeading")}</h2>
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-semibold">
-                      Cambio automatico profilo su CA / Batteria
+                      {t("settings.telemetry.autoProfileTitle")}
                     </div>
                     <div className="text-[11px] opacity-60">
-                      Applica il piano preferito quando colleghi o scolleghi l'alimentatore.
+                      {t("settings.telemetry.autoProfileDesc")}
                     </div>
                   </div>
                   <button
@@ -221,7 +224,7 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <div className="mb-1 text-[11px] font-semibold opacity-75">
-                        Con alimentatore (CA)
+                        {t("settings.telemetry.acProfileLabel")}
                       </div>
                       <GlassSelect
                         value={batteryPrefs.preferredAcProfile ?? "balanced"}
@@ -231,18 +234,18 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
                           })
                         }
                         options={[
-                          { value: "power-saver", label: "Risparmio" },
-                          { value: "balanced", label: "Bilanciato" },
-                          { value: "high-performance", label: "Prestazioni" },
+                          { value: "power-saver", label: t("settings.telemetry.profileSaver") },
+                          { value: "balanced", label: t("settings.telemetry.profileBalanced") },
+                          { value: "high-performance", label: t("settings.telemetry.profilePerformance") },
                         ]}
-                        ariaLabel="Profilo energetico con alimentatore"
+                        ariaLabel={t("settings.telemetry.acProfileAria")}
                         size="md"
                         className="w-full"
                       />
                     </div>
                     <div>
                       <div className="mb-1 text-[11px] font-semibold opacity-75">
-                        A batteria
+                        {t("settings.telemetry.batteryProfileLabel")}
                       </div>
                       <GlassSelect
                         value={batteryPrefs.preferredBatteryProfile ?? "power-saver"}
@@ -252,11 +255,11 @@ export const TelemetrySettingsSection: React.FC<{ ctx: SettingsSectionsContext }
                           })
                         }
                         options={[
-                          { value: "power-saver", label: "Risparmio" },
-                          { value: "balanced", label: "Bilanciato" },
-                          { value: "high-performance", label: "Prestazioni" },
+                          { value: "power-saver", label: t("settings.telemetry.profileSaver") },
+                          { value: "balanced", label: t("settings.telemetry.profileBalanced") },
+                          { value: "high-performance", label: t("settings.telemetry.profilePerformance") },
                         ]}
-                        ariaLabel="Profilo energetico a batteria"
+                        ariaLabel={t("settings.telemetry.batteryProfileAria")}
                         size="md"
                         className="w-full"
                       />

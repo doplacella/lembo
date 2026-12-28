@@ -6,6 +6,7 @@ import {
   opacityToTransparencyPercent,
   transparencyPercentToOpacity,
 } from "../../../utils/themeSkins";
+import { useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
 import type { NotchAcrylicStatus } from "./constants";
 
@@ -20,6 +21,7 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
   updateAppearance,
   acrylicStatus,
 }) => {
+  const { t } = useI18n();
   const nativeAcrylicOn = appearance.nativeAcrylic ?? true;
   const curTransPct = opacityToTransparencyPercent(appearance.barOpacity);
   const acrylicOpacityActive = isNativeAcrylicOpacityActive(appearance.barOpacity);
@@ -29,7 +31,7 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
     <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
       <div>
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Effetto vetro Acrylic
+          {t("settings.appearance.effects.acrylicHeading")}
         </h2>
       </div>
 
@@ -37,10 +39,10 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
       <div className="flex items-center justify-between gap-3 pt-3">
         <div>
           <div className="text-xs font-semibold">
-            Effetti vetro, grana materica e riflesso cursore
+            {t("settings.appearance.effects.glassTitle")}
           </div>
           <div className="text-[11px] opacity-60">
-            Applica texture noise sottile, sfumatura superiore e luce speculare dinamica che segue il cursore sulla barra e sui pannelli.
+            {t("settings.appearance.effects.glassDesc")}
           </div>
         </div>
         <button
@@ -62,7 +64,7 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold">
-                Sfocatura Acrylic reale dietro la barra (DirectComposition)
+                {t("settings.appearance.effects.nativeAcrylicTitle")}
               </span>
               {acrylicStatus && (
                 <span
@@ -75,33 +77,29 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
                   }`}
                 >
                   {!nativeAcrylicOn
-                    ? "Disattivato"
+                    ? t("settings.appearance.effects.statusDisabled")
                     : acrylicStatus.supported
-                    ? acrylicStatus.active
-                      ? `${
-                          acrylicStatus.backend === "directcomposition-blur"
-                            ? "Acrylic Blur"
-                            : acrylicStatus.backend === "directcomposition"
-                            ? "DirectComp"
-                            : acrylicStatus.backend === "dwm-blur"
-                            ? "Blur DWM"
-                            : "Acrylic DWM"
-                        } · Attivo`
-                      : `${
-                          acrylicStatus.backend === "directcomposition-blur"
-                            ? "Acrylic Blur"
-                            : acrylicStatus.backend === "directcomposition"
-                            ? "DirectComp"
-                            : acrylicStatus.backend === "dwm-blur"
-                            ? "Blur DWM"
-                            : "Acrylic DWM"
-                        } · Pronto`
-                    : "Fallback SVG"}
+                    ? t(
+                        acrylicStatus.active
+                          ? "settings.appearance.effects.statusActive"
+                          : "settings.appearance.effects.statusReady",
+                        {
+                          backend:
+                            acrylicStatus.backend === "directcomposition-blur"
+                              ? "Acrylic Blur"
+                              : acrylicStatus.backend === "directcomposition"
+                              ? "DirectComp"
+                              : acrylicStatus.backend === "dwm-blur"
+                              ? "Blur DWM"
+                              : "Acrylic DWM",
+                        }
+                      )
+                    : t("settings.appearance.effects.statusFallback")}
                 </span>
               )}
             </div>
             <div className="mt-0.5 text-[11px] opacity-60">
-              Sfoca realmente il desktop e le finestre dietro la silhouette curva della notch tramite DirectComposition (HostBackdropBrush + GaussianBlur GPU + clip geometrica antialiasata).
+              {t("settings.appearance.effects.nativeAcrylicDesc")}
             </div>
           </div>
           <button
@@ -119,7 +117,7 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
 
         {nativeAcrylicOn && acrylicStatus && !acrylicStatus.supported && (
           <div className="rounded-xl border border-amber-500/25 bg-amber-500/8 px-2.5 py-1.5 text-[10.5px] opacity-90">
-            Modalità fallback attiva: {acrylicStatus.reason}.
+            {t("settings.appearance.effects.fallbackReason", { reason: acrylicStatus.reason })}
           </div>
         )}
 
@@ -127,8 +125,8 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border wdi-accent-card px-2.5 py-1.5 text-[10.5px]">
             <span className="min-w-0 flex-1 opacity-85">
               {curTransPct < 2
-                ? "Con trasparenza 0%–1% (quasi opaca) il riempimento copre la sfocatura reale: imposta 2%–95% (consigliato 25%–75%) per vederla."
-                : "Con trasparenza superiore al 95% la sfocatura viene nascosta per lasciare il vetro completamente trasparente."}
+                ? t("settings.appearance.effects.opacityLowHint")
+                : t("settings.appearance.effects.opacityHighHint")}
             </span>
             <button
               type="button"
@@ -140,7 +138,7 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
               }
               className="wdi-accent-solid shrink-0 rounded-lg px-2.5 py-1 text-[10.5px] font-bold transition cursor-pointer"
             >
-              Vetro 45%
+              {t("settings.appearance.effects.glass45Btn")}
             </button>
           </div>
         )}
@@ -150,10 +148,10 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
     <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
       <div>
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Effetti GPU e Liquid Morph
+          {t("settings.appearance.effects.gpuHeading")}
         </h2>
         <p className="text-[11px] opacity-60">
-          Effetti GPU WebGL2/Canvas 2D e morphing liquido SVG.
+          {t("settings.appearance.effects.gpuSubtitle")}
         </p>
       </div>
 
@@ -161,10 +159,10 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
       <div className="flex items-center justify-between gap-3 pt-3">
         <div>
           <div className="text-xs font-semibold">
-            Sfondi meteo WebGL2 e spettro audio GPU
+            {t("settings.appearance.effects.canvasTitle")}
           </div>
           <div className="text-[11px] opacity-60">
-            Cielo atmosferico procedurale con particelle parallax nel Meteo e visualizzatore Hi-Fi con peak-hold e riflesso nel Volume (0% CPU in silenzio).
+            {t("settings.appearance.effects.canvasDesc")}
           </div>
         </div>
         <button
@@ -188,10 +186,10 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
       <div className="flex items-center justify-between gap-3 pt-3">
         <div>
           <div className="text-xs font-semibold">
-            Sfondo copertina dinamico nel Player Media
+            {t("settings.appearance.effects.mediaBgTitle")}
           </div>
           <div className="text-[11px] opacity-60">
-            Espande la copertina sfocata a tutta card con crossfade morbido tra i brani, leggero respiro durante il play ed eco ambientale nel palco Karaoke.
+            {t("settings.appearance.effects.mediaBgDesc")}
           </div>
         </div>
         <button
@@ -215,10 +213,10 @@ export const AppearanceEffectsTab: React.FC<AppearanceEffectsTabProps> = ({
       <div className="flex items-center justify-between gap-3 pt-3">
         <div>
           <div className="text-xs font-semibold">
-            Morphing liquido SVG (goccia & onde luce)
+            {t("settings.appearance.effects.liquidMorphTitle")}
           </div>
           <div className="text-[11px] opacity-60">
-            Aggiunge filtro organico feGaussianBlur/feColorMatrix durante la chiusura/apertura Ultra-compatta e un lieve bagliore liquido al cambio pannello.
+            {t("settings.appearance.effects.liquidMorphDesc")}
           </div>
         </div>
         <button

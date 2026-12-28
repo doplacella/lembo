@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { EtchedDivider } from "../../ui/EtchedDivider";
 import type { AppearancePreferences, MotionPreset } from "../../../types/plugins";
 import { MOTION_PRESETS } from "../../../utils/motionPresets";
+import { useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
 
 interface AppearanceMotionTabProps {
@@ -15,6 +16,7 @@ export const AppearanceMotionTab: React.FC<AppearanceMotionTabProps> = ({
   updateAppearance,
   setPreviewExpanded,
 }) => {
+  const { t } = useI18n();
   const previewTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export const AppearanceMotionTab: React.FC<AppearanceMotionTabProps> = ({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Motion
+            {t("settings.appearance.motion.heading")}
           </h2>
         </div>
         <button
@@ -41,7 +43,7 @@ export const AppearanceMotionTab: React.FC<AppearanceMotionTabProps> = ({
               animationsEnabled: !appearance.animationsEnabled,
             })
           }
-          aria-label="Attiva o disattiva animazioni motion"
+          aria-label={t("settings.appearance.motion.toggleAria")}
           className="shrink-0 cursor-pointer"
         >
           <ToggleSwitch checked={appearance.animationsEnabled} />
@@ -56,7 +58,7 @@ export const AppearanceMotionTab: React.FC<AppearanceMotionTabProps> = ({
  : "opacity-45 pointer-events-none"
  }`}
  >
-        <div className="text-xs font-semibold">Tipologia di Motion</div>
+        <div className="text-xs font-semibold">{t("settings.appearance.motion.typeLabel")}</div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {MOTION_PRESETS.map((preset) => {
             const isSelected = appearance.motionPreset === preset.id;

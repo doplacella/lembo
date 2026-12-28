@@ -65,7 +65,7 @@ export const AppearanceSettingsSection: React.FC<{
               type="button"
               role="tab"
               aria-selected={isActive}
-              title={tab.title}
+              title={t(`settings.appearance.tab.${tab.id}.title`)}
               onClick={() => setActiveSubtab(tab.id)}
               className={`flex items-center justify-center rounded-xl px-1.5 py-2 text-center text-[11px] font-semibold leading-tight transition cursor-pointer ${
                 isActive
@@ -73,7 +73,7 @@ export const AppearanceSettingsSection: React.FC<{
                   : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
               }`}
             >
-              <span>{tab.label}</span>
+              <span>{t(`settings.appearance.tab.${tab.id}.label`)}</span>
             </button>
           );
         })}

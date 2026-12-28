@@ -19,6 +19,7 @@ import {
   resolveIconVisibility,
   resolveSurfaceVisuals,
 } from "../../../utils/themeSkins";
+import { useI18n } from "../../../i18n";
 import { WeatherConditionGraphic } from "../../WeatherConditionGraphic";
 
 interface AppearanceLivePreviewProps {
@@ -34,6 +35,7 @@ export const AppearanceLivePreview: React.FC<AppearanceLivePreviewProps> = ({
   previewExpanded,
   setPreviewExpanded,
 }) => {
+  const { t } = useI18n();
   const curTransPct = opacityToTransparencyPercent(appearance.barOpacity);
   const curBarZoomPct = resolveBarZoomPercent(appearance.barZoom);
   const prevVis = resolveSurfaceVisuals(
@@ -62,6 +64,12 @@ export const AppearanceLivePreview: React.FC<AppearanceLivePreviewProps> = ({
     BAR_SURFACE_THEMES.find(
       (s) => s.id === (appearance.surfaceTheme ?? "adaptive")
     ) ?? BAR_SURFACE_THEMES[0];
+  const skinLabel = t(`settings.appearance.skin.${skinMeta.id}.label`);
+  const zoomSuffix = appearance.barZoomAuto
+    ? t("settings.appearance.preview.zoomAuto")
+    : curBarZoomPct !== 100
+    ? t("settings.appearance.preview.zoomManual", { pct: curBarZoomPct })
+    : "";
 
   const pW = 236;
   const pH = previewExpanded ? 88 : NOTCH_COLLAPSED_HEIGHT;
@@ -87,14 +95,14 @@ export const AppearanceLivePreview: React.FC<AppearanceLivePreviewProps> = ({
   <section className="rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
     <div className="mb-2 flex items-center justify-between gap-2">
       <span className="text-[11px] font-semibold opacity-70">
-        Anteprima live · {skinMeta.label} · {curTransPct}%{appearance.barZoomAuto ? " · Zoom Auto" : curBarZoomPct !== 100 ? ` · Zoom ${curBarZoomPct}%` : ""}
+        {t("settings.appearance.preview.label", { skin: skinLabel, pct: curTransPct, zoom: zoomSuffix })}
       </span>
       <button
         type="button"
         onClick={() => setPreviewExpanded((v) => !v)}
         className="rounded-lg wdi-accent-chip wdi-accent-chip-hover px-2.5 py-1 text-[10.5px] font-semibold transition cursor-pointer"
       >
-        {previewExpanded ? "Comprimi" : "Testa apertura"}
+        {previewExpanded ? t("settings.appearance.preview.collapse") : t("settings.appearance.preview.expand")}
       </button>
     </div>
 
@@ -280,7 +288,7 @@ export const AppearanceLivePreview: React.FC<AppearanceLivePreviewProps> = ({
                 }`}
               />
               <span className="truncate text-[11px] font-semibold">
-                {skinMeta.label} · {curTransPct}%
+                {skinLabel} · {curTransPct}%
               </span>
             </span>
           </div>
@@ -291,7 +299,7 @@ export const AppearanceLivePreview: React.FC<AppearanceLivePreviewProps> = ({
               style={{ backgroundColor: prevAcc.softHex }}
               className="rounded-xl px-2.5 py-2 text-center text-[10.5px] font-medium opacity-90"
             >
-              Larghezza costante · Espansione verticale
+              {t("settings.appearance.preview.expandedHint")}
             </div>
           </div>
         )}

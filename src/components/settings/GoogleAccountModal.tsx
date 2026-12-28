@@ -1,9 +1,11 @@
 import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
+import { useI18n } from "../../i18n";
 import { GoogleBrandIcon } from "./shared";
 import type { SettingsSectionsContext } from "./context";
 
 export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     google,
     googleContacts,
@@ -45,7 +47,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   google.pictureUrl && !profileImgFailed ? (
                     <img
                       src={google.pictureUrl}
-                      alt={google.displayName ?? google.email ?? "Profilo Google"}
+                      alt={google.displayName ?? google.email ?? t("settings.google.profileAlt")}
                       referrerPolicy="no-referrer"
                       onError={() => setProfileImgFailed(true)}
                       className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-emerald-500/30"
@@ -71,13 +73,13 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                 <div className="min-w-0">
                   <h2 className="truncate text-sm font-bold">
                     {google.authenticated
-                      ? google.displayName || "Account Google"
-                      : "Accesso servizi Google"}
+                      ? google.displayName || t("settings.googleModal.accountFallback")
+                      : t("settings.googleModal.signInHeading")}
                   </h2>
                   <p className="truncate text-[11px] opacity-65">
                     {google.authenticated
-                      ? google.email || "Accesso eseguito"
-                      : "Condiviso per Calendar, Drive e Contatti"}
+                      ? google.email || t("settings.google.signedIn")
+                      : t("settings.googleModal.sharedSubtitle")}
                   </p>
                 </div>
               </div>
@@ -85,7 +87,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
               <button
                 type="button"
                 onClick={() => setShowGoogleModal(false)}
-                aria-label="Chiudi"
+                aria-label={t("common.close")}
                 className="rounded-lg px-2 py-1 text-sm font-bold opacity-60 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10 cursor-pointer"
               >
                 ×
@@ -103,16 +105,16 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
               return (
                 <div className="rounded-xl border border-zinc-200 bg-zinc-50/90 p-3 text-[11px] space-y-1.5 dark:border-zinc-800 dark:bg-zinc-950/70">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold opacity-70">Progetto Google</span>
+                    <span className="font-semibold opacity-70">{t("settings.googleModal.projectLabel")}</span>
                     <span className="font-mono font-bold tabular-nums">
                       {google.hasClientCredentials
-                        ? google.configuredProjectNumber ?? "Non rilevato"
-                        : "Non configurato"}
+                        ? google.configuredProjectNumber ?? t("settings.googleModal.notDetected")
+                        : t("settings.googleModal.notConfigured")}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold opacity-70">Sorgente Client ID</span>
+                    <span className="font-semibold opacity-70">{t("settings.googleModal.sourceLabel")}</span>
                     <span
                       className={`max-w-57.5 truncate rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                         google.credentialsSource === "local_file"
@@ -121,9 +123,9 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                           ? "wdi-accent-chip"
                           : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
                       }`}
-                      title={google.credentialsSourceLabel ?? "Nessuna credenziale"}
+                      title={google.credentialsSourceLabel ?? t("settings.googleModal.noCredentials")}
                     >
-                      {google.credentialsSourceLabel ?? "Nessuna credenziale"}
+                      {google.credentialsSourceLabel ?? t("settings.googleModal.noCredentials")}
                     </span>
                   </div>
 
@@ -140,7 +142,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                     <>
                     <EtchedDivider />
                     <div className="flex items-center justify-between gap-2 pt-1.5">
-                      <span className="font-semibold opacity-70">Progetto token</span>
+                      <span className="font-semibold opacity-70">{t("settings.googleModal.tokenProjectLabel")}</span>
                       <span
                         className={`font-mono font-bold tabular-nums ${
                           hasProjectMismatch
@@ -148,7 +150,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                             : "opacity-90"
                         }`}
                       >
-                        {google.tokenProjectNumber ?? "Legacy (non registrato)"}
+                        {google.tokenProjectNumber ?? t("settings.googleModal.legacyToken")}
                       </span>
                     </div>
                     </>
@@ -166,7 +168,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                         }}
                         className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-800 transition hover:bg-amber-500/20 dark:text-amber-300 cursor-pointer"
                       >
-                        Rimuovi file locale
+                        {t("settings.googleModal.removeLocalFile")}
                       </button>
                     </div>
                     </>
@@ -201,8 +203,8 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   className="rounded-xl px-3 py-1.5 text-xs font-semibold transition hover:opacity-85 cursor-pointer"
                 >
                   {isGoogleSyncing || isRefreshingContacts
-                    ? "Sincronizzo..."
-                    : "Sincronizza tutto"}
+                    ? t("settings.googleModal.syncing")
+                    : t("settings.googleModal.syncAll")}
                 </button>
                 <button
                   type="button"
@@ -212,7 +214,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   }}
                   className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold transition hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
                 >
-                  Ricollega
+                  {t("settings.googleModal.reconnect")}
                 </button>
                 <button
                   type="button"
@@ -222,7 +224,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   }}
                   className="ml-auto rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-600 cursor-pointer"
                 >
-                  Disconnetti
+                  {t("settings.googleModal.disconnect")}
                 </button>
               </div>
               </>
@@ -242,7 +244,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   style={{ backgroundColor: "var(--wdi-accent)" }}
                   className="shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-40 cursor-pointer"
                 >
-                  Accedi ora
+                  {t("settings.googleModal.signInNow")}
                 </button>
               </div>
               </>
@@ -263,10 +265,10 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                 className="space-y-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950"
               >
                 <div className="text-[11px] font-semibold">
-                  Credenziali OAuth2 (App desktop Google Cloud)
+                  {t("settings.googleModal.oauthHeading")}
                 </div>
                 <p className="text-[10.5px] opacity-60">
-                  API richieste: Calendar, Drive, People, Gmail.
+                  {t("settings.googleModal.oauthApisHint")}
                 </p>
                 <input
                   type="text"
@@ -289,7 +291,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                       onClick={() => setEditingOauth(false)}
                       className="rounded-lg px-2.5 py-1 text-xs opacity-70 hover:opacity-100 cursor-pointer"
                     >
-                      Annulla
+                      {t("common.cancel")}
                     </button>
                   )}
                   <button
@@ -298,7 +300,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                     style={{ backgroundColor: "var(--wdi-accent)" }}
                     className="rounded-lg px-3 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40 cursor-pointer"
                   >
-                    Salva e accedi
+                    {t("settings.googleModal.saveAndSignIn")}
                   </button>
                 </div>
               </form>
@@ -308,7 +310,7 @@ export const GoogleAccountModal: React.FC<{ ctx: SettingsSectionsContext }> = ({
                 onClick={() => setEditingOauth(true)}
                 className="text-[11px] font-semibold opacity-70 hover:opacity-100 hover:underline cursor-pointer"
               >
-                Modifica Client ID / Secret OAuth2
+                {t("settings.googleModal.editCredentials")}
               </button>
             )}
           </div>
