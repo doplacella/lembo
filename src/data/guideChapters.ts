@@ -196,3 +196,164 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
     targetLabel: "Personalizza Aspetto",
   },
 ];
+
+export const GUIDE_CHAPTERS_EN: Record<
+  string,
+  Pick<GuideChapter, "title" | "summary" | "steps" | "targetLabel">
+> = {
+  "bar-gestures": {
+    title: "Using the top bar",
+    summary:
+      "How to open, pin, and reorder widgets directly from Lembo.",
+    steps: [
+      "When collapsed, the bar shrinks to fit only its icons; hover over an icon to expand its panel (or open ⋯ if you set an icon limit).",
+      "Left-click an icon to pin its panel open; click again (or click outside the bar) to close it.",
+      "Right-click an icon for a quick action (Volume → Mute, Media → Play/Pause, Meetings → Mute Mic, Focus → Start/Pause timer, Screenshots → Capture); right-click the bar background or pill to toggle Ultra-compact mode. Open Settings from the gear icon ⚙.",
+      "Drag an icon horizontally along the bar to reorder it; the new order is saved automatically.",
+      "Scroll the mouse wheel over the Volume icon to adjust Windows master volume immediately.",
+    ],
+    targetLabel: "Go to Bar & Display",
+  },
+  "ultra-compact": {
+    title: "Ultra-compact mode & resource saving",
+    summary:
+      "Collapse the bar to a minimal pill while pausing background detection.",
+    steps: [
+      "Click the collapse icon on the right side of the bar (or use the global shortcut or System Tray menu).",
+      "Scroll up over the icon row (even with a panel open) to collapse into Ultra-compact mode with a smooth morph, and scroll down over the pill to reopen the full bar. Under Pills you can choose which indicators appear (Privacy, Media/Karaoke, Pomodoro, Weather, unread Gmail, and optionally WhatsApp, next Calendar event, and Battery).",
+      "Click the top pill to restore the full bar immediately.",
+    ],
+    targetLabel: "Configure Startup, Power & Backup",
+  },
+  "spotlight-guide": {
+    title: "Spotlight",
+    summary:
+      "Search files, clipboard items, notes, events, messages, and quick commands from one bar.",
+    steps: [
+      "Open Spotlight with the global shortcut (default Alt + Space) or by clicking the magnifying glass icon.",
+      "Type to filter Clipboard, Notes, Files, Drive, Calendar, WhatsApp, and system actions simultaneously. Prefixes note:, appunti:, file:, cal:, and calc: (inline calculator and unit converter) are also supported.",
+      "Use Up/Down arrows and press Enter to run the selected result immediately.",
+    ],
+    targetLabel: "Open Spotlight settings",
+  },
+  "media-volume": {
+    title: "Media Player, Lyrics & Per-App Volume Mixer",
+    summary:
+      "Control media playback, view synced lyrics, and adjust audio volume for each app.",
+    steps: [
+      "Media Player uses a 620px panel split by thin etched dividers: vertical player on the left (100×100px cover, wavy progress bar, and 6 controls: Shuffle, Previous, Play/Pause, Next, Stop, and Repeat); control rail in the center with quick add menu (Open files / Open folder), 3 switchable views by click or wheel (Karaoke / Local queue / Web Radio), and clear/queue count; right column showing Spotlight Focus Karaoke (3 centered lines with instrumental wave and hover sync/search controls), Local queue (drag & drop files/folders and drag reordering), or the 4-column Web Radio grid (MP3/AAC/OGG/HLS with proxy-first waterfall failover). Starting a new source automatically pauses the previous one.",
+      "Under Settings → Media Player, pick SMTC players, Karaoke options, and the optional bottom-edge progress bar (off by default); under Settings → Web Radio, manage stations, protected manual URLs, Radio-Browser catalog explorer (48h local cache with silent background prefetch for empty URLs), tile order, and TVITALIA icons.",
+      "Volume provides a real-time audio spectrum, quick output device switching, and an independent slider for every active audio app.",
+    ],
+    targetLabel: "Configure Volume",
+  },
+  "meetings-privacy": {
+    title: "Meetings (Microphone / Camera)",
+    summary:
+      "Monitor hardware microphone and webcam usage, mute your mic on the fly, and launch calls.",
+    steps: [
+      "Whenever an app uses the mic or camera, status LEDs light up (orange for mic, green for camera) on the bar icon and, in Ultra-compact mode, inside the centered privacy pill with other active pills balanced on either side.",
+      "Click any active pill in Ultra-compact mode to open its panel in the expanded bar (Shift+Click the Privacy pill to mute/unmute the mic immediately).",
+      "Launch Zoom, Microsoft Teams, or a new Google Meet call with one click, or join the next scheduled meeting directly.",
+    ],
+    targetLabel: "Open Meetings",
+  },
+  "google-workspace": {
+    title: "Google Calendar & Shared Drives",
+    summary:
+      "Sync appointments, create events with Meet links, and browse recently modified Drive files.",
+    steps: [
+      "Google sign-in is centralized in a single button below the app name in Settings ('Sign in' + Google icon / 'Signed in' + profile photo): the modal always displays the Google Cloud project number and Client ID source, and automatically clears the token if the project changes.",
+      "Google Calendar features a borderless layout with a 3-month vertical rail, smooth mouse-wheel navigation (month or week), monthly grid with filled circle on the selected day and event dots, side agenda with stacked times and location view/edit, quick top buttons (+ New, refresh, Month/Week toggle, and search 🔍), secondary calendars support (calendarList) with moving events across calendars in edit mode (✎), and Live Activity alerts (2/5/10/15 min).",
+      "Gmail setup: to show the unread email count (envelope icon next to Settings on the standard bar and neutral pill in Ultra-compact mode), enable the Gmail API in the same Google Cloud project used for Calendar, Drive, and Contacts, then click Reconnect from the top-left Google button and grant Gmail read permission.",
+      "Recent Files & Google Drive shows both local Windows files and recent files from My Drive and Shared Drives, including the last editor name.",
+      "Under Settings → Recent Files & Drive → Google Drive you can pick exactly which Shared Drives to monitor (requires read-only scope https://www.googleapis.com/auth/drive.readonly: click Reconnect after updating).",
+    ],
+    targetLabel: "Configure Google Workspace",
+  },
+  "contacts-whatsapp": {
+    title: "Contacts Widget (Google Contacts + WhatsApp)",
+    summary:
+      "Favorite Google Contacts icon grid with search and drag-and-drop ordering on the left, WhatsApp notifications on the right.",
+    steps: [
+      "Use the global Google button at top-left in Settings to sign in with Contacts permission (make sure 'Google People API' is enabled in your Google Cloud project).",
+      "The left side shows your favorite Google Contacts in a grid (up to 10,000 contacts with a warning if the cap is reached; tiles display Last First while directory format and sorting can be changed in Settings): drag to reorder, search more from the top bar, and click ☆ to pin them.",
+      "Click a contact to open quick actions (WhatsApp, Email, or Phone); the right side shows Windows WhatsApp notifications in real time.",
+    ],
+    targetLabel: "Configure Contacts",
+  },
+  "dropshelf-capture": {
+    title: "Clipboard & Screenshots",
+    summary:
+      "Paste copied text on the left, stage dragged files on the right, and manage screenshots at a glance.",
+    steps: [
+      "Clipboard combines two balanced sections under one icon (Ctrl + Shift + V): Clipboard History on the left (native AddClipboardFormatListener, All/Text/Link/Img/OTP-Key filters, automatic masking of OTPs/tokens/API keys/passwords/cards with show/hide toggle, CF_DIB thumbnails, pinning, quick paste, and →Shelf) and File Drop Shelf on the right.",
+      "Drag files or folders toward the top edge of the screen to park them automatically: copy them together ('Copy (N)'), compress them into a .zip on the Desktop, send them to File Tools, or share/receive with your phone on the same Wi-Fi via the QR button (temporary token-protected local session).",
+      "Screenshots splits the panel into two sections (←/→/Delete keys): 3D Cover-Flow with Copy, Open, offline OCR text (Windows.Media.Ocr), → Shelf, → Tools, and Delete on the left, plus quick tiles on the right.",
+    ],
+    targetLabel: "Open Clipboard",
+  },
+  "file-tools": {
+    title: "File Tools",
+    summary:
+      "3×2 grid with image resize/compress, format conversion, images→PDF, quick PDF (merge/extract), batch rename, and ZIP archives (compress/extract via native tar.exe).",
+    steps: [
+      "Open File Tools from the bar: choose a tool from the large tiles or drag files directly onto the notch.",
+      "Each processed file is saved in its source folder (with automatic anti-overwrite suffix); if the folder is read-only or unavailable, the app prompts where to save.",
+      "A live progress bar tracks processing; drag output files or Drop Shelf items straight out to File Explorer or the Desktop (native OLE Win32 drag), or use '→ Shelf' and 'Tools →'.",
+    ],
+    targetLabel: "Configure File Tools",
+  },
+  "translator-guide": {
+    title: "Instant Translator",
+    summary:
+      "Fast translation with offline language detection, default MyMemory, optional DeepL, Win+H dictation, and image OCR.",
+    steps: [
+      "Type or paste text in the left box: the language is detected offline as you type (AUTO · XX pill) and translated into your Windows locale; if you write in your target language, auto-flip switches to the secondary language (e.g. English).",
+      "Press the center → button (or Ctrl+Enter) to force translation, ↔ to swap languages and text, the microphone for native Windows voice typing (Win+H), and the scan icon to extract and translate text from an image via offline OCR.",
+      "Under Settings → Translator you can enter a personal DeepL API key (Free :fx or Pro, stored locally only and excluded from JSON backups) or an optional MyMemory contact email to raise the daily anonymous limit.",
+    ],
+    targetLabel: "Configure Translator",
+  },
+  "news-guide": {
+    title: "News",
+    summary:
+      "RSS headline feed (ANSA, Sky TG24, Rai News) paired with on-demand audio radio news bulletins.",
+    steps: [
+      "On the left, browse latest headlines from active RSS feeds with source filtering, quick search, and browser open.",
+      "On the right, Android Auto–style tiles launch on-demand radio news bulletins (Sky TG24, ANSA Daily, RAI GR1/GR2/GR3) in finite playback mode inside the integrated Media Player (progress bar, ±10s seek, resume in place, and Stop); live stations stay inside Web Radio.",
+      "Under Settings → News you can toggle additional feeds (e.g. ANSA News, ANSA Tech, Rai News All), toggle article excerpts, or add custom RSS/podcast bulletin URLs.",
+    ],
+    targetLabel: "Configure News",
+  },
+  "quick-actions": {
+    title: "Quick Actions",
+    summary:
+      "Direct toggles for Wi-Fi, Bluetooth, and Airplane Mode with persistent radio state memory, Recycle Bin, and power actions.",
+    steps: [
+      "Wi-Fi and Bluetooth tiles control Windows system radios directly via WinRT, keeping state synchronized in real time with Settings.",
+      "Airplane Mode disables active wireless radios while remembering which ones were on (saved locally in quickactions_radio_state.json), restoring your exact previous setup when turned off.",
+      "Also includes quick Recycle Bin empty, display off, lock PC, sleep, restart, Terminal launcher (Windows Terminal with PowerShell fallback), and direct Focus (Do Not Disturb) settings shortcut.",
+    ],
+    targetLabel: "Configure Quick Actions",
+  },
+  "themes-backup": {
+    title: "Visual Themes, Bar Transparency & Backup",
+    summary:
+      "Customize styling, accent color, motion physics, and export your settings.",
+    steps: [
+      "Under Appearance & Motion (4 subtabs: Theme & Style, Transparency & Shadow, Effects, and Animation, with an always-visible live preview) you can enable real Acrylic blur behind the curved bar (DirectComposition HostBackdropBrush + GPU GaussianBlur + antialiased geometric clip), tune shadow intensity/softness and native bar Zoom (75%–150%, applied to the bar only with auto monitor and Acrylic scaling), toggle GPU effects (WebGL2/Canvas 2D weather skies, peak-hold audio spectrum, dynamic cover art backdrop in Media/Karaoke, and SVG liquid morph), pick a unified accent color across panels, widgets, hover icons, and audio spectrum (keeping semantic status colors, privacy LEDs, mail badge, and Google Calendar colors distinct), use the continuous S-Curve silhouette with top-faded rim on normal and ultra-compact bars, choose from 7 surface styles (including optional Liquid Glass with Fresnel prismatic rim, meniscus highlight, and thick glass capsules), and adjust transparency 0%–100% (with adaptive icon stroke/halo/capsule boost). The Settings window keeps the solid light/dark device background with the same accent color on etched dividers and active controls; tooltips also adapt automatically to surface theme and accent.",
+      "The Weather widget features a full-bleed atmospheric backdrop with sunrise/sunset in the header, mini sun arc, 12-hour forecast strip (with rain chance), and a '7 days' button for weekly forecasts with thermal bars; in Settings you can choose between linear icons and the colored Meteocons set.",
+      "Under Startup, Power & Backup you can enable launch at Windows startup, hide the bar in fullscreen apps, and export/import the entire configuration as JSON.",
+    ],
+    targetLabel: "Customize Appearance",
+  },
+};
+
+export function getGuideChapters(locale: "it" | "en"): GuideChapter[] {
+  if (locale !== "en") return GUIDE_CHAPTERS;
+  return GUIDE_CHAPTERS.map((ch) => {
+    const en = GUIDE_CHAPTERS_EN[ch.id];
+    return en ? { ...ch, ...en } : ch;
+  });
+}

@@ -7,12 +7,14 @@ import {
   makeNewsItemId,
   normalizeNewsPrefs,
 } from "../../../utils/newsCore";
+import { useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
 export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
   ctx,
 }) => {
+  const { t } = useI18n();
   const { activeSection, newsPrefs, updateNewsPrefs } = ctx;
   const [feedName, setFeedName] = useState("");
   const [feedUrl, setFeedUrl] = useState("");
@@ -45,11 +47,11 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
     const cleanName = feedName.trim();
     const cleanUrl = feedUrl.trim();
     if (!cleanName || !isValidNewsHttpUrl(cleanUrl)) {
-      setFeedErr("Inserisci un nome e un URL http:// o https:// valido.");
+      setFeedErr(t("settings.news.feedUrlInvalid"));
       return;
     }
     if (safePrefs.feeds.length >= 12) {
-      setFeedErr("Massimo 12 feed RSS configurabili.");
+      setFeedErr(t("settings.news.feedMaxErr"));
       return;
     }
     const baseId = makeNewsItemId("feed", cleanName);
@@ -86,11 +88,11 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
     const cleanName = audioName.trim();
     const cleanUrl = audioUrl.trim();
     if (!cleanName || !isValidNewsHttpUrl(cleanUrl)) {
-      setAudioErr("Inserisci un nome e un URL RSS podcast valido.");
+      setAudioErr(t("settings.news.audioUrlInvalid"));
       return;
     }
     if (safePrefs.audioSources.length >= 12) {
-      setAudioErr("Massimo 12 giornali radio configurabili.");
+      setAudioErr(t("settings.news.audioMaxErr"));
       return;
     }
     const baseId = makeNewsItemId("gr", cleanName);
@@ -126,7 +128,7 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs opacity-65">
-            Feed RSS e giornali radio GR on-demand.
+            {t("settings.news.subtitle")}
           </p>
         </div>
       </div>
@@ -135,9 +137,9 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
       <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-bold">Mostra breve estratto articolo</div>
+            <div className="text-xs font-bold">{t("settings.news.showExcerptTitle")}</div>
             <div className="text-[11px] opacity-60">
-              Visualizza una riga di sintesi sotto ogni titolo nella colonna notizie.
+              {t("settings.news.showExcerptDesc")}
             </div>
           </div>
           <button
@@ -154,9 +156,9 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
         <EtchedDivider />
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
           <div>
-            <div className="text-xs font-bold">Articoli per fonte</div>
+            <div className="text-xs font-bold">{t("settings.news.maxPerFeedTitle")}</div>
             <div className="text-[11px] opacity-60">
-              Cache locale in memoria di 10 minuti (bypassabile con il tasto aggiorna).
+              {t("settings.news.maxPerFeedDesc")}
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -182,7 +184,7 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
       <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-center justify-between gap-2">
           <div className="text-xs font-bold">
-            Feed RSS Notizie ({safePrefs.feeds.length}/12)
+            {t("settings.news.feedsHeading", { count: safePrefs.feeds.length })}
           </div>
           <button
             type="button"
@@ -193,7 +195,7 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
             }
             className="wdi-accent-text text-[11px] font-semibold hover:underline cursor-pointer"
           >
-            Ripristina predefiniti
+            {t("settings.news.resetDefaults")}
           </button>
         </div>
 
@@ -221,7 +223,7 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
               <button
                 type="button"
                 onClick={() => handleRemoveFeed(feed.id)}
-                title={`Rimuovi ${feed.name}`}
+                title={t("settings.news.removeTitle", { name: feed.name })}
                 className="rounded-md px-1.5 py-0.5 text-[11px] font-bold text-rose-500 hover:bg-rose-500/15 cursor-pointer"
               >
                 ×
@@ -235,7 +237,7 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
             type="text"
             value={feedName}
             onChange={(e) => setFeedName(e.target.value)}
-            placeholder="Nome testata"
+            placeholder={t("settings.news.feedNamePlaceholder")}
             className="w-36 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-800 dark:bg-zinc-950"
           />
           <input
@@ -249,7 +251,7 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
             type="submit"
             className="wdi-accent-solid rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer"
           >
-            Aggiungi
+            {t("settings.focus.addBtn")}
           </button>
         </form>
         {feedErr && (
@@ -262,10 +264,10 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-xs font-bold">
-              Giornali Radio GR ({safePrefs.audioSources.length}/12)
+              {t("settings.news.audioHeading", { count: safePrefs.audioSources.length })}
             </div>
             <div className="text-[10px] opacity-55">
-              I feed GR1/GR2/GR3 provengono dal mirror community raiplaysound-feed.
+              {t("settings.news.audioDesc")}
             </div>
           </div>
           <button
@@ -277,7 +279,7 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
             }
             className="wdi-accent-text text-[11px] font-semibold hover:underline cursor-pointer"
           >
-            Ripristina predefiniti
+            {t("settings.news.resetDefaults")}
           </button>
         </div>
 
@@ -316,7 +318,7 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
               <button
                 type="button"
                 onClick={() => handleRemoveAudio(src.id)}
-                title={`Rimuovi ${src.name}`}
+                title={t("settings.news.removeTitle", { name: src.name })}
                 className="rounded-md px-1.5 py-0.5 text-[11px] font-bold text-rose-500 hover:bg-rose-500/15 cursor-pointer"
               >
                 ×
@@ -330,21 +332,21 @@ export const NewsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = (
             type="text"
             value={audioName}
             onChange={(e) => setAudioName(e.target.value)}
-            placeholder="Nome emittente"
+            placeholder={t("settings.news.audioNamePlaceholder")}
             className="w-36 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-800 dark:bg-zinc-950"
           />
           <input
             type="url"
             value={audioUrl}
             onChange={(e) => setAudioUrl(e.target.value)}
-            placeholder="https://.../feed.xml (RSS podcast)"
+            placeholder={t("settings.news.audioUrlPlaceholder")}
             className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-800 dark:bg-zinc-950"
           />
           <button
             type="submit"
             className="wdi-accent-solid rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer"
           >
-            Aggiungi
+            {t("settings.focus.addBtn")}
           </button>
         </form>
         {audioErr && (

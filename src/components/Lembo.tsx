@@ -39,11 +39,13 @@ import {
 } from "./island/constants";
 import type { SystemHudEvent } from "./island/SystemHudStrip";
 import { UltraCompactPill } from "./island/UltraCompactPill";
+import { useI18n } from "../i18n";
 import { LemboActiveWorkspace } from "./island/LemboActiveWorkspace";
 
 export const Lembo: React.FC<{
   effectiveTheme?: "light" | "dark";
 }> = ({ effectiveTheme }) => {
+  useI18n();
   const resolvedTheme: "light" | "dark" =
     effectiveTheme ??
     (typeof document !== "undefined" &&

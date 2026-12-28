@@ -16,6 +16,43 @@ enum TrayAction {
     Quit,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TrayLabels {
+    spotlight: &'static str,
+    toggle_compact: &'static str,
+    settings: &'static str,
+    about: &'static str,
+    quit: &'static str,
+}
+
+fn normalize_tray_locale(raw: &str) -> &'static str {
+    if raw.trim().to_ascii_lowercase().starts_with("en") {
+        "en"
+    } else {
+        "it"
+    }
+}
+
+fn resolve_tray_labels(locale: &str) -> TrayLabels {
+    if normalize_tray_locale(locale) == "en" {
+        TrayLabels {
+            spotlight: "Quick Search (Spotlight)",
+            toggle_compact: "Toggle Ultra-compact Mode",
+            settings: "Lembo Settings...",
+            about: "Guide & About...",
+            quit: "Quit Lembo",
+        }
+    } else {
+        TrayLabels {
+            spotlight: "Ricerca Rapida (Spotlight)",
+            toggle_compact: "Attiva / Disattiva Modalità Ultra-compatta",
+            settings: "Impostazioni Lembo...",
+            about: "Guida & Info (About)...",
+            quit: "Chiudi Lembo",
+        }
+    }
+}
+
 fn resolve_tray_action(menu_id: &str) -> Option<TrayAction> {
     match menu_id {
         "tray_spotlight" => Some(TrayAction::OpenSpotlight),
@@ -39,39 +76,24 @@ fn is_left_click_release(button: MouseButton, state: MouseButtonState) -> bool {
     matches!(button, MouseButton::Left) && matches!(state, MouseButtonState::Up)
 }
 
-pub fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open_spotlight = MenuItem::with_id(
-        app,
-        "tray_spotlight",
-        "Ricerca Rapida (Spotlight)",
-        true,
-        None::<&str>,
-    )?;
+fn build_tray_menu(app: &AppHandle, locale: &str) -> tauri::Result<Menu<tauri::Wry>> {
+    let labels = resolve_tray_labels(locale);
+    let open_spotlight =
+        MenuItem::with_id(app, "tray_spotlight", labels.spotlight, true, None::<&str>)?;
     let toggle_compact = MenuItem::with_id(
         app,
         "tray_toggle_compact",
-        "Attiva / Disattiva Modalità Ultra-compatta",
+        labels.toggle_compact,
         true,
         None::<&str>,
     )?;
-    let open_settings = MenuItem::with_id(
-        app,
-        "tray_settings",
-        "Impostazioni Lembo...",
-        true,
-        None::<&str>,
-    )?;
-    let open_about = MenuItem::with_id(
-        app,
-        "tray_about",
-        "Guida & Info (About)...",
-        true,
-        None::<&str>,
-    )?;
+    let open_settings =
+        MenuItem::with_id(app, "tray_settings", labels.settings, true, None::<&str>)?;
+    let open_about = MenuItem::with_id(app, "tray_about", labels.about, true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let quit_item = MenuItem::with_id(app, "tray_quit", "Chiudi Lembo", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "tray_quit", labels.quit, true, None::<&str>)?;
 
-    let menu = Menu::with_items(
+    Menu::with_items(
         app,
         &[
             &open_spotlight,
@@ -81,7 +103,21 @@ pub fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
             &sep,
             &quit_item,
         ],
-    )?;
+    )
+}
+
+#[tauri::command]
+pub fn set_tray_locale(locale: String, app: AppHandle) -> Result<(), String> {
+    let resolved = normalize_tray_locale(&locale);
+    let menu = build_tray_menu(&app, resolved).map_err(|err| err.to_string())?;
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        tray.set_menu(Some(menu)).map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn setup_system_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = build_tray_menu(app, "it")?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
@@ -212,5 +248,28 @@ mod tests {
     fn keeps_expected_tray_identity_constants() {
         assert_eq!(TRAY_ID, "wdi-tray");
         assert_eq!(TRAY_TOOLTIP, "Lembo");
+    }
+
+    #[test]
+    fn normalizes_tray_locale_to_it_or_en() {
+        assert_eq!(normalize_tray_locale("en"), "en");
+        assert_eq!(normalize_tray_locale(" en-US "), "en");
+        assert_eq!(normalize_tray_locale("it"), "it");
+        assert_eq!(normalize_tray_locale("it-IT"), "it");
+        assert_eq!(normalize_tray_locale("de-DE"), "it");
+        assert_eq!(normalize_tray_locale(""), "it");
+    }
+
+    #[test]
+    fn resolves_localized_tray_menu_labels() {
+        let it = resolve_tray_labels("it");
+        let en = resolve_tray_labels("en-US");
+        assert_eq!(it.spotlight, "Ricerca Rapida (Spotlight)");
+        assert_eq!(it.quit, "Chiudi Lembo");
+        assert_eq!(en.spotlight, "Quick Search (Spotlight)");
+        assert_eq!(en.toggle_compact, "Toggle Ultra-compact Mode");
+        assert_eq!(en.settings, "Lembo Settings...");
+        assert_eq!(en.about, "Guide & About...");
+        assert_eq!(en.quit, "Quit Lembo");
     }
 }

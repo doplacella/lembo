@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { PluginId } from "../types/plugins";
 import {
@@ -50,10 +51,29 @@ export function loadLocalePreference(): LocalePreference {
   }
 }
 
+let lastSyncedTrayLocale: ResolvedLocale | null = null;
+
+export function syncTrayLocale(locale: ResolvedLocale): void {
+  if (
+    typeof window === "undefined" ||
+    !("__TAURI_INTERNALS__" in window) ||
+    lastSyncedTrayLocale === locale
+  ) {
+    return;
+  }
+  lastSyncedTrayLocale = locale;
+  void invoke("set_tray_locale", { locale }).catch(() => {
+    if (lastSyncedTrayLocale === locale) {
+      lastSyncedTrayLocale = null;
+    }
+  });
+}
+
 export function applyDocumentLang(locale: ResolvedLocale): void {
   if (typeof document !== "undefined" && document.documentElement) {
     document.documentElement.lang = locale;
   }
+  syncTrayLocale(locale);
 }
 
 export function saveLocalePreference(next: LocalePreference): void {

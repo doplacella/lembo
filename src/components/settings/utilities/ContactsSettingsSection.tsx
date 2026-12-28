@@ -1,10 +1,12 @@
 import React from "react";
 import { EtchedDivider } from "../../ui/EtchedDivider";
+import { useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
 {/* 13B. WIDGET: CONTATTI (GOOGLE CONTACTS + NOTIFICHE WHATSAPP) */}
 export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { locale, t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -34,16 +36,16 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Contatti Preferiti
+              {t("settings.contacts.favoritesHeading")}
             </h2>
             <p className="text-[11px] opacity-60">
               {!google.authenticated
-                ? "Accedi con il pulsante globale in alto a sinistra per sincronizzare la rubrica."
+                ? t("settings.contacts.signInHint")
                 : googleContacts.items.length === 0
                 ? isRefreshingContacts
-                  ? "Sincronizzazione rubrica in corso..."
-                  : "Nessun contatto caricato nella rubrica."
-                : `${googleContacts.items.length} contatti in rubrica (${googleContacts.items.filter((c) => c.isStarred).length} preferiti).`}
+                  ? t("settings.contacts.syncing")
+                  : t("settings.contacts.empty")
+                : t("settings.contacts.countSummary", { total: googleContacts.items.length, starred: googleContacts.items.filter((c) => c.isStarred).length })}
             </p>
           </div>
           {google.authenticated && (
@@ -55,7 +57,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
               disabled={isRefreshingContacts}
               className="rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold transition hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
             >
-              {isRefreshingContacts ? "Aggiorno..." : "Aggiorna"}
+              {isRefreshingContacts ? t("settings.drive.refreshing") : t("common.refresh")}
             </button>
           )}
         </div>
@@ -66,7 +68,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-medium text-amber-900 dark:text-amber-200">
               <span className="min-w-0 flex-1 wrap-break-word">
                 {googleContacts.contactsError ||
-                  "Permesso Contatti mancante: apri il pulsante account in alto a sinistra e premi Ricollega."}
+                  t("settings.contacts.missingScope")}
               </span>
               <button
                 type="button"
@@ -76,7 +78,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
                 }}
                 className="shrink-0 rounded-lg bg-amber-500/25 px-2 py-1 text-[10.5px] font-bold hover:bg-amber-500/40 cursor-pointer"
               >
-                Apri account
+                {t("settings.contacts.openAccount")}
               </button>
             </div>
           )}
@@ -85,7 +87,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
         <div className="grid grid-cols-1 gap-3 pt-3 md:grid-cols-2">
           <div>
             <div className="mb-1.5 text-xs font-semibold">
-              Colonne griglia preferiti
+              {t("settings.contacts.gridColumnsTitle")}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {([3, 4] as const).map((cols) => {
@@ -106,7 +108,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
                         : "border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950"
                     }`}
                   >
-                    {cols} colonne
+                    {t("settings.contacts.columnsCount", { count: cols })}
                   </button>
                 );
               })}
@@ -115,11 +117,11 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
 
           <div>
             <div className="mb-1.5 text-xs font-semibold">
-              Azione al clic sul contatto
+              {t("settings.contacts.clickActionTitle")}
             </div>
             <div className="grid grid-cols-3 gap-1.5">
               {[
-                { id: "menu" as const, label: "Azioni" },
+                { id: "menu" as const, label: t("settings.contacts.actionMenu") },
                 { id: "whatsapp" as const, label: "WhatsApp" },
                 { id: "email" as const, label: "Email" },
               ].map((opt) => {
@@ -155,16 +157,16 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-xs font-semibold">
-                Formato nome contatti
+                {t("settings.contacts.nameFormatTitle")}
               </div>
               <div className="text-[11px] opacity-60">
-                Scegli come elencare, cercare e ordinare i contatti Google nella rubrica (i tile mostrano sempre Cognome Nome).
+                {t("settings.contacts.nameFormatDesc")}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {[
-                { id: "lastFirst" as const, label: "Cognome Nome" },
-                { id: "firstLast" as const, label: "Nome Cognome" },
+                { id: "lastFirst" as const, label: t("settings.contacts.lastFirst") },
+                { id: "firstLast" as const, label: t("settings.contacts.firstLast") },
               ].map((opt) => {
                 const active =
                   (contactsPrefs.nameFormat ?? "lastFirst") === opt.id;
@@ -194,11 +196,11 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
           </div>
           {googleContacts.truncated && (
             <div className="rounded-xl border wdi-accent-card wdi-accent-text px-2.5 py-1.5 text-[10.5px] font-medium">
-              Limite di sicurezza raggiunto: mostrati i primi{" "}
+              {t("settings.contacts.truncatedBefore")}{" "}
               <span className="font-bold">
-                {googleContacts.items.length.toLocaleString("it-IT")}
+                {googleContacts.items.length.toLocaleString(locale === "en" ? "en-US" : "it-IT")}
               </span>{" "}
-              contatti Google (fino a 10.000).
+              {t("settings.contacts.truncatedAfter")}
             </div>
           )}
           {(contactsPrefs.nameFormat ?? "lastFirst") === "lastFirst" &&
@@ -207,8 +209,8 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
               (c) => !c.displayNameLastFirst && !c.familyName
             ) && (
               <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 text-[10.5px] font-medium text-amber-900 dark:text-amber-200">
-                La cache locale attuale precede questo aggiornamento: premi{" "}
-                <span className="font-bold">Aggiorna</span> per caricare i nomi nel formato Cognome Nome.
+                {t("settings.contacts.staleCacheBefore")}{" "}
+                <span className="font-bold">{t("common.refresh")}</span> {t("settings.contacts.staleCacheAfter")}
               </div>
             )}
         </div>
@@ -217,10 +219,10 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
         <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
-              Mostra foto profilo
+              {t("settings.contacts.showPhotosTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Disattiva per usare sempre avatar monogramma ad alto contrasto.
+              {t("settings.contacts.showPhotosDesc")}
             </div>
           </div>
           <button
@@ -247,7 +249,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
             }
             className="shrink-0 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
           >
-            Ripristina ordine e preferiti
+            {t("settings.contacts.resetFavoritesBtn")}
           </button>
         </div>
       </section>
@@ -256,15 +258,15 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Notifiche WhatsApp
+            {t("settings.contacts.whatsappHeading")}
           </h2>
           <p className="text-[11px] opacity-60">
-            Notifiche di WhatsApp Desktop e Web.
+            {t("settings.contacts.whatsappSubtitle")}
           </p>
         </div>
         <div>
           <div className="mb-2 text-xs font-semibold">
-            Numero di messaggi mostrati nella linguetta
+            {t("settings.contacts.waMaxItemsTitle")}
           </div>
           <div className="grid grid-cols-5 gap-2">
             {[3, 4, 5, 8, 10].map((count) => (
@@ -288,10 +290,10 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
         <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
-              Mostra anteprima testo del messaggio
+              {t("settings.contacts.waPreviewTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Disattiva per mostrare solo il mittente e nascondere il contenuto del messaggio.
+              {t("settings.contacts.waPreviewDesc")}
             </div>
           </div>
           <button
@@ -311,8 +313,8 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
           <div className="text-[11px] opacity-70">
             {whatsapp.unreadCount > 0
-              ? `${whatsapp.unreadCount} messaggi non letti rilevati`
-              : "Nessun messaggio non letto"}
+              ? t("settings.contacts.waUnreadCount", { count: whatsapp.unreadCount })
+              : t("settings.contacts.waNoUnread")}
           </div>
 
           <div className="flex items-center gap-2">
@@ -321,7 +323,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
               onClick={refreshWhatsApp}
               className="rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
             >
-              Aggiorna
+              {t("common.refresh")}
             </button>
             {whatsapp.unreadCount > 0 && (
               <button
@@ -329,7 +331,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
                 onClick={markAllWhatsAppRead}
                 className="rounded-xl wdi-accent-chip wdi-accent-chip-hover px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer"
               >
-                Segna letti
+                {t("settings.contacts.waMarkRead")}
               </button>
             )}
             {whatsapp.items.length > 0 && (
@@ -338,7 +340,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
                 onClick={clearAllWhatsApp}
                 className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-400 cursor-pointer"
               >
-                Svuota
+                {t("common.clear")}
               </button>
             )}
             <button
@@ -346,7 +348,7 @@ export const ContactsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }>
               onClick={() => openWhatsApp(null)}
               className="rounded-xl wdi-accent-solid px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
             >
-              Apri WhatsApp
+              {t("settings.contacts.waOpenBtn")}
             </button>
           </div>
         </div>

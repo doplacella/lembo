@@ -1,7 +1,16 @@
 import React, { useMemo, useState } from "react";
 import { EtchedDivider } from "./ui/EtchedDivider";
 import { HotkeyBindings } from "../types/plugins";
-import { GUIDE_CHAPTERS } from "../data/guideChapters";
+import { type TranslationKey, useI18n } from "../i18n";
+import { getGuideChapters } from "../data/guideChapters";
+
+const GUIDE_CATEGORY_KEYS: Record<string, TranslationKey> = {
+  Tutte: "guide.category.all",
+  Basi: "guide.category.basics",
+  Widget: "guide.category.widgets",
+  "Workspace & Cloud": "guide.category.workspace",
+  Sistema: "guide.category.system",
+};
 
 interface GuideSectionProps {
   hotkeyBindings: HotkeyBindings;
@@ -16,10 +25,12 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>("Tutte");
   const [expandedGuideId, setExpandedGuideId] =
     useState<string>("bar-gestures");
+  const { locale, t } = useI18n();
+  const chapters = useMemo(() => getGuideChapters(locale), [locale]);
 
   const filteredChapters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return GUIDE_CHAPTERS.filter((ch) => {
+    return chapters.filter((ch) => {
       if (selectedCategory !== "Tutte" && ch.category !== selectedCategory) {
         return false;
       }
@@ -30,16 +41,16 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
         ch.steps.some((s) => s.toLowerCase().includes(q))
       );
     });
-  }, [searchQuery, selectedCategory]);
+  }, [chapters, searchQuery, selectedCategory]);
 
   return (
     <div className="w-full space-y-5 pb-4">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-bold">Guida</h1>
+          <h1 className="text-lg font-bold">{t("guide.title")}</h1>
         </div>
         <span className="shrink-0 rounded-full wdi-accent-chip px-2.5 py-1 text-[11px] font-bold">
-          {GUIDE_CHAPTERS.length} capitoli
+          {t("guide.chaptersCount", { count: chapters.length })}
         </span>
       </div>
 
@@ -48,7 +59,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Scorciatoie attive
+              {t("guide.activeShortcuts")}
             </h2>
           </div>
           <button
@@ -57,24 +68,24 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
             style={{ color: "var(--wdi-accent)" }}
             className="text-[11px] font-semibold hover:underline cursor-pointer"
           >
-            Modifica tasti
+            {t("guide.editKeys")}
           </button>
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {[
             {
-              label: "Ricerca rapida Spotlight",
+              label: t("guide.shortcutSpotlight"),
               combo: hotkeyBindings.spotlight,
             },
             {
-              label: "Clipboard",
+              label: t("guide.shortcutClipboard"),
               combo: hotkeyBindings.clipboard,
             },
-            { label: "Note Rapide / To-Do", combo: hotkeyBindings.notes },
-            { label: "Cattura Screenshot", combo: hotkeyBindings.screenshot },
+            { label: t("guide.shortcutNotes"), combo: hotkeyBindings.notes },
+            { label: t("guide.shortcutScreenshot"), combo: hotkeyBindings.screenshot },
             {
-              label: "Modalità Ultra-compatta",
+              label: t("guide.shortcutUltra"),
               combo: hotkeyBindings.ultraCompact,
             },
           ].map((hk) => (
@@ -98,11 +109,11 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Guida dell'App
+              {t("guide.appGuideHeading")}
             </h2>
           </div>
           <span className="rounded-full bg-black/5 px-2.5 py-0.5 text-[10.5px] font-semibold dark:bg-white/10">
-            {filteredChapters.length} argomenti
+            {t("guide.topicsCount", { count: filteredChapters.length })}
           </span>
         </div>
 
@@ -112,7 +123,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cerca nella guida (es. Google Meet, trascinamento, Drive, ZIP, volume)..."
+            placeholder={t("guide.searchPlaceholder")}
             className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs outline-none transition wdi-accent-border-focus focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:focus:bg-zinc-900"
           />
 
@@ -136,7 +147,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
                         : "border border-zinc-200 bg-zinc-50 opacity-80 hover:opacity-100 dark:border-zinc-800 dark:bg-zinc-950"
                     }`}
                   >
-                    {cat}
+                    {GUIDE_CATEGORY_KEYS[cat] ? t(GUIDE_CATEGORY_KEYS[cat]) : cat}
                   </button>
                 );
               },
@@ -147,7 +158,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
         {/* Elenco capitoli guida */}
         {filteredChapters.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-300 p-4 text-center text-xs opacity-65 dark:border-zinc-700">
-            Nessun argomento trovato per "{searchQuery}".
+            {t("guide.noResults", { query: searchQuery })}
           </div>
         ) : (
           <div className="space-y-2">
@@ -177,7 +188,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
                           }}
                           className="shrink-0 rounded px-1.5 py-0.2 text-[9px] font-bold uppercase"
                         >
-                          {chapter.category}
+                          {GUIDE_CATEGORY_KEYS[chapter.category] ? t(GUIDE_CATEGORY_KEYS[chapter.category]) : chapter.category}
                         </span>
                         <span className="truncate text-xs font-bold">
                           {chapter.title}
@@ -230,7 +241,7 @@ export const GuideSection: React.FC<GuideSectionProps> = ({
                             }}
                             className="rounded-lg px-2.5 py-1 text-[11px] font-bold transition hover:opacity-85 cursor-pointer"
                           >
-                            {chapter.targetLabel ?? "Apri sezione"} →
+                            {chapter.targetLabel ?? t("guide.openSectionFallback")} →
                           </button>
                         </div>
                       )}

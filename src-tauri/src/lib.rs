@@ -134,7 +134,7 @@ use tauri::{
     AppHandle, DragDropEvent, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, RunEvent,
     State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
-use tray::setup_system_tray;
+use tray::{set_tray_locale, setup_system_tray};
 use vibrancy::{
     apply_settings_vibrancy_on_window, is_system_dark_mode, set_settings_window_vibrancy,
 };
@@ -1290,6 +1290,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_settings_window,
             set_settings_window_vibrancy,
+            set_tray_locale,
             get_notch_acrylic_status,
             update_notch_backdrop_geometry,
             update_interactive_bounds,

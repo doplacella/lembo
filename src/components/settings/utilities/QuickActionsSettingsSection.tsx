@@ -1,10 +1,12 @@
 import React from "react";
 import { EtchedDivider } from "../../ui/EtchedDivider";
+import { useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
 {/* 13D. WIDGET: AZIONI RAPIDE & CONNETTIVITÀ */}
 export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -27,13 +29,13 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-xs font-semibold">Adattatore Bluetooth</div>
+            <div className="text-xs font-semibold">{t("settings.quickactions.btTitle")}</div>
             <div className="text-[11px] opacity-60">
               {!quickActions.bluetoothAvailable
-                ? "Nessun adattatore Bluetooth rilevato"
+                ? t("settings.quickactions.btMissing")
                 : quickActions.bluetoothEnabled
-                ? "Attivo"
-                : "Disattivato"}
+                ? t("settings.quickactions.on")
+                : t("settings.quickactions.off")}
             </div>
           </div>
           <button
@@ -49,13 +51,13 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
         <EtchedDivider />
         <div className="flex items-center justify-between pt-3">
           <div>
-            <div className="text-xs font-semibold">Adattatore Wi-Fi</div>
+            <div className="text-xs font-semibold">{t("settings.quickactions.wifiTitle")}</div>
             <div className="text-[11px] opacity-60">
               {!quickActions.wifiAvailable
-                ? "Nessun adattatore Wi-Fi rilevato"
+                ? t("settings.quickactions.wifiMissing")
                 : quickActions.wifiEnabled
-                ? "Attivo"
-                : "Disattivato"}
+                ? t("settings.quickactions.on")
+                : t("settings.quickactions.off")}
             </div>
           </div>
           <button
@@ -71,13 +73,13 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
         <EtchedDivider />
         <div className="flex items-center justify-between pt-3">
           <div>
-            <div className="text-xs font-semibold">Modalità Aereo (radio wireless)</div>
+            <div className="text-xs font-semibold">{t("settings.quickactions.airplaneTitle")}</div>
             <div className="text-[11px] opacity-60">
               {quickActions.airplaneModeActive
                 ? quickActions.airplaneRestoreHint
-                  ? `Radio spente · ${quickActions.airplaneRestoreHint}`
-                  : "Tutte le radio wireless disattivate"
-                : "Spegne le radio attive ricordando quali ripristinare all'uscita"}
+                  ? t("settings.quickactions.radiosOffRestore", { hint: quickActions.airplaneRestoreHint })
+                  : t("settings.quickactions.allRadiosOff")
+                : t("settings.quickactions.airplaneDesc")}
             </div>
           </div>
           <button
@@ -98,11 +100,11 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
         <EtchedDivider />
         <div className="flex items-center justify-between pt-3">
           <div>
-            <div className="text-xs font-semibold">Cestino di Windows</div>
+            <div className="text-xs font-semibold">{t("settings.quickactions.recycleTitle")}</div>
             <div className="text-[11px] opacity-60">
               {quickActions.recycleBinItems === 0
-                ? "Il Cestino è vuoto"
-                : `${quickActions.recycleBinItems} elementi (${quickActions.recycleBinSizeMb.toFixed(1)} MB)`}
+                ? t("settings.quickactions.recycleEmpty")
+                : t("settings.quickactions.recycleStats", { count: quickActions.recycleBinItems, size: quickActions.recycleBinSizeMb.toFixed(1) })}
             </div>
           </div>
           <button
@@ -111,27 +113,27 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
             onClick={emptyRecycleBin}
             className="rounded-xl wdi-accent-chip wdi-accent-chip-hover px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40 cursor-pointer"
           >
-            Svuota Cestino
+            {t("settings.quickactions.emptyRecycle")}
           </button>
         </div>
 
         <EtchedDivider />
         <div className="flex items-center justify-between pt-3">
-          <span className="text-xs font-semibold">Comandi immediati</span>
+          <span className="text-xs font-semibold">{t("settings.quickactions.instantTitle")}</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => runSystemAction("display_off")}
               className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
             >
-              Spegni Display
+              {t("settings.quickactions.tile.display_off")}
             </button>
             <button
               type="button"
               onClick={() => runSystemAction("lock")}
               className="rounded-xl wdi-accent-chip wdi-accent-chip-hover px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
             >
-              Blocca PC
+              {t("settings.quickactions.tile.lock")}
             </button>
           </div>
         </div>
@@ -139,22 +141,22 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
         <EtchedDivider />
         <div className="space-y-2 pt-3">
           <div className="text-xs font-semibold">
-            Tile visibili nel pannello Azioni Rapide
+            {t("settings.quickactions.visibleTilesTitle")}
           </div>
           <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4">
             {(
               [
                 { id: "bluetooth", label: "Bluetooth" },
                 { id: "wifi", label: "Wi-Fi" },
-                { id: "airplane", label: "Modalità Aereo" },
-                { id: "display_off", label: "Spegni Display" },
-                { id: "lock", label: "Blocca PC" },
-                { id: "recycle", label: "Svuota Cestino" },
-                { id: "sleep", label: "Sospendi" },
-                { id: "restart", label: "Riavvia" },
-                { id: "terminal", label: "Terminale" },
-                { id: "settings_sound", label: "Audio PC" },
-                { id: "settings_focus", label: "Non disturbare" },
+                { id: "airplane", label: t("settings.quickactions.tile.airplane") },
+                { id: "display_off", label: t("settings.quickactions.tile.display_off") },
+                { id: "lock", label: t("settings.quickactions.tile.lock") },
+                { id: "recycle", label: t("settings.quickactions.tile.recycle") },
+                { id: "sleep", label: t("settings.quickactions.tile.sleep") },
+                { id: "restart", label: t("settings.quickactions.tile.restart") },
+                { id: "terminal", label: t("settings.quickactions.tile.terminal") },
+                { id: "settings_sound", label: t("settings.quickactions.tile.settings_sound") },
+                { id: "settings_focus", label: t("settings.quickactions.tile.settings_focus") },
               ] as const
             ).map((tile) => {
               const active = quickActionsPrefs.enabledActions.includes(tile.id);

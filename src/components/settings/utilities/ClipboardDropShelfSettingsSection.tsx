@@ -1,10 +1,12 @@
 import React from "react";
 import { EtchedDivider } from "../../ui/EtchedDivider";
+import { useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
 {/* 8. WIDGET UNIFICATO: APPUNTI & AREA DI APPOGGIO FILE */}
 export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -26,15 +28,15 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
     <div className="w-full space-y-5">
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Cronologia Appunti
+          {t("settings.clipboard.historyHeading")}
         </h2>
         <div className="flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold">
-              Salvataggio automatico cronologia (listener nativo Win32)
+              {t("settings.clipboard.trackTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Registra istantaneamente testi e immagini copiati tramite AddClipboardFormatListener (0% CPU in attesa).
+              {t("settings.clipboard.trackDesc")}
             </div>
           </div>
           <button
@@ -52,10 +54,10 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
         <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
-              Salva automaticamente immagini copiate (CF_DIB)
+              {t("settings.clipboard.imagesTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Memorizza miniature compresse in cronologia e i file PNG originali sul disco per incollare di nuovo alla massima risoluzione.
+              {t("settings.clipboard.imagesDesc")}
             </div>
           </div>
           <button
@@ -73,10 +75,10 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
         <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
-              Incolla rapido al clic (auto Ctrl + V)
+              {t("settings.clipboard.autoPasteTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Quando clicchi un testo nella tendina, lo copia e lo incolla subito nella finestra attiva.
+              {t("settings.clipboard.autoPasteDesc")}
             </div>
           </div>
           <button
@@ -95,7 +97,7 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
         <EtchedDivider />
         <div className="pt-3">
           <div className="mb-2 text-xs font-semibold">
-            Numero massimo di testi salvati (esclusi i fissati)
+            {t("settings.clipboard.maxItemsTitle")}
           </div>
           <div className="grid grid-cols-4 gap-2">
             {[10, 20, 30, 50].map((count) => (
@@ -109,7 +111,7 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
                     : "border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950"
                 }`}
               >
-                {count} voci
+                {t("settings.clipboard.itemsCount", { count })}
               </button>
             ))}
           </div>
@@ -118,10 +120,10 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
         <EtchedDivider />
         <div className="pt-3">
           <div className="text-xs font-semibold">
-            Rimozione automatica voci sensibili (OTP, chiavi API, password)
+            {t("settings.clipboard.sensitiveTitle")}
           </div>
           <div className="mb-2 text-[11px] opacity-60">
-            Elimina automaticamente dalla cronologia non fissata i codici e segreti copiati dopo il tempo scelto.
+            {t("settings.clipboard.sensitiveDesc")}
           </div>
           <div className="grid grid-cols-4 gap-2">
             {(
@@ -156,15 +158,15 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Area di Appoggio
+          {t("settings.clipboard.shelfHeading")}
         </h2>
         <div className="flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold">
-              Apri automaticamente trascinando file sulla barra
+              {t("settings.clipboard.autoOpenTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Espande istantaneamente il pannello quando trascini file da Esplora Risorse verso il bordo superiore.
+              {t("settings.clipboard.autoOpenDesc")}
             </div>
           </div>
           <button
@@ -184,10 +186,10 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
         <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
-              Svuota mensola alla chiusura dell'app
+              {t("settings.clipboard.clearExitTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Rimuove automaticamente l'elenco dei file parcheggiati quando chiudi Lembo.
+              {t("settings.clipboard.clearExitDesc")}
             </div>
           </div>
           <button
@@ -207,12 +209,12 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
         <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
-              File attualmente parcheggiati
+              {t("settings.clipboard.stagedTitle")}
             </div>
             <div className="text-[11px] opacity-60">
               {dropShelf.items.length === 0
-                ? "La mensola è attualmente vuota"
-                : `${dropShelf.items.length} elementi (${dropShelf.totalSizeLabel})`}
+                ? t("settings.clipboard.shelfEmpty")
+                : t("settings.clipboard.shelfStats", { count: dropShelf.items.length, size: dropShelf.totalSizeLabel })}
             </div>
           </div>
           {dropShelf.items.length > 0 && (
@@ -221,7 +223,7 @@ export const ClipboardDropShelfSettingsSection: React.FC<{ ctx: SettingsSections
               onClick={clearDropShelf}
               className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-400 cursor-pointer"
             >
-              Svuota mensola
+              {t("settings.clipboard.emptyShelfBtn")}
             </button>
           )}
         </div>

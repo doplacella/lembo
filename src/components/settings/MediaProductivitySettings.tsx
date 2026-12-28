@@ -299,9 +299,9 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-semibold">Livello Audio Master</span>
+                  <span className="font-semibold">{t("settings.volume.masterLevel")}</span>
                   <span className="font-bold tabular-nums wdi-accent-text">
-                    {volume ? (volume.isMuted ? "Muto" : `${volume.volumePercent}%`) : "--%"}
+                    {volume ? (volume.isMuted ? t("settings.volume.muted") : `${volume.volumePercent}%`) : "--%"}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -311,7 +311,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                     onClick={toggleMute}
                     className="wdi-accent-chip wdi-accent-chip-hover rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
                   >
-                    {volume?.isMuted ? "Riattiva" : "Muto"}
+                    {volume?.isMuted ? t("settings.volume.unmute") : t("settings.volume.mute")}
                   </button>
                   <GlassSlider
                     min={0}
@@ -321,7 +321,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                     onChange={setVolumePercent}
                     size="md"
                     formatValue={(v) => `${v}%`}
-                    ariaLabel="Volume master Windows"
+                    ariaLabel={t("settings.volume.sliderAria")}
                     className="flex-1"
                   />
                 </div>
@@ -330,7 +330,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <EtchedDivider />
               <div className="pt-3">
                 <div className="mb-2 text-xs font-semibold">
-                  Incremento rotellina del mouse sull'icona della barra
+                  {t("settings.volume.wheelStepTitle")}
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   {[2, 5, 10].map((step) => (
@@ -344,7 +344,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                           : "border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950"
                       }`}
                     >
-                      ±{step}% per scatto
+                      {t("settings.volume.wheelStepItem", { step })}
                     </button>
                   ))}
                 </div>
@@ -359,14 +359,14 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[11px] opacity-65">
-                  La pillola LED privacy in modalità Ultra-compatta si attiva o disattiva nella sezione <span className="font-semibold">Pillole</span>.
+                  {t("settings.meetings.pillNoteBefore")}<span className="font-semibold">{t("settings.meetings.pillNoteLink")}</span>{t("settings.meetings.pillNoteAfter")}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleSelectSection("pills")}
                   className="shrink-0 rounded-lg bg-black/6 px-2.5 py-1 text-[10.5px] font-semibold transition hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15 cursor-pointer"
                 >
-                  Pillole →
+                  {t("media.settings.pillNoteButton")}
                 </button>
               </div>
 
@@ -374,16 +374,16 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Microfono predefinito di sistema
+                    {t("settings.meetings.defaultMic")}
                   </div>
                   <div className="text-[11px] opacity-60">
                     {!meetings.micAvailable
-                      ? "Nessun microfono rilevato"
+                      ? t("settings.meetings.noMic")
                       : meetings.micMuted
-                      ? "Microfono attualmente silenziato (Muto)"
+                      ? t("settings.meetings.micMutedState")
                       : meetings.micInUse
-                      ? `In uso da: ${meetings.micApps.join(", ")}`
-                      : "Attivo e pronto"}
+                      ? t("settings.meetings.micInUseBy", { apps: meetings.micApps.join(", ") })
+                      : t("settings.meetings.micReady")}
                   </div>
                 </div>
                 <button
@@ -396,14 +396,14 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                       : "wdi-accent-chip wdi-accent-chip-hover"
                   }`}
                 >
-                  {meetings.micMuted ? "Riattiva Microfono" : "Silenzia Microfono"}
+                  {meetings.micMuted ? t("settings.meetings.unmuteMic") : t("settings.meetings.muteMic")}
                 </button>
               </div>
 
               <EtchedDivider />
               <div className="pt-3">
                 <div className="mb-2 text-xs font-semibold">
-                  Test avvio rapido piattaforme
+                  {t("settings.meetings.quickLaunchTitle")}
                 </div>
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                   <button
@@ -411,21 +411,21 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                     onClick={() => launchMeetingPlatform("zoom")}
                     className="rounded-xl border wdi-accent-tile py-2 text-xs font-semibold transition cursor-pointer"
                   >
-                    Apri Zoom
+                    {t("settings.meetings.openZoom")}
                   </button>
                   <button
                     type="button"
                     onClick={() => launchMeetingPlatform("meet")}
                     className="rounded-xl border wdi-accent-tile py-2 text-xs font-semibold transition cursor-pointer"
                   >
-                    Nuovo Google Meet
+                    {t("settings.meetings.newMeet")}
                   </button>
                   <button
                     type="button"
                     onClick={() => launchMeetingPlatform("teams")}
                     className="rounded-xl border wdi-accent-tile py-2 text-xs font-semibold transition cursor-pointer"
                   >
-                    Apri Teams
+                    {t("settings.meetings.openTeams")}
                   </button>
                 </div>
               </div>
@@ -440,10 +440,10 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-semibold">
-                    Mostra anche gli eventi passati di oggi
+                    {t("settings.calendar.showPastTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Include nella tendina gli appuntamenti già conclusi della giornata odierna.
+                    {t("settings.calendar.showPastDesc")}
                   </div>
                 </div>
                 <button
@@ -462,7 +462,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <EtchedDivider />
               <div className="pt-3">
                 <div className="mb-2 text-xs font-semibold">
-                  Numero di appuntamenti mostrati nella linguetta
+                  {t("settings.calendar.maxItemsTitle")}
                 </div>
                 <div className="grid grid-cols-5 gap-2">
                   {[3, 4, 6, 8, 10].map((count) => (
@@ -487,10 +487,10 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 <div className="mb-2 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-semibold">
-                      Anticipo avviso Live Activity
+                      {t("settings.calendar.reminderTitle")}
                     </div>
                     <div className="text-[11px] opacity-60">
-                      Quanti minuti prima espandere automaticamente la linguetta per una riunione.
+                      {t("settings.calendar.reminderDesc")}
                     </div>
                   </div>
                   <span className="rounded-full wdi-accent-chip px-2 py-0.5 text-[10.5px] font-bold">
@@ -521,15 +521,15 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 <div className="space-y-2.5 pt-3">
                   <div>
                     <div className="text-xs font-semibold">
-                      Calendari secondari visibili
+                      {t("settings.calendar.secondaryTitle")}
                     </div>
                     <div className="text-[11px] opacity-60">
-                      Scegli quali calendari Google mostrare insieme al calendario principale.
+                      {t("settings.calendar.secondaryDesc")}
                     </div>
                   </div>
                   {google.hasCalendarListAccess === false && (
                     <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 text-[10.5px] font-medium text-amber-900 dark:text-amber-200">
-                      Permesso elenco calendari non ancora concesso: premi <span className="font-bold">Ricollega</span> dal pulsante Google in alto a sinistra per mostrare anche i calendari secondari.
+                      {t("settings.calendar.missingScopeBefore")}<span className="font-bold">{t("settings.googleModal.reconnect")}</span>{t("settings.calendar.missingScopeAfter")}
                     </div>
                   )}
                   {(google.calendars ?? []).length > 0 && (
@@ -558,7 +558,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                               </span>
                               {cal.primary && (
                                 <span className="shrink-0 rounded wdi-accent-chip px-1.5 py-0.2 text-[9px] font-bold">
-                                  Principale
+                                  {t("settings.calendar.primaryBadge")}
                                 </span>
                               )}
                             </div>
@@ -584,14 +584,14 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-semibold">
-                    Numero di file recenti mostrati
+                    {t("settings.drive.maxItemsTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Applicato in modo identico sia ai file recenti Windows sia a Google Drive.
+                    {t("settings.drive.maxItemsDesc")}
                   </div>
                 </div>
                 <span className="rounded-full wdi-accent-chip px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
-                  {recentFilesPrefs.maxItems} file
+                  {t("settings.drive.filesCount", { count: recentFilesPrefs.maxItems })}
                 </span>
               </div>
 
@@ -614,7 +614,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                           : "border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950"
                       }`}
                     >
-                      {count} file
+                      {t("settings.drive.filesCount", { count })}
                     </button>
                   );
                 })}
@@ -635,7 +635,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                     : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                 }`}
               >
-                <span>File Recenti (Dispositivo)</span>
+                <span>{t("settings.drive.tabLocal")}</span>
               </button>
 
               <button
@@ -660,7 +660,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold">
-                      Cronologia file recenti Windows
+                      {t("settings.drive.localHeading")}
                     </div>
                     <div className="truncate font-mono text-[10.5px] opacity-60">
                       {recentFiles.folderPath || "%APPDATA%\Microsoft\Windows\Recent"}
@@ -673,14 +673,14 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                       onClick={refreshRecentFiles}
                       className="rounded-xl wdi-accent-chip wdi-accent-chip-hover px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
                     >
-                      {isRefreshingRecentFiles ? "Aggiorno..." : "Aggiorna"}
+                      {isRefreshingRecentFiles ? t("settings.drive.refreshing") : t("common.refresh")}
                     </button>
                     <button
                       type="button"
                       onClick={openRecentFolder}
                       className="rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
                     >
-                      Apri cartella
+                      {t("settings.drive.openFolder")}
                     </button>
                   </div>
                 </div>
@@ -693,10 +693,10 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-semibold">
-                      Includi Drive condivisi
+                      {t("settings.drive.includeSharedTitle")}
                     </div>
                     <div className="text-[11px] opacity-60">
-                      Mostra anche i file modificati nei Drive condivisi e l'autore dell'ultima modifica.
+                      {t("settings.drive.includeSharedDesc")}
                     </div>
                   </div>
                   <button
@@ -717,7 +717,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                   <EtchedDivider />
                   <div className="flex items-center justify-between gap-3 pt-3">
                     <div className="text-[11px] opacity-70">
-                      Collega il tuo account Google per caricare i file recenti e i Drive condivisi.
+                      {t("settings.drive.connectHint")}
                     </div>
                     <button
                       type="button"
@@ -731,7 +731,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                       }}
                       className="shrink-0 rounded-xl wdi-accent-chip wdi-accent-chip-hover px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
                     >
-                      Connetti Google
+                      {t("settings.pills.connectGoogle")}
                     </button>
                   </div>
                   </>
@@ -745,11 +745,11 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-semibold">
-                          Drive condivisi da monitorare
+                          {t("settings.drive.sharedHeading")}
                         </div>
                         <div className="text-[11px] opacity-60">
                           {google.sharedDrives.length === 0
-                            ? "Nessun Drive condiviso Workspace rilevato (eventuali cartelle condivise appaiono tra i file recenti)."
+                            ? t("settings.drive.noSharedDrives")
                             : (() => {
                                 const activeCount =
                                   drivePrefs.enabledSharedDriveIds === null
@@ -759,7 +759,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                                           d.id
                                         )
                                       ).length;
-                                return `${activeCount} di ${google.sharedDrives.length} Drive condivisi selezionati`;
+                                return t("settings.drive.sharedSelectedCount", { active: activeCount, total: google.sharedDrives.length });
                               })()}
                         </div>
                       </div>
@@ -771,7 +771,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                           disabled={isGoogleSyncing}
                           className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold opacity-85 transition hover:bg-zinc-100 hover:opacity-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
                         >
-                          {isGoogleSyncing ? "Aggiorno..." : "Aggiorna"}
+                          {isGoogleSyncing ? t("settings.drive.refreshing") : t("common.refresh")}
                         </button>
                         {google.sharedDrives.length > 0 && (
                           <>
@@ -782,7 +782,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                               }
                               className="rounded-lg wdi-accent-chip wdi-accent-chip-hover px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer"
                             >
-                              Seleziona tutti
+                              {t("settings.drive.selectAll")}
                             </button>
                             <button
                               type="button"
@@ -791,7 +791,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                               }
                               className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold opacity-80 transition hover:bg-zinc-100 hover:opacity-100 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
                             >
-                              Deseleziona tutti
+                              {t("settings.drive.deselectAll")}
                             </button>
                           </>
                         )}
@@ -809,7 +809,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                           onClick={connectGoogle}
                           className="shrink-0 rounded-lg bg-amber-500/20 px-2.5 py-1 text-[10.5px] font-bold text-amber-900 transition hover:bg-amber-500/30 disabled:opacity-50 dark:text-amber-100 cursor-pointer"
                         >
-                          Ricollega
+                          {t("settings.googleModal.reconnect")}
                         </button>
                       </div>
                     )}
@@ -870,7 +870,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                     onClick={() => openUrl("https://drive.google.com")}
                     className="rounded-xl wdi-accent-chip wdi-accent-chip-hover px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
                   >
-                    Apri Drive
+                    {t("settings.drive.openDrive")}
                   </button>
                 </div>
               </section>
@@ -883,14 +883,14 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
           <div className="w-full space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h1 className="text-lg font-bold">Strumenti File</h1>
+                <h1 className="text-lg font-bold">{t("plugins.filetools")}</h1>
               </div>
             </div>
 
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span>Percentuale ridimensionamento predefinita</span>
+                  <span>{t("settings.filetools.scaleTitle")}</span>
                   <span className="tabular-nums opacity-75">
                     {fileToolsPrefs.defaultScalePercent}%
                   </span>
@@ -903,14 +903,14 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                   onChange={(val) => updateFileToolsPrefs({ defaultScalePercent: val })}
                   size="md"
                   formatValue={(v) => `${v}%`}
-                  ariaLabel="Percentuale ridimensionamento predefinita"
+                  ariaLabel={t("settings.filetools.scaleTitle")}
                 />
               </div>
 
               <EtchedDivider />
               <div className="space-y-1.5 pt-3">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span>Qualità / compressione JPEG predefinita</span>
+                  <span>{t("settings.filetools.qualityTitle")}</span>
                   <span className="tabular-nums opacity-75">
                     {fileToolsPrefs.defaultQualityPercent}%
                   </span>
@@ -923,7 +923,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                   onChange={(val) => updateFileToolsPrefs({ defaultQualityPercent: val })}
                   size="md"
                   formatValue={(v) => `${v}%`}
-                  ariaLabel="Qualità JPEG predefinita"
+                  ariaLabel={t("settings.filetools.qualityAria")}
                 />
               </div>
 
@@ -931,10 +931,10 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Converti PNG/BMP/WebP in JPEG per compressione spinta
+                    {t("settings.filetools.jpegConvertTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Attiva di default la conversione in JPEG durante il ridimensionamento.
+                    {t("settings.filetools.jpegConvertDesc")}
                   </div>
                 </div>
                 <button
@@ -954,10 +954,10 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Formato pagina Immagini → PDF
+                    {t("settings.filetools.pdfPageTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Scegli se centrare ogni foto su A4 oppure adattare il foglio all'immagine.
+                    {t("settings.filetools.pdfPageDesc")}
                   </div>
                 </div>
                 <div className="flex gap-1.5">
@@ -985,7 +985,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                         : "border border-zinc-200 dark:border-zinc-700"
                     }`}
                   >
-                    Adatta
+                    {t("settings.filetools.pdfFit")}
                   </button>
                 </div>
               </div>

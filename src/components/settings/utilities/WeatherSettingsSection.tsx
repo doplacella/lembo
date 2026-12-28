@@ -3,10 +3,28 @@ import { EtchedDivider } from "../../ui/EtchedDivider";
 import { WeatherIconStyle } from "../../../types/plugins";
 import { WeatherConditionGraphic } from "../../WeatherConditionGraphic";
 import { ToggleSwitch } from "../shared";
+import { type TranslationKey, useI18n } from "../../../i18n";
 import type { SettingsSectionsContext } from "../context";
+
+const WEATHER_STYLE_LABEL_KEYS: Record<WeatherIconStyle, TranslationKey> = {
+  classic: "settings.weather.style.classic.label",
+  meteocons: "settings.weather.style.meteocons.label",
+  filled: "settings.weather.style.filled.label",
+  duotone: "settings.weather.style.duotone.label",
+  minimal: "settings.weather.style.minimal.label",
+};
+
+const WEATHER_STYLE_DESC_KEYS: Record<WeatherIconStyle, TranslationKey> = {
+  classic: "settings.weather.style.classic.desc",
+  meteocons: "settings.weather.style.meteocons.desc",
+  filled: "settings.weather.style.filled.desc",
+  duotone: "settings.weather.style.duotone.desc",
+  minimal: "settings.weather.style.minimal.desc",
+};
 
 {/* 10. WIDGET: METEO LOCALE */}
 export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -27,12 +45,12 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label className="text-xs font-semibold">Località</label>
+            <label className="text-xs font-semibold">{t("settings.weather.locationLabel")}</label>
             <span className="text-[11px] font-medium wdi-accent-text">
-              Attiva:{" "}
+              {t("settings.weather.activePrefix")}{" "}
               {weather
                 ? weather.city
-                : weatherPrefs.city || "Automatica (IP)"}
+                : weatherPrefs.city || t("settings.weather.autoIp")}
             </span>
           </div>
           <form
@@ -46,14 +64,14 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
               type="text"
               value={cityDraft}
               onChange={(e) => setCityDraft(e.target.value)}
-              placeholder="Inserisci città (es. Torino, Milano) o lascia vuoto per Auto"
+              placeholder={t("settings.weather.cityPlaceholder")}
               className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-700 dark:bg-zinc-950"
             />
             <button
               type="submit"
               className="shrink-0 rounded-xl wdi-accent-solid px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer"
             >
-              Salva
+              {t("common.save")}
             </button>
             <button
               type="button"
@@ -64,7 +82,7 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
               }}
               className="shrink-0 rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-semibold transition hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer"
             >
-              Auto (IP)
+              {t("settings.weather.autoIp")}
             </button>
           </form>
         </div>
@@ -74,10 +92,10 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-xs font-semibold">
-                Città preferite rapide (max 3)
+                {t("settings.weather.savedCitiesTitle")}
               </div>
               <div className="text-[11px] opacity-60">
-                Mostrate come pillole cliccabili nel pannello Meteo.
+                {t("settings.weather.savedCitiesDesc")}
               </div>
             </div>
             <button
@@ -98,7 +116,7 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
               }}
               className="shrink-0 rounded-lg wdi-accent-chip wdi-accent-chip-hover px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-40 cursor-pointer"
             >
-              + Salva attuale
+              {t("settings.weather.saveCurrentBtn")}
             </button>
           </div>
           {(weatherPrefs.savedCities ?? []).length > 0 && (
@@ -140,7 +158,7 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
         <EtchedDivider />
         <div className="pt-3">
           <div className="mb-2 text-xs font-semibold">
-            Unità di temperatura
+            {t("settings.weather.unitTitle")}
           </div>
           <div className="grid grid-cols-2 gap-2">
             {(["C", "F"] as const).map((unit) => (
@@ -163,11 +181,11 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
         <EtchedDivider />
         <div className="space-y-2.5 pt-3">
           <div className="text-xs font-semibold">
-            Dettagli visibili nella tendina del plugin
+            {t("settings.weather.detailsTitle")}
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-xs">Temperatura Massima / Minima</span>
+            <span className="text-xs">{t("settings.weather.showMinMax")}</span>
             <button
               type="button"
               onClick={() =>
@@ -182,7 +200,7 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-xs">Percentuale Umidità</span>
+            <span className="text-xs">{t("settings.weather.showHumidity")}</span>
             <button
               type="button"
               onClick={() =>
@@ -197,7 +215,7 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-xs">Velocità Vento</span>
+            <span className="text-xs">{t("settings.weather.showWind")}</span>
             <button
               type="button"
               onClick={() =>
@@ -216,22 +234,14 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-semibold">
-                Set Icone Condizioni Meteo
+                {t("settings.weather.iconSetTitle")}
               </div>
               <div className="text-[11px] opacity-60">
-                Scegli fra 5 stili grafici per pillola Ultra-compatta, Dashboard e pannello Meteo.
+                {t("settings.weather.iconSetDesc")}
               </div>
             </div>
             <span className="text-[11px] font-semibold opacity-75">
-              {(
-                {
-                  classic: "Lineari",
-                  meteocons: "Meteocons",
-                  filled: "Pieni (Flat)",
-                  duotone: "Bicolore (Vetro)",
-                  minimal: "Minimal Bold",
-                } as Record<WeatherIconStyle, string>
-              )[appearance.weatherIconStyle ?? "classic"]}
+              {t(WEATHER_STYLE_LABEL_KEYS[appearance.weatherIconStyle ?? "classic"])}
             </span>
           </div>
 
@@ -240,28 +250,28 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
               [
                 {
                   id: "classic" as WeatherIconStyle,
-                  label: "Lineari",
-                  desc: "Tracciato pulito coerente con la barra",
+                  label: t(WEATHER_STYLE_LABEL_KEYS.classic),
+                  desc: t(WEATHER_STYLE_DESC_KEYS.classic),
                 },
                 {
                   id: "meteocons" as WeatherIconStyle,
-                  label: "Meteocons",
-                  desc: "Colorate con sfumature giorno/notte",
+                  label: t(WEATHER_STYLE_LABEL_KEYS.meteocons),
+                  desc: t(WEATHER_STYLE_DESC_KEYS.meteocons),
                 },
                 {
                   id: "filled" as WeatherIconStyle,
-                  label: "Pieni (Flat)",
-                  desc: "Sagome compatte e colori vividi",
+                  label: t(WEATHER_STYLE_LABEL_KEYS.filled),
+                  desc: t(WEATHER_STYLE_DESC_KEYS.filled),
                 },
                 {
                   id: "duotone" as WeatherIconStyle,
-                  label: "Bicolore",
-                  desc: "Riempimento traslucido e contorno",
+                  label: t(WEATHER_STYLE_LABEL_KEYS.duotone),
+                  desc: t(WEATHER_STYLE_DESC_KEYS.duotone),
                 },
                 {
                   id: "minimal" as WeatherIconStyle,
-                  label: "Minimal Bold",
-                  desc: "Geometriche spesse ad alto contrasto",
+                  label: t(WEATHER_STYLE_LABEL_KEYS.minimal),
+                  desc: t(WEATHER_STYLE_DESC_KEYS.minimal),
                 },
               ] as const
             ).map((opt) => {

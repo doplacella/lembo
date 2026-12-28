@@ -1,10 +1,12 @@
 import React from "react";
 import { EtchedDivider } from "../../ui/EtchedDivider";
+import { useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
 {/* 9. WIDGET: NOTE RAPIDE / TO-DO */}
 export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -30,7 +32,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
     <div className="w-full space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-bold">Focus (Note e Timer)</h1>
+          <h1 className="text-lg font-bold">{t("plugins.notes")}</h1>
         </div>
       </div>
 
@@ -38,12 +40,12 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] md:items-stretch">
           <div>
             <div className="mb-1.5 text-xs font-semibold">
-              Modalità predefinita nuovo elemento
+              {t("settings.focus.defaultModeTitle")}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {[
-                { id: true, label: "☑ Attività To-Do" },
-                { id: false, label: "✎ Nota semplice" },
+                { id: true, label: t("settings.focus.modeTodoLong") },
+                { id: false, label: t("settings.focus.modeNoteLong") },
               ].map((opt) => (
                 <button
                   key={String(opt.id)}
@@ -69,10 +71,10 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
           <div className="flex items-center justify-between">
             <div>
               <div className="text-xs font-semibold">
-                Mostra attività completate
+                {t("settings.focus.showCompletedTitle")}
               </div>
               <div className="text-[11px] opacity-60">
-                Mantieni visibili le voci già spuntate.
+                {t("settings.focus.showCompletedDesc")}
               </div>
             </div>
             <button
@@ -105,13 +107,13 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
             onClick={() => setNewNoteIsTodo((v) => !v)}
             className="shrink-0 rounded-xl border wdi-accent-tile border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer"
           >
-            {newNoteIsTodo ? "☑ To-Do" : "✎ Nota"}
+            {newNoteIsTodo ? t("settings.focus.modeTodoShort") : t("settings.focus.modeNoteShort")}
           </button>
           <input
             type="text"
             value={newNoteDraft}
             onChange={(e) => setNewNoteDraft(e.target.value)}
-            placeholder="Scrivi una nota o un'attività..."
+            placeholder={t("settings.focus.inputPlaceholder")}
             className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-700 dark:bg-zinc-950"
           />
           <button
@@ -119,7 +121,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
             disabled={!newNoteDraft.trim()}
             className="shrink-0 rounded-xl wdi-accent-solid px-3.5 py-1.5 text-xs font-bold transition disabled:opacity-40 cursor-pointer"
           >
-            Aggiungi
+            {t("settings.focus.addBtn")}
           </button>
         </form>
       </section>
@@ -133,14 +135,14 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
               onClick={clearCompletedNotes}
               className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-400 cursor-pointer"
             >
-              Elimina completati
+              {t("settings.focus.clearCompleted")}
             </button>
           )}
         </div>
 
         {notes.items.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-300 p-4 text-center text-xs opacity-65 dark:border-zinc-700">
-            Nessuna nota o attività salvata.
+            {t("settings.focus.emptyList")}
           </div>
         ) : (
           <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
@@ -184,7 +186,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
                       {item.text}
                     </div>
                     <div className="text-[10px] opacity-60">
-                      {item.isTodo ? "To-Do" : "Nota"} · {item.timeLabel}
+                      {item.isTodo ? t("settings.focus.tagTodo") : t("settings.focus.tagNote")} · {item.timeLabel}
                     </div>
                   </div>
                 </div>
@@ -199,7 +201,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
                         : "border-zinc-200 bg-white opacity-75 hover:opacity-100 dark:border-zinc-700 dark:bg-zinc-800"
                     }`}
                   >
-                    {item.pinned ? "In evidenza" : "Fissa"}
+                    {item.pinned ? t("settings.focus.pinned") : t("settings.focus.pin")}
                   </button>
                   <button
                     type="button"
@@ -216,10 +218,10 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">Timer Pomodoro</h2>
+        <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">{t("settings.focus.pomodoroHeading")}</h2>
         <div>
           <div className="mb-2 text-xs font-semibold">
-            Durata sessione Focus
+            {t("settings.focus.focusDuration")}
           </div>
           <div className="grid grid-cols-4 gap-2">
             {[15, 25, 45, 60].map((mins) => (
@@ -244,7 +246,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
         <EtchedDivider />
         <div className="grid grid-cols-2 gap-4 pt-3">
           <div>
-            <div className="mb-2 text-xs font-semibold">Pausa Breve</div>
+            <div className="mb-2 text-xs font-semibold">{t("settings.focus.shortBreak")}</div>
             <div className="grid grid-cols-2 gap-1.5">
               {[5, 10].map((mins) => (
                 <button
@@ -266,7 +268,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
           </div>
 
           <div>
-            <div className="mb-2 text-xs font-semibold">Pausa Lunga</div>
+            <div className="mb-2 text-xs font-semibold">{t("settings.focus.longBreak")}</div>
             <div className="grid grid-cols-3 gap-1.5">
               {[15, 20, 30].map((mins) => (
                 <button
@@ -292,10 +294,10 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
         <div className="flex items-center justify-between pt-3">
           <div>
             <div className="text-xs font-semibold">
-              Segnale sonoro al termine del ciclo
+              {t("settings.focus.soundTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Riproduce un avviso acustico quando scade il timer.
+              {t("settings.focus.soundDesc")}
             </div>
           </div>
           <button

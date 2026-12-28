@@ -9,9 +9,11 @@ import {
   normalizeStationName,
 } from "../utils/webRadio";
 import { StationIcon } from "./StationIcon";
+import { useI18n } from "../i18n";
 import { ToggleSwitch } from "./settings/shared";
 
 export const WebRadioSettingsCard: React.FC = () => {
+  const { t } = useI18n();
   const {
     prefs,
     commitPrefs,
@@ -315,10 +317,10 @@ export const WebRadioSettingsCard: React.FC = () => {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Web Radio Italiane
+            {t("settings.webradio.heading")}
           </h2>
           <p className="text-[11px] opacity-60">
-            Trascina per riordinare · icone da{" "}
+            {t("settings.webradio.subtitleBefore")}{" "}
             <span className="font-mono font-semibold">TVITALIA</span>.
           </p>
         </div>
@@ -339,8 +341,8 @@ export const WebRadioSettingsCard: React.FC = () => {
             className="rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition hover:opacity-85 disabled:opacity-45 cursor-pointer"
           >
             {isSyncingIcons
-              ? "Sincronizzo TVITALIA..."
-              : "Sincronizza icone TVITALIA"}
+              ? t("settings.webradio.syncingIcons")
+              : t("settings.webradio.syncIcons")}
           </button>
 
           <button
@@ -350,8 +352,8 @@ export const WebRadioSettingsCard: React.FC = () => {
             className="rounded-xl border wdi-accent-tile border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:opacity-45 cursor-pointer"
           >
             {isRefreshingStreams
-              ? "Aggiorno flussi..."
-              : "Aggiorna flussi live"}
+              ? t("settings.webradio.refreshingStreams")
+              : t("settings.webradio.refreshStreams")}
           </button>
 
           <button
@@ -367,7 +369,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                 : "border-zinc-200 bg-zinc-50 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800"
             }`}
           >
-            {showCatalogExplorer ? "Chiudi catalogo" : "Esplora catalogo"}
+            {showCatalogExplorer ? t("settings.webradio.closeCatalog") : t("settings.webradio.exploreCatalog")}
           </button>
 
           <button
@@ -378,12 +380,12 @@ export const WebRadioSettingsCard: React.FC = () => {
             }}
             className="rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
           >
-            {showAddForm ? "Annulla" : "+ Aggiungi"}
+            {showAddForm ? t("common.cancel") : t("settings.webradio.addBtn")}
           </button>
         </div>
 
         <span className="rounded-full wdi-accent-chip px-2.5 py-0.5 text-[10.5px] font-bold tabular-nums">
-          {enabledCount}/{prefs.stations.length} visibili
+          {t("settings.webradio.visibleCount", { active: enabledCount, total: prefs.stations.length })}
         </span>
       </div>
 
@@ -398,12 +400,12 @@ export const WebRadioSettingsCard: React.FC = () => {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10.5px] opacity-60">
           {iconsCache && iconsCache.icons.length > 0 && (
             <span>
-              Cache TVITALIA: {iconsCache.icons.length} icone ({iconsCache.branch}).
+              {t("settings.webradio.iconsCacheStatus", { count: iconsCache.icons.length, branch: iconsCache.branch })}
             </span>
           )}
           {catalogCache && catalogCache.stationCount > 0 && (
             <span>
-              Cache Radio-Browser: {catalogCache.stationCount} stazioni ·{" "}
+              {t("settings.webradio.catalogCacheStatus", { count: catalogCache.stationCount })}{" "}
               {formatCatalogCacheAge(catalogCache.updatedAtUnix)}
             </span>
           )}
@@ -415,7 +417,7 @@ export const WebRadioSettingsCard: React.FC = () => {
         <div className="space-y-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-[11px] font-bold">
-              Catalogo Radio-Browser (cache locale {catalogCache?.ttlHours ?? 48}h)
+              {t("settings.webradio.catalogHeading", { hours: catalogCache?.ttlHours ?? 48 })}
             </div>
             <div className="flex items-center gap-1.5">
               <button
@@ -428,7 +430,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                     : "border-zinc-300 bg-white opacity-75 hover:opacity-100 dark:border-zinc-700 dark:bg-zinc-900"
                 }`}
               >
-                {catalogItalyOnly ? "Solo IT" : "Tutte"}
+                {catalogItalyOnly ? t("settings.webradio.italyOnly") : t("settings.webradio.allCountries")}
               </button>
               <button
                 type="button"
@@ -436,7 +438,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                 onClick={() => void searchCatalog(catalogQuery, catalogItalyOnly, true)}
                 className="rounded-lg border border-zinc-300 bg-white px-2 py-0.5 text-[10px] font-semibold transition hover:bg-zinc-100 disabled:opacity-45 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 cursor-pointer"
               >
-                {isSearchingCatalog ? "Cerco..." : "Aggiorna cache"}
+                {isSearchingCatalog ? t("settings.webradio.searching") : t("settings.webradio.refreshCache")}
               </button>
             </div>
           </div>
@@ -447,8 +449,8 @@ export const WebRadioSettingsCard: React.FC = () => {
             onChange={(e) => setCatalogQuery(e.target.value)}
             placeholder={
               catalogItalyOnly
-                ? "Cerca radio italiana per nome o genere (es. rock, jazz, deejay)..."
-                : "Cerca radio internazionale (es. BBC, FIP, jazz)..."
+                ? t("settings.webradio.searchItPlaceholder")
+                : t("settings.webradio.searchIntlPlaceholder")
             }
             className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-700 dark:bg-zinc-900"
           />
@@ -461,11 +463,11 @@ export const WebRadioSettingsCard: React.FC = () => {
 
           {isSearchingCatalog && catalogResults.length === 0 ? (
             <div className="py-4 text-center text-[11px] opacity-60">
-              Ricerca in Radio-Browser...
+              {t("settings.webradio.searchingBrowser")}
             </div>
           ) : catalogResults.length === 0 ? (
             <div className="py-4 text-center text-[11px] opacity-60">
-              Nessuna stazione trovata per questa ricerca.
+              {t("settings.webradio.noCatalogResults")}
             </div>
           ) : (
             <div className="max-h-60 space-y-1.5 overflow-y-auto pr-0.5">
@@ -527,7 +529,7 @@ export const WebRadioSettingsCard: React.FC = () => {
 
                     {exactMatch ? (
                       <span className="shrink-0 rounded-lg bg-emerald-500/15 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                        Presente
+                        {t("settings.webradio.presentBadge")}
                       </span>
                     ) : emptyNameMatch ? (
                       <button
@@ -537,7 +539,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                         }
                         className="shrink-0 rounded-lg border wdi-accent-tile border px-2 py-1 text-[10px] font-bold transition cursor-pointer"
                       >
-                        Usa URL
+                        {t("settings.webradio.useUrlBtn")}
                       </button>
                     ) : (
                       <button
@@ -546,7 +548,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                         style={{ backgroundColor: "var(--wdi-accent)" }}
                         className="shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold text-white transition hover:opacity-90 cursor-pointer"
                       >
-                        + Aggiungi
+                        {t("settings.webradio.addBtn")}
                       </button>
                     )}
                   </div>
@@ -563,19 +565,19 @@ export const WebRadioSettingsCard: React.FC = () => {
           onSubmit={handleAddStation}
           className="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950"
         >
-          <div className="text-[11px] font-bold">Nuova stazione Web Radio</div>
+          <div className="text-[11px] font-bold">{t("settings.webradio.newStationHeading")}</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <input
               type="text"
               required
-              placeholder="Nome stazione (es. Radio Rock)"
+              placeholder={t("settings.webradio.newNamePlaceholder")}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs outline-none dark:border-zinc-700 dark:bg-zinc-900"
             />
             <input
               type="url"
-              placeholder="URL stream diretto MP3/AAC (opzionale)"
+              placeholder={t("settings.webradio.newStreamPlaceholder")}
               value={newStreamUrl}
               onChange={(e) => setNewStreamUrl(e.target.value)}
               className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs outline-none dark:border-zinc-700 dark:bg-zinc-900"
@@ -583,7 +585,7 @@ export const WebRadioSettingsCard: React.FC = () => {
           </div>
           <input
             type="url"
-            placeholder="URL icona (opzionale, es. raw.githubusercontent.com/...)"
+            placeholder={t("settings.webradio.newIconPlaceholder")}
             value={newIconUrl}
             onChange={(e) => setNewIconUrl(e.target.value)}
             className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs outline-none dark:border-zinc-700 dark:bg-zinc-900"
@@ -594,7 +596,7 @@ export const WebRadioSettingsCard: React.FC = () => {
               style={{ backgroundColor: "var(--wdi-accent)" }}
               className="rounded-lg px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
             >
-              Aggiungi alla lista
+              {t("settings.webradio.addToListBtn")}
             </button>
           </div>
         </form>
@@ -603,31 +605,31 @@ export const WebRadioSettingsCard: React.FC = () => {
       {/* Scorciatoie selezione + suggerimento trascinamento */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
         <div className="flex items-center gap-1.5">
-          <span className="opacity-60 mr-0.5">Selezione rapida:</span>
+          <span className="opacity-60 mr-0.5">{t("settings.webradio.quickSelect")}</span>
           <button
             type="button"
             onClick={() => setAllEnabled("all")}
             className="rounded-lg border border-zinc-200 px-2 py-0.5 font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer"
           >
-            Tutte
+            {t("settings.webradio.allCountries")}
           </button>
           <button
             type="button"
             onClick={() => setAllEnabled("top10")}
             className="rounded-lg border border-zinc-200 px-2 py-0.5 font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer"
           >
-            Principali (10)
+            {t("settings.webradio.top10")}
           </button>
           <button
             type="button"
             onClick={() => setAllEnabled("none")}
             className="rounded-lg border border-zinc-200 px-2 py-0.5 font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer"
           >
-            Nessuna
+            {t("settings.webradio.none")}
           </button>
         </div>
 
-        <span className="opacity-60">Trascina le righe per riordinare</span>
+        <span className="opacity-60">{t("settings.webradio.dragHint")}</span>
       </div>
 
       {/* Elenco stazioni draggabili (Pointer Events) senza frecce su/giù */}
@@ -678,7 +680,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                 title={
                   isEditing
                     ? undefined
-                    : `${station.name} · Trascina per riordinare`
+                    : t("settings.webradio.rowDragTitle", { name: station.name })
                 }
                 className={`flex items-center justify-between gap-2 px-3 py-2 select-none ${
                   isEditing
@@ -701,15 +703,15 @@ export const WebRadioSettingsCard: React.FC = () => {
                       </span>
                       {station.isCustom && (
                         <span className="rounded wdi-accent-chip px-1 py-0.2 text-[8.5px] font-bold">
-                          Custom
+                          {t("settings.webradio.customBadge")}
                         </span>
                       )}
                       {!station.isCustom && station.isCustomStream && hasStream && (
                         <span
-                          title="URL stream modificato manualmente (protetto dal refresh automatico)"
+                          title={t("settings.webradio.manualTitle")}
                           className="rounded wdi-accent-chip px-1 py-0.2 text-[8.5px] font-bold"
                         >
-                          Manuale
+                          {t("settings.webradio.manualBadge")}
                         </span>
                       )}
                     </div>
@@ -721,8 +723,8 @@ export const WebRadioSettingsCard: React.FC = () => {
                       />
                       <span className="truncate">
                         {hasStream
-                          ? "Flusso configurato"
-                          : "Flusso auto al primo avvio / Aggiorna"}
+                          ? t("settings.webradio.streamReady")
+                          : t("settings.webradio.streamAuto")}
                       </span>
                     </div>
                   </div>
@@ -732,7 +734,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openEditor(station)}
-                    title="Modifica URL flusso e icona"
+                    title={t("settings.webradio.editTitle")}
                     className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
                       isEditing
                         ? "wdi-accent-border-strong wdi-accent-soft wdi-accent-text"
@@ -745,7 +747,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => deleteCustomStation(station.id)}
-                      title="Elimina stazione"
+                      title={t("settings.webradio.deleteTitle")}
                       className="rounded-md px-1.5 py-0.5 text-xs font-bold text-rose-500 hover:bg-rose-500/15 cursor-pointer"
                     >
                       ×
@@ -754,7 +756,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleStationEnabled(station.id)}
-                    aria-label={`Mostra ${station.name} nella vista Web Radio`}
+                    aria-label={t("settings.webradio.toggleAria", { name: station.name })}
                     className="ml-0.5 cursor-pointer"
                   >
                     <ToggleSwitch checked={station.enabled} />
@@ -768,7 +770,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                 <div className="space-y-2 bg-white/80 p-3 dark:bg-zinc-900/70">
                   <div className="space-y-1.5">
                     <label className="block text-[10px] font-semibold opacity-70">
-                      URL Flusso Audio (MP3/AAC/OGG diretto o HLS .m3u8)
+                      {t("settings.webradio.editStreamLabel")}
                     </label>
                     <input
                       type="text"
@@ -780,7 +782,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                   </div>
                   <div className="space-y-1.5">
                     <label className="block text-[10px] font-semibold opacity-70">
-                      URL Icona (automatico da TVITALIA o personalizzato)
+                      {t("settings.webradio.editIconLabel")}
                     </label>
                     <input
                       type="text"
@@ -795,13 +797,13 @@ export const WebRadioSettingsCard: React.FC = () => {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[10px] font-semibold opacity-70">
-                          Scegli icona dal repository TVITALIA:
+                          {t("settings.webradio.pickIconLabel")}
                         </span>
                         <input
                           type="text"
                           value={iconFilter}
                           onChange={(e) => setIconFilter(e.target.value)}
-                          placeholder="Filtra nome..."
+                          placeholder={t("settings.webradio.filterNamePlaceholder")}
                           className="w-36 rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-[10px] outline-none dark:border-zinc-700 dark:bg-zinc-950"
                         />
                       </div>
@@ -839,7 +841,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                       onClick={() => setEditingId(null)}
                       className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold opacity-75 hover:opacity-100 dark:border-zinc-700 cursor-pointer"
                     >
-                      Annulla
+                      {t("common.cancel")}
                     </button>
                     <button
                       type="button"
@@ -847,7 +849,7 @@ export const WebRadioSettingsCard: React.FC = () => {
                       style={{ backgroundColor: "var(--wdi-accent)" }}
                       className="rounded-lg px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
                     >
-                      Salva
+                      {t("common.save")}
                     </button>
                   </div>
                 </div>

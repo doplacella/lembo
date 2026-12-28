@@ -6,12 +6,14 @@ import type {
   TranslatorEngine,
 } from "../../../types/plugins";
 import { TRANSLATOR_LANGUAGES } from "../../../utils/translatorCore";
+import { useI18n } from "../../../i18n";
 import { ToggleSwitch } from "../shared";
 import type { SettingsSectionsContext } from "../context";
 
 export const TranslatorSettingsSection: React.FC<{
   ctx: SettingsSectionsContext;
 }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -49,8 +51,8 @@ export const TranslatorSettingsSection: React.FC<{
       setDeeplDraft("");
       setStatusMsg(
         next.hasDeeplKey
-          ? `Chiave DeepL salvata (${next.deeplIsFreeTier ? "Free" : "Pro"}).`
-          : "Chiave DeepL rimossa."
+          ? t("settings.translator.deeplSaved", { tier: next.deeplIsFreeTier ? "Free" : "Pro" })
+          : t("settings.translator.deeplRemoved")
       );
     } catch (err) {
       setErrorMsg(String(err));
@@ -70,7 +72,7 @@ export const TranslatorSettingsSection: React.FC<{
         { email: emailDraft }
       );
       setTranslatorConfig(next);
-      setStatusMsg("Email MyMemory aggiornata.");
+      setStatusMsg(t("settings.translator.emailUpdated"));
     } catch (err) {
       setErrorMsg(String(err));
     } finally {
@@ -82,14 +84,14 @@ export const TranslatorSettingsSection: React.FC<{
     <div className="w-full space-y-5">
       <div>
         <p className="text-xs opacity-65">
-          Motore, lingue e dettatura vocale (Win+H).
+          {t("settings.translator.subtitle")}
         </p>
       </div>
 
       {/* Motore */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Motore di traduzione
+          {t("settings.translator.engineHeading")}
         </h2>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -97,13 +99,13 @@ export const TranslatorSettingsSection: React.FC<{
             [
               {
                 id: "mymemory",
-                title: "MyMemory (Predefinito)",
-                desc: "Nessuna chiave API · rilevamento lingua offline.",
+                title: t("settings.translator.mymemoryTitle"),
+                desc: t("settings.translator.mymemoryDesc"),
               },
               {
                 id: "deepl",
-                title: "DeepL API (Opzionale)",
-                desc: "Richiede chiave API Free (:fx) o Pro.",
+                title: t("settings.translator.deeplTitle"),
+                desc: t("settings.translator.deeplDesc"),
               },
             ] as { id: TranslatorEngine; title: string; desc: string }[]
           ).map((item) => {
@@ -141,14 +143,15 @@ export const TranslatorSettingsSection: React.FC<{
  >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-semibold">
-              Chiave API DeepL (salvata solo in locale)
+              {t("settings.translator.deeplKeyLabel")}
             </label>
             <span className="text-[11px] font-medium opacity-75">
               {translatorConfig?.hasDeeplKey
-                ? `Configurata (${translatorConfig.deeplKeyPreview} · ${
-                    translatorConfig.deeplIsFreeTier ? "Free" : "Pro"
-                  })`
-                : "Non configurata"}
+                    ? t("settings.translator.deeplConfigured", {
+                        preview: translatorConfig.deeplKeyPreview ?? "",
+                        tier: translatorConfig.deeplIsFreeTier ? "Free" : "Pro",
+                      })
+                : t("settings.googleModal.notConfigured")}
             </span>
           </div>
           <div className="flex gap-2">
@@ -156,7 +159,7 @@ export const TranslatorSettingsSection: React.FC<{
               type="password"
               value={deeplDraft}
               onChange={(e) => setDeeplDraft(e.target.value)}
-              placeholder="Incolla chiave DeepL (es. xxxxxxxx:fx)"
+              placeholder={t("settings.translator.deeplPlaceholder")}
               className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-700 dark:bg-zinc-950"
             />
             <button
@@ -164,7 +167,7 @@ export const TranslatorSettingsSection: React.FC<{
               disabled={busy || !deeplDraft.trim()}
               className="wdi-accent-solid shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold disabled:opacity-45 cursor-pointer"
             >
-              Salva
+              {t("common.save")}
             </button>
             {translatorConfig?.hasDeeplKey && (
               <button
@@ -178,7 +181,7 @@ export const TranslatorSettingsSection: React.FC<{
                       { apiKey: "" }
                     );
                     setTranslatorConfig(next);
-                    setStatusMsg("Chiave DeepL rimossa.");
+                    setStatusMsg(t("settings.translator.deeplRemoved"));
                   } catch (err) {
                     setErrorMsg(String(err));
                   } finally {
@@ -187,7 +190,7 @@ export const TranslatorSettingsSection: React.FC<{
                 }}
                 className="shrink-0 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-300 cursor-pointer"
               >
-                Rimuovi
+                {t("settings.translator.removeBtn")}
               </button>
             )}
           </div>
@@ -200,14 +203,14 @@ export const TranslatorSettingsSection: React.FC<{
  className="space-y-2 pt-3"
  >
           <label className="text-xs font-semibold">
-            Email contatto MyMemory (opzionale)
+            {t("settings.translator.emailLabel")}
           </label>
           <div className="flex gap-2">
             <input
               type="email"
               value={emailDraft}
               onChange={(e) => setEmailDraft(e.target.value)}
-              placeholder="Aumenta il limite giornaliero anonimo di MyMemory"
+              placeholder={t("settings.translator.emailPlaceholder")}
               className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-700 dark:bg-zinc-950"
             />
             <button
@@ -215,7 +218,7 @@ export const TranslatorSettingsSection: React.FC<{
               disabled={busy}
               className="shrink-0 rounded-xl border border-zinc-300 px-3.5 py-1.5 text-xs font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer"
             >
-              Aggiorna
+              {t("common.refresh")}
             </button>
           </div>
         </form>
@@ -235,13 +238,13 @@ export const TranslatorSettingsSection: React.FC<{
       {/* Lingue e comportamento */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Lingue
+          {t("settings.translator.languagesHeading")}
         </h2>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label className="text-xs font-semibold">
-              Lingua di destinazione predefinita
+              {t("settings.translator.targetLangLabel")}
             </label>
             <select
               value={
@@ -262,14 +265,14 @@ export const TranslatorSettingsSection: React.FC<{
             </select>
             {translatorConfig?.systemLocale && (
               <p className="text-[11px] opacity-60">
-                Locale rilevato dal sistema: {translatorConfig.systemLocale}
+                {t("settings.translator.detectedLocale", { locale: translatorConfig.systemLocale })}
               </p>
             )}
           </div>
 
           <div className="space-y-1">
             <label className="text-xs font-semibold">
-              Lingua secondaria (auto-scambio)
+              {t("settings.translator.fallbackLangLabel")}
             </label>
             <select
               value={translatorPrefs.fallbackTargetLang || "en"}
@@ -285,7 +288,7 @@ export const TranslatorSettingsSection: React.FC<{
               ))}
             </select>
             <p className="text-[11px] opacity-60">
-              Alternativa se il testo è già nella lingua di destinazione.
+              {t("settings.translator.fallbackLangDesc")}
             </p>
           </div>
         </div>
@@ -294,10 +297,10 @@ export const TranslatorSettingsSection: React.FC<{
         <div className="flex items-center justify-between gap-3 pt-3">
           <div>
             <div className="text-xs font-semibold">
-              Traduci automaticamente mentre scrivi
+              {t("settings.translator.autoTranslateTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Esegue la traduzione dopo una breve pausa (650 ms) senza premere il pulsante →.
+              {t("settings.translator.autoTranslateDesc")}
             </div>
           </div>
           <button
@@ -317,10 +320,10 @@ export const TranslatorSettingsSection: React.FC<{
         <div className="flex items-center justify-between gap-3 pt-3">
           <div>
             <div className="text-xs font-semibold">
-              Scambio automatico se scrivi nella tua lingua
+              {t("settings.translator.autoFlipTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              In modalità AUTO, se il testo corrisponde già alla destinazione, traduce nella lingua secondaria.
+              {t("settings.translator.autoFlipDesc")}
             </div>
           </div>
           <button
@@ -336,8 +339,8 @@ export const TranslatorSettingsSection: React.FC<{
 
         <EtchedDivider />
         <div className="pt-3 text-[11px] opacity-70">
-          <span className="font-semibold">Input vocale (Win+H) e OCR:</span>{" "}
-          il tasto microfono attiva la dettatura vocale nativa di Windows sul campo testo; l'icona di scansione estrae il testo da un'immagine offline tramite Windows.Media.Ocr e lo traduce subito.
+          <span className="font-semibold">{t("settings.translator.voiceNoteLabel")}</span>{" "}
+          {t("settings.translator.voiceNoteBody")}
         </div>
       </section>
     </div>

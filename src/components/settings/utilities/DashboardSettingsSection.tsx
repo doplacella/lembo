@@ -14,6 +14,7 @@ import {
 } from "../../../utils/dashboardCore";
 import { useLauncherIcons } from "../../../hooks/useLauncherIcons";
 import { GlassSelect } from "../../ui/GlassSelect";
+import { useI18n } from "../../../i18n";
 import type { SettingsSectionsContext } from "../context";
 
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({
@@ -24,6 +25,7 @@ const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({
 export const DashboardSettingsSection: React.FC<{
   ctx: SettingsSectionsContext;
 }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -123,7 +125,7 @@ export const DashboardSettingsSection: React.FC<{
   const addCustomTarget = async (kind: "app" | "file" | "folder") => {
     setLauncherErr(null);
     if (customItems.length >= MAX_CUSTOM_LAUNCHER_ITEMS) {
-      setLauncherErr(`Massimo ${MAX_CUSTOM_LAUNCHER_ITEMS} collegamenti nel Launcher.`);
+      setLauncherErr(t("settings.dashboard.maxLinksErr", { max: MAX_CUSTOM_LAUNCHER_ITEMS }));
       return;
     }
     try {
@@ -151,7 +153,7 @@ export const DashboardSettingsSection: React.FC<{
   const addSuggestedApp = (app: SuggestedLauncherApp) => {
     setLauncherErr(null);
     if (customItems.length >= MAX_CUSTOM_LAUNCHER_ITEMS) {
-      setLauncherErr(`Massimo ${MAX_CUSTOM_LAUNCHER_ITEMS} collegamenti nel Launcher.`);
+      setLauncherErr(t("settings.dashboard.maxLinksErr", { max: MAX_CUSTOM_LAUNCHER_ITEMS }));
       return;
     }
     const next = sanitizeCustomLauncherItems([
@@ -170,11 +172,11 @@ export const DashboardSettingsSection: React.FC<{
     setLauncherErr(null);
     const trimmed = urlDraft.trim();
     if (!/^https?:\/\//i.test(trimmed)) {
-      setLauncherErr("Inserisci un URL valido che inizi con http:// o https://");
+      setLauncherErr(t("settings.dashboard.invalidUrlErr"));
       return;
     }
     if (customItems.length >= MAX_CUSTOM_LAUNCHER_ITEMS) {
-      setLauncherErr(`Massimo ${MAX_CUSTOM_LAUNCHER_ITEMS} collegamenti nel Launcher.`);
+      setLauncherErr(t("settings.dashboard.maxLinksErr", { max: MAX_CUSTOM_LAUNCHER_ITEMS }));
       return;
     }
     const nextItem: CustomLauncherItem = {
@@ -211,13 +213,13 @@ export const DashboardSettingsSection: React.FC<{
   return (
     <div className="w-full space-y-5">
       <div>
-        <h1 className="text-lg font-bold">Dashboard</h1>
+        <h1 className="text-lg font-bold">{t("plugins.dashboard")}</h1>
       </div>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Profilo Attivo
+            {t("settings.dashboard.activeProfileHeading")}
           </h2>
         </div>
 
@@ -226,13 +228,13 @@ export const DashboardSettingsSection: React.FC<{
             [
               {
                 id: "work" as DashboardProfile,
-                label: "Lavoro",
-                desc: "Priorità tag Urgente/Lavoro e fascia lavorativa",
+                label: t("settings.dashboard.profileWork"),
+                desc: t("settings.dashboard.profileWorkDesc"),
               },
               {
                 id: "personal" as DashboardProfile,
-                label: "Personale",
-                desc: "Priorità tag Personale e fascia personale",
+                label: t("settings.dashboard.profilePersonal"),
+                desc: t("settings.dashboard.profilePersonalDesc"),
               },
             ] as const
           ).map((item) => {
@@ -259,20 +261,20 @@ export const DashboardSettingsSection: React.FC<{
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Fasce Orarie
+            {t("settings.dashboard.timeRangesHeading")}
           </h2>
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="space-y-1.5 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <div className="text-[11px] font-bold">Profilo Lavoro</div>
+            <div className="text-[11px] font-bold">{t("settings.dashboard.workRangeLabel")}</div>
             <div className="flex items-center gap-2">
               <GlassSelect
                 value={String(safePrefs.workStartHour)}
                 options={HOUR_OPTIONS.slice(0, 23)}
                 onChange={(val) => applyHourPatch("work", "start", val)}
                 size="sm"
-                ariaLabel="Ora inizio profilo Lavoro"
+                ariaLabel={t("settings.dashboard.workStartAria")}
                 className="flex-1"
               />
               <span className="text-[11px] opacity-55">–</span>
@@ -281,21 +283,21 @@ export const DashboardSettingsSection: React.FC<{
                 options={HOUR_OPTIONS.slice(1)}
                 onChange={(val) => applyHourPatch("work", "end", val)}
                 size="sm"
-                ariaLabel="Ora fine profilo Lavoro"
+                ariaLabel={t("settings.dashboard.workEndAria")}
                 className="flex-1"
               />
             </div>
           </div>
 
           <div className="space-y-1.5 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <div className="text-[11px] font-bold">Profilo Personale</div>
+            <div className="text-[11px] font-bold">{t("settings.dashboard.personalRangeLabel")}</div>
             <div className="flex items-center gap-2">
               <GlassSelect
                 value={String(safePrefs.personalStartHour)}
                 options={HOUR_OPTIONS.slice(0, 23)}
                 onChange={(val) => applyHourPatch("personal", "start", val)}
                 size="sm"
-                ariaLabel="Ora inizio profilo Personale"
+                ariaLabel={t("settings.dashboard.personalStartAria")}
                 className="flex-1"
               />
               <span className="text-[11px] opacity-55">–</span>
@@ -304,7 +306,7 @@ export const DashboardSettingsSection: React.FC<{
                 options={HOUR_OPTIONS.slice(1)}
                 onChange={(val) => applyHourPatch("personal", "end", val)}
                 size="sm"
-                ariaLabel="Ora fine profilo Personale"
+                ariaLabel={t("settings.dashboard.personalEndAria")}
                 className="flex-1"
               />
             </div>
@@ -316,10 +318,10 @@ export const DashboardSettingsSection: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Launcher Rapido ({customItems.length}/{MAX_CUSTOM_LAUNCHER_ITEMS})
+              {t("settings.dashboard.launcherHeading", { count: customItems.length, max: MAX_CUSTOM_LAUNCHER_ITEMS })}
             </h2>
             <p className="text-[11px] opacity-60">
-              Fino a 16 collegamenti su riga singola (carosello oltre 8).
+              {t("settings.dashboard.launcherSubtitle")}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -345,7 +347,7 @@ export const DashboardSettingsSection: React.FC<{
               onClick={() => void addCustomTarget("folder")}
               className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold transition hover:bg-zinc-100 disabled:opacity-45 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800 cursor-pointer"
             >
-              + Cartella
+              {t("settings.dashboard.addFolderBtn")}
             </button>
           </div>
         </div>
@@ -355,7 +357,7 @@ export const DashboardSettingsSection: React.FC<{
             type="text"
             value={urlDraft}
             onChange={(e) => setUrlDraft(e.target.value)}
-            placeholder="Oppure aggiungi URL https://..."
+            placeholder={t("settings.dashboard.urlPlaceholder")}
             className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-800 dark:bg-zinc-950"
           />
           <button
@@ -364,7 +366,7 @@ export const DashboardSettingsSection: React.FC<{
             onClick={addCustomUrl}
             className="shrink-0 rounded-xl wdi-accent-solid px-3 py-1.5 text-xs font-semibold transition disabled:opacity-45 cursor-pointer"
           >
-            Aggiungi URL
+            {t("settings.dashboard.addUrlBtn")}
           </button>
         </div>
 
@@ -376,7 +378,7 @@ export const DashboardSettingsSection: React.FC<{
 
         {customItems.length === 0 ? (
           <div className="rounded-xl border border-dashed border-zinc-300 px-3 py-3 text-center text-[11px] opacity-60 dark:border-zinc-700">
-            Nessun collegamento configurato. Aggiungine uno dai pulsanti qui sopra o dalle app rilevate sotto.
+            {t("settings.dashboard.emptyLauncher")}
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -425,8 +427,8 @@ export const DashboardSettingsSection: React.FC<{
                       type="button"
                       disabled={idx === 0}
                       onClick={() => moveCustomItem(idx, -1)}
-                      title="Sposta prima"
-                      aria-label="Sposta collegamento prima"
+                      title={t("settings.dashboard.moveUpTitle")}
+                      aria-label={t("settings.dashboard.moveUpAria")}
                       className="rounded-lg px-1.5 py-1 text-xs font-bold opacity-60 transition hover:bg-black/8 hover:opacity-100 disabled:opacity-25 dark:hover:bg-white/10 cursor-pointer"
                     >
                       ↑
@@ -435,8 +437,8 @@ export const DashboardSettingsSection: React.FC<{
                       type="button"
                       disabled={idx === customItems.length - 1}
                       onClick={() => moveCustomItem(idx, 1)}
-                      title="Sposta dopo"
-                      aria-label="Sposta collegamento dopo"
+                      title={t("settings.dashboard.moveDownTitle")}
+                      aria-label={t("settings.dashboard.moveDownAria")}
                       className="rounded-lg px-1.5 py-1 text-xs font-bold opacity-60 transition hover:bg-black/8 hover:opacity-100 disabled:opacity-25 dark:hover:bg-white/10 cursor-pointer"
                     >
                       ↓
@@ -444,8 +446,8 @@ export const DashboardSettingsSection: React.FC<{
                     <button
                       type="button"
                       onClick={() => removeCustomItem(item.id)}
-                      title="Rimuovi collegamento"
-                      aria-label="Rimuovi collegamento"
+                      title={t("settings.dashboard.removeLinkTitle")}
+                      aria-label={t("settings.dashboard.removeLinkTitle")}
                       className="rounded-lg px-2 py-1 text-xs font-bold text-rose-500 transition hover:bg-rose-500/15 cursor-pointer"
                     >
                       ×
@@ -463,22 +465,22 @@ export const DashboardSettingsSection: React.FC<{
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-xs font-semibold">
-                App rilevate su questo PC
+                {t("settings.dashboard.suggestedHeading")}
               </div>
               <div className="text-[11px] opacity-60">
-                Aggiungi con un clic programmi presenti sul dispositivo (Esplora File, Browser, Office, ecc.).
+                {t("settings.dashboard.suggestedSubtitle")}
               </div>
             </div>
             {loadingSuggested && (
               <span className="shrink-0 text-[10px] font-medium opacity-55">
-                Scansione…
+                {t("settings.dashboard.scanning")}
               </span>
             )}
           </div>
 
           {!loadingSuggested && suggestedApps.length === 0 ? (
             <div className="rounded-xl border border-dashed border-zinc-300 px-3 py-2.5 text-[11px] opacity-60 dark:border-zinc-700">
-              Nessuna applicazione suggerita rilevata automaticamente. Usa "+ App" per sceglierla manualmente.
+              {t("settings.dashboard.noSuggested")}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -520,7 +522,7 @@ export const DashboardSettingsSection: React.FC<{
                         {app.label}
                       </div>
                       <div className="truncate text-[10px] opacity-60">
-                        {alreadyAdded ? "Già aggiunta" : app.category}
+                        {alreadyAdded ? t("settings.dashboard.alreadyAdded") : app.category}
                       </div>
                     </div>
                     {!alreadyAdded && !full && (

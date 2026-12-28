@@ -1,8 +1,10 @@
 import React from "react";
+import { useI18n } from "../../../i18n";
 import type { SettingsSectionsContext } from "../context";
 
 {/* 13C. WIDGET: RICERCA SPOTLIGHT */}
 export const SpotlightSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -17,10 +19,10 @@ export const SpotlightSettingsSection: React.FC<{ ctx: SettingsSectionsContext }
         <div className="flex items-center justify-between">
           <div>
             <div className="text-xs font-semibold">
-              Scorciatoia globale di apertura rapida
+              {t("settings.spotlight.hotkeyTitle")}
             </div>
             <div className="text-[11px] opacity-60">
-              Richiama Spotlight da qualsiasi finestra Windows (personalizzabile in Automazioni e Scorciatoie).
+              {t("settings.spotlight.hotkeyDesc")}
             </div>
           </div>
           <kbd className="rounded-lg border border-zinc-300 bg-zinc-50 px-2.5 py-1 font-mono text-xs font-bold dark:border-zinc-700 dark:bg-zinc-800">

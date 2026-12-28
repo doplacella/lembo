@@ -1,9 +1,11 @@
 import React from "react";
 import { EtchedDivider } from "../../ui/EtchedDivider";
+import { useI18n } from "../../../i18n";
 import type { SettingsSectionsContext } from "../context";
 
 {/* 7. WIDGET: SCREENSHOT */}
 export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -24,7 +26,7 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
     <div className="w-full space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-lg font-bold">Screenshot</h1>
+          <h1 className="text-lg font-bold">{t("plugins.screenshot")}</h1>
         </div>
       </div>
 
@@ -32,10 +34,10 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Cartella Screenshot
+              {t("settings.screenshot.folderHeading")}
             </h2>
             <p className="truncate text-[11px] font-mono opacity-65 mt-0.5">
-              {screenshots.folderPath || "Rilevamento automatico..."}
+              {screenshots.folderPath || t("settings.screenshot.detecting")}
             </p>
           </div>
 
@@ -45,14 +47,14 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
               onClick={captureNow}
               className="rounded-xl wdi-accent-solid px-3 py-1.5 text-xs font-semibold shadow-sm transition cursor-pointer"
             >
-              Cattura ora
+              {t("settings.screenshot.captureNow")}
             </button>
             <button
               type="button"
               onClick={openScreenshotsFolder}
               className="rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-semibold transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 cursor-pointer"
             >
-              Apri cartella
+              {t("settings.drive.openFolder")}
             </button>
           </div>
         </div>
@@ -68,14 +70,14 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
             type="text"
             value={folderDraft}
             onChange={(e) => setFolderDraft(e.target.value)}
-            placeholder="Percorso personalizzato (vuoto = cartella Screenshot di Windows)"
+            placeholder={t("settings.screenshot.customPlaceholder")}
             className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-1.5 text-xs outline-none wdi-accent-border-focus dark:border-zinc-700 dark:bg-zinc-950"
           />
           <button
             type="submit"
             className="shrink-0 rounded-xl wdi-accent-chip wdi-accent-chip-hover px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
           >
-            Applica
+            {t("settings.screenshot.applyBtn")}
           </button>
           <button
             type="button"
@@ -99,7 +101,7 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
         <div className="grid grid-cols-1 gap-4 pt-3 md:grid-cols-2">
           <div>
             <div className="mb-1.5 text-xs font-semibold">
-              Screenshot nella raccolta CD
+              {t("settings.screenshot.maxItemsTitle")}
             </div>
             <div className="grid grid-cols-3 gap-1.5">
               {[5, 8, 12].map((count) => (
@@ -115,7 +117,7 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                       : "border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950"
                   }`}
                 >
-                  Ultimi {count}
+                  {t("settings.screenshot.lastCount", { count })}
                 </button>
               ))}
             </div>
@@ -123,13 +125,13 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
 
           <div>
             <div className="mb-1.5 text-xs font-semibold">
-              Clic sulla copertina centrale
+              {t("settings.screenshot.coverActionTitle")}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
-                  { id: "copy", label: "Copia immagine" },
-                  { id: "open", label: "Apri file" },
+                  { id: "copy", label: t("settings.screenshot.actionCopy") },
+                  { id: "open", label: t("settings.screenshot.actionOpen") },
                 ] as const
               ).map((opt) => (
                 <button
