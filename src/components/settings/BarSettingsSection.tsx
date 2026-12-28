@@ -1,9 +1,11 @@
 import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
+import { useI18n } from "../../i18n";
 import { ToggleSwitch } from "./shared";
 import type { SettingsSectionsContext } from "./context";
 
 export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     plugins,
@@ -23,7 +25,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
           <div className="w-full space-y-5">
             <div className="flex items-center justify-end">
               <span className="shrink-0 rounded-full wdi-accent-chip px-2.5 py-1 text-[11px] font-bold">
-                {activeWidgetsCount}/{plugins.length} attivi
+                {t("settings.bar.activeCount", { active: activeWidgetsCount, total: plugins.length })}
               </span>
             </div>
 
@@ -32,10 +34,10 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                    Modifica ordine
+                    {t("settings.bar.orderTitle")}
                   </h2>
                   <p className="text-[11px] opacity-60">
-                    Trascina le icone sulla barra superiore per riordinare.
+                    {t("settings.bar.orderDesc")}
                   </p>
                 </div>
                 <button
@@ -43,7 +45,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   onClick={resetPluginOrder}
                   className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold opacity-80 transition hover:bg-zinc-100 hover:opacity-100 dark:border-zinc-700 dark:hover:bg-zinc-800 cursor-pointer"
                 >
-                  Ripristina ordine
+                  {t("settings.bar.resetOrder")}
                 </button>
               </div>
             </section>
@@ -53,7 +55,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
               {settings.monitors.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="text-xs font-medium opacity-75">
-                    Schermo di ancoraggio
+                    {t("settings.bar.anchorDisplay")}
                   </div>
                   <div
                     className={`grid grid-cols-1 gap-1.5 ${
@@ -91,10 +93,10 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
               <div className="flex items-center justify-between pt-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Nascondi automaticamente a schermo intero
+                    {t("settings.bar.hideFullscreenTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Nasconde la linguetta durante giochi o video a schermo intero sul monitor attivo.
+                    {t("settings.bar.hideFullscreenDesc")}
                   </div>
                 </div>
                 <button
@@ -113,7 +115,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3.5 dark:border-zinc-800 dark:bg-zinc-900">
               <div>
                 <p className="text-[11px] opacity-60">
-                  Le icone eccedenti vengono raccolte nel cassetto ⋯.
+                  {t("settings.bar.overflowHint")}
                 </p>
               </div>
 
@@ -121,11 +123,11 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
               <div className="space-y-2 pt-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold">
-                    Icone massime visibili sulla barra
+                    {t("settings.bar.maxIconsTitle")}
                   </span>
                   <span className="text-[11px] font-bold opacity-75">
                     {barBehaviorPrefs.maxVisibleBarIcons === 0
-                      ? "Tutte"
+                      ? t("settings.bar.allIcons")
                       : `${barBehaviorPrefs.maxVisibleBarIcons} + ⋯`}
                   </span>
                 </div>
@@ -150,7 +152,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
                             : "border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950"
                         }`}
                       >
-                        {limit === 0 ? "Tutte" : limit}
+                        {limit === 0 ? t("settings.bar.allIcons") : limit}
                       </button>
                     );
                   })}
@@ -161,10 +163,10 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
               <div className="flex items-center justify-between gap-3 pt-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Nascondi Riunioni quando microfono/webcam sono spenti
+                    {t("settings.bar.autoHideMeetingsTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    L'icona compare automaticamente appena un'app usa microfono o fotocamera.
+                    {t("settings.bar.autoHideMeetingsDesc")}
                   </div>
                 </div>
                 <button
@@ -189,10 +191,10 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="text-xs font-semibold">
-                    Rotella del mouse per ridurre/espandere Ultra-compatta
+                    {t("settings.bar.wheelToggleTitle")}
                   </div>
                   <div className="text-[11px] opacity-60">
-                    Scorri verso l'alto sulla riga icone (anche con pannello aperto in hover) per ridurre con transizione fluida; scorri verso il basso sulla pillola per espandere. Sull'icona Volume la rotellina continua a regolare l'audio.
+                    {t("settings.bar.wheelToggleDesc")}
                   </div>
                 </div>
                 <button
@@ -214,7 +216,7 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
 
               <EtchedDivider />
               <div className="pt-3 text-[11px] opacity-70">
-                <span className="font-semibold">Tasto destro:</span> azione rapida sull'icona; sullo sfondo alterna Ultra-compatta.
+                <span className="font-semibold">{t("settings.bar.rightClickLabel")}</span>{t("settings.bar.rightClickDesc")}
               </div>
             </section>
 

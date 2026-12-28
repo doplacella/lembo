@@ -1,5 +1,6 @@
 import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
+import { useI18n } from "../../i18n";
 import { ToggleSwitch } from "./shared";
 import { UltraSidePillId, partitionUltraSidePills } from "../../utils/ultraLayout";
 import type { SettingsSectionsContext } from "./context";
@@ -7,6 +8,7 @@ import type { SettingsSectionsContext } from "./context";
 export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
   ctx,
 }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     compactPrefs,
@@ -28,32 +30,32 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
     {
       key: "showPrivacyLeds" as const,
       checked: compactPrefs.showPrivacyLeds,
-      title: "LED privacy Microfono / Fotocamera",
-      desc: "LED mic/webcam (Shift+Clic silenzia mic).",
+      title: t("settings.pills.privacyTitle"),
+      desc: t("settings.pills.privacyDesc"),
     },
     {
       key: "showMedia" as const,
       checked: compactPrefs.showMedia,
-      title: "Media / Web Radio",
-      desc: "Brano, file locale o radio in riproduzione.",
+      title: t("settings.pills.mediaTitle"),
+      desc: t("settings.pills.mediaDesc"),
     },
     {
       key: "showPomodoro" as const,
       checked: compactPrefs.showPomodoro,
-      title: "Countdown Timer Pomodoro",
-      desc: "Timer Focus attivo.",
+      title: t("settings.pills.pomodoroTitle"),
+      desc: t("settings.pills.pomodoroDesc"),
     },
     {
       key: "showWeather" as const,
       checked: compactPrefs.showWeather,
-      title: "Meteo locale (icona e temperatura)",
-      desc: "Icona e temperatura attuale.",
+      title: t("settings.pills.weatherTitle"),
+      desc: t("settings.pills.weatherDesc"),
     },
     {
       key: "showUnreadMail" as const,
       checked: isMailEnabled,
-      title: "Mail non lette (Gmail)",
-      desc: "Contatore email non lette (Google OAuth2).",
+      title: t("settings.pills.mailTitle"),
+      desc: t("settings.pills.mailDesc"),
     },
   ];
 
@@ -61,20 +63,20 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
     {
       key: "showWhatsApp" as const,
       checked: isWhatsAppEnabled,
-      title: "WhatsApp non letti",
-      desc: "Contatore notifiche non lette.",
+      title: t("settings.pills.whatsappTitle"),
+      desc: t("settings.pills.whatsappDesc"),
     },
     {
       key: "showCalendarEvent" as const,
       checked: isCalendarEnabled,
-      title: "Prossimo evento Calendar",
-      desc: "Prossimo appuntamento di oggi (Google).",
+      title: t("settings.pills.calendarTitle"),
+      desc: t("settings.pills.calendarDesc"),
     },
     {
       key: "showBattery" as const,
       checked: isBatteryEnabled,
-      title: "Batteria",
-      desc: "Percentuale e stato ricarica.",
+      title: t("settings.pills.batteryTitle"),
+      desc: t("settings.pills.batteryDesc"),
     },
   ];
 
@@ -95,7 +97,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       }}
       className="rounded-lg bg-black/6 px-2 py-0.5 text-[10px] font-bold text-zinc-800 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15 cursor-pointer"
     >
-      Connetti Google
+      {t("settings.pills.connectGoogle")}
     </button>
   ) : !google.hasGmailAccess ? (
     <button
@@ -106,11 +108,11 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       }}
       className="rounded-lg bg-black/6 px-2 py-0.5 text-[10px] font-bold text-zinc-800 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/15 cursor-pointer"
     >
-      Ricollega per Gmail
+      {t("settings.pills.reconnectGmail")}
     </button>
   ) : (
     <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-      Attivo
+      {t("settings.pills.gmailActive")}
     </span>
   );
 
@@ -118,7 +120,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
     <div className="w-full space-y-5">
       <div className="flex items-center justify-end">
         <span className="shrink-0 rounded-full wdi-accent-chip px-2.5 py-1 text-[11px] font-bold">
-          {enabledCount}/8 attive
+          {t("settings.pills.activeCount", { count: enabledCount })}
         </span>
       </div>
 
@@ -127,7 +129,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-              Abilita pillole in modalità Ultra-compatta
+              {t("settings.pills.enableTitle")}
             </h2>
           </div>
           <button
@@ -155,7 +157,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
                 case "media":
                   return (
                     <span key={id} className="shrink-0 rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-emerald-200">
-                      ♪ Brano
+                      {t("settings.pills.previewMedia")}
                     </span>
                   );
                 case "pomodoro":
@@ -185,7 +187,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
                 case "calendar":
                   return (
                     <span key={id} className="shrink-0 rounded-full wdi-accent-chip px-1.5 py-0.5">
-                      15:00 Call
+                      {t("settings.pills.previewCall")}
                     </span>
                   );
                 case "battery":
@@ -213,7 +215,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
                     {left.map(renderPreviewBadge)}
                   </div>
                   <span
-                    title="LED privacy centrato"
+                    title={t("settings.pills.previewLedTitle")}
                     className="flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-1.5 py-0.5"
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -242,7 +244,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
         }`}
       >
         <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-          Pillole principali
+          {t("settings.pills.primaryHeading")}
         </h2>
 
         <EtchedDivider />
@@ -284,7 +286,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       >
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-            Pillole opzionali aggiuntive
+            {t("settings.pills.optionalHeading")}
           </h2>
         </div>
 

@@ -1,10 +1,12 @@
 import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import { DEFAULT_HOTKEY_BINDINGS } from "../../hooks/useSystemSettings";
+import { useI18n } from "../../i18n";
 import { ToggleSwitch } from "./shared";
 import type { SettingsSectionsContext } from "./context";
 
 export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     settings,
@@ -23,7 +25,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
         {activeSection === "automation" && (
           <div className="w-full space-y-5">
             <div>
-              <h1 className="text-lg font-bold">Automazioni e Scorciatoie</h1>
+              <h1 className="text-lg font-bold">{t("settings.automation.title")}</h1>
             </div>
 
             {/* Card Live Activities */}
@@ -31,7 +33,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                    Live Activities (Apertura Automatica)
+                    {t("settings.automation.liveHeading")}
                   </h2>
                 </div>
                 <button
@@ -58,23 +60,23 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                 {[
                   {
                     key: "calendarAlert" as const,
-                    label: "Riunioni Google Calendar (2 minuti prima)",
+                    label: t("settings.automation.calendarAlert"),
                   },
                   {
                     key: "whatsappAlert" as const,
-                    label: "Nuovi messaggi WhatsApp (widget Contatti)",
+                    label: t("settings.automation.whatsappAlert"),
                   },
                   {
                     key: "pomodoroComplete" as const,
-                    label: "Termine ciclo Timer Pomodoro",
+                    label: t("settings.automation.pomodoroComplete"),
                   },
                   {
                     key: "mediaTrackChange" as const,
-                    label: "Cambio brano in riproduzione",
+                    label: t("settings.automation.mediaTrackChange"),
                   },
                   {
                     key: "batteryLow" as const,
-                    label: "Avviso batteria scarica",
+                    label: t("settings.automation.batteryLow"),
                   },
                 ].map((item) => (
                   <div
@@ -99,7 +101,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                 <EtchedDivider />
                 <div className="flex items-center justify-between pt-2.5">
                   <span className="text-xs font-medium">
-                    Durata visualizzazione automatica
+                    {t("settings.automation.autoCloseLabel")}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {[4, 6, 8, 10].map((sec) => (
@@ -128,7 +130,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                    Scorciatoie da Tastiera
+                    {t("settings.automation.hotkeysHeading")}
                   </h2>
                 </div>
                 <button
@@ -152,7 +154,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
  >
                 <div className="mb-1 flex items-center justify-between">
                   <span className="text-[11px] opacity-65">
-                    Clicca su una scorciatoia e premi la nuova combinazione (es. Alt+Space, Ctrl+Shift+K).
+                    {t("settings.automation.hotkeysHint")}
                   </span>
                   <button
                     type="button"
@@ -162,7 +164,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                     }}
                     className="shrink-0 rounded-lg border border-zinc-200 px-2 py-0.5 text-[10.5px] font-semibold opacity-80 hover:opacity-100 dark:border-zinc-700 cursor-pointer"
                   >
-                    Predefinite
+                    {t("settings.automation.resetDefaults")}
                   </button>
                 </div>
 
@@ -170,23 +172,23 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                   [
                     {
                       field: "spotlight" as const,
-                      desc: "Apri Ricerca Rapida (Spotlight)",
+                      desc: t("settings.automation.hotkeySpotlight"),
                     },
                     {
                       field: "clipboard" as const,
-                      desc: "Apri / chiudi Clipboard",
+                      desc: t("settings.automation.hotkeyClipboard"),
                     },
                     {
                       field: "notes" as const,
-                      desc: "Apri / chiudi Note Rapide",
+                      desc: t("settings.automation.hotkeyNotes"),
                     },
                     {
                       field: "screenshot" as const,
-                      desc: "Cattura Screenshot rapido",
+                      desc: t("settings.automation.hotkeyScreenshot"),
                     },
                     {
                       field: "ultraCompact" as const,
-                      desc: "Modalità riposo Ultra-compatta",
+                      desc: t("settings.automation.hotkeyUltraCompact"),
                     },
                   ] as const
                 ).map((sc) => {
@@ -212,7 +214,7 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                             : "wdi-accent-hover-border-solid border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-800"
                         }`}
                       >
-                        {isRec ? "Premi tasti..." : val}
+                        {isRec ? t("settings.automation.pressKeys") : val}
                       </button>
                     </div>
                   );

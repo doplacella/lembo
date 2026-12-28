@@ -1,7 +1,10 @@
 {
   "compilerOptions": {
     "target": "ES2021",
-    "lib": ["ES2021", "DOM"],
+    "lib": [
+      "ES2021",
+      "DOM"
+    ],
     "module": "CommonJS",
     "moduleResolution": "node",
     "strict": true,
@@ -28,6 +31,7 @@
     "src/utils/newsCore.ts",
     "src/utils/localMediaCore.ts",
     "src/utils/supportCore.ts",
-    "src/components/plugins/media/mediaUtils.ts"
+    "src/components/plugins/media/mediaUtils.ts",
+    "src/i18n/i18nCore.ts"
   ]
 }

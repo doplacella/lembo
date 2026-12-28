@@ -1913,15 +1913,21 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       ? media.positionMs
       : media.positionSec * 1000
     : 0;
+  const showMediaEdgeProgress = Boolean(mediaPrefs.showEdgeProgressBar);
   const showAmbientLocal =
-    activePlugin !== "media" && localMedia.isPlaying && localMedia.durationMs > 0;
+    showMediaEdgeProgress &&
+    activePlugin !== "media" &&
+    localMedia.isPlaying &&
+    localMedia.durationMs > 0;
   const showAmbientRadioFinite =
+    showMediaEdgeProgress &&
     !showAmbientLocal &&
     activePlugin !== "media" &&
     webRadio.isFiniteActive &&
     webRadio.isPlaying &&
     webRadio.finiteDurationMs > 0;
   const showAmbientSmtc =
+    showMediaEdgeProgress &&
     !showAmbientLocal &&
     !showAmbientRadioFinite &&
     activePlugin !== "media" &&

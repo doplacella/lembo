@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { useI18n } from "../../i18n";
 import type { SettingsSectionsContext } from "./context";
 import {
   APPEARANCE_SUBTABS,
@@ -16,6 +17,7 @@ import { AppearanceMotionTab } from "./appearance/AppearanceMotionTab";
 export const AppearanceSettingsSection: React.FC<{
   ctx: SettingsSectionsContext;
 }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     appearance,
@@ -52,7 +54,7 @@ export const AppearanceSettingsSection: React.FC<{
       {/* Sotto-linguette navigazione */}
       <div
         role="tablist"
-        aria-label="Categorie Aspetto e Motion"
+        aria-label={t("settings.appearance.subtabsAria")}
         className="grid grid-cols-2 gap-1 rounded-2xl border border-zinc-200 bg-zinc-100/90 p-1 md:grid-cols-4 dark:border-zinc-800 dark:bg-zinc-900"
       >
         {APPEARANCE_SUBTABS.map((tab) => {

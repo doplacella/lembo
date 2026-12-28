@@ -1,6 +1,7 @@
 import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import { motion } from "motion/react";
+import { useI18n } from "../../i18n";
 
 export type SystemHudKind =
   | "volume"
@@ -102,6 +103,7 @@ export const SystemHudStrip: React.FC<{
   animationsEnabled: boolean;
   setExpandedInnerEl?: (el: HTMLDivElement | null) => void;
 }> = ({ hud, variant = "overlay", animationsEnabled, setExpandedInnerEl }) => {
+  const { t } = useI18n();
   const hasBar =
     typeof hud.valuePercent === "number" && Number.isFinite(hud.valuePercent);
   const clampedPct = hasBar
@@ -111,10 +113,10 @@ export const SystemHudStrip: React.FC<{
   const badgeText =
     hud.kind === "capslock"
       ? hud.active
-        ? "ON"
-        : "OFF"
+        ? t("hud.on")
+        : t("hud.off")
       : hud.kind === "mute"
-      ? "MUTO"
+      ? t("hud.mute")
       : hasBar
       ? `${clampedPct}%`
       : null;

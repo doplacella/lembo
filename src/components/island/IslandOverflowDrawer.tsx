@@ -3,6 +3,7 @@ import { EtchedDivider } from "../ui/EtchedDivider";
 import { motion } from "motion/react";
 import type { PluginConfig, PluginId } from "../../types/plugins";
 import type { getContentMotionProps } from "../../utils/motionPresets";
+import { translatePluginLabel, useI18n } from "../../i18n";
 import { PluginIcon } from "../PluginIcon";
 
 interface IslandOverflowDrawerProps {
@@ -20,6 +21,7 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
   onSelectPlugin,
   iconData,
 }) => {
+  const { t } = useI18n();
   return (
     <motion.div
       key="wdi-overflow-drawer"
@@ -43,7 +45,7 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
           >
             <PluginIcon id={plugin.id} isHighlighted={false} {...iconData} />
             <span className="line-clamp-1 w-full text-[8.5px] font-semibold leading-tight opacity-85">
-              {plugin.label}
+              {translatePluginLabel(plugin.id, plugin.label, t)}
             </span>
           </button>
         ))}

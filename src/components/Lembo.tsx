@@ -508,6 +508,7 @@ export const Lembo: React.FC<{
         radioIsFinite={webRadio.isFiniteActive}
         radioPositionMs={webRadio.finitePositionMs}
         radioDurationMs={webRadio.finiteDurationMs}
+        showMediaEdgeProgress={Boolean(mediaPrefs.showEdgeProgressBar)}
         systemHud={systemHud}
         morphFromBar={morphFromBarRef.current}
         expandTargetWidth={lastBarWidthRef.current}

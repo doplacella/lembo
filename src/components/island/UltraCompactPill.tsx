@@ -43,6 +43,7 @@ import {
 } from "./constants";
 import { SystemHudStrip, type SystemHudEvent } from "./SystemHudStrip";
 import { NotchBottomProgress } from "./NotchBottomProgress";
+import { useI18n } from "../../i18n";
 import {
   UltraBatteryPill,
   UltraGooglePills,
@@ -72,6 +73,7 @@ export const UltraCompactPill: React.FC<{
   radioIsFinite?: boolean;
   radioPositionMs?: number;
   radioDurationMs?: number;
+  showMediaEdgeProgress?: boolean;
   systemHud?: SystemHudEvent | null;
   morphFromBar: UltraMorphGeometry | null;
   expandTargetWidth: number;
@@ -101,6 +103,7 @@ export const UltraCompactPill: React.FC<{
   radioIsFinite = false,
   radioPositionMs = 0,
   radioDurationMs = 0,
+  showMediaEdgeProgress = false,
   systemHud = null,
   morphFromBar,
   expandTargetWidth,
@@ -109,6 +112,7 @@ export const UltraCompactPill: React.FC<{
   onFinishExpandToNormal,
   onNotifyWheelToggleAttempt,
 }) => {
+  const { t } = useI18n();
   const pillRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const ultraSpotRef = useRef<SVGCircleElement>(null);
@@ -347,9 +351,15 @@ export const UltraCompactPill: React.FC<{
   const fillD = ultraGeom.fillPath;
   const strokeD = ultraGeom.strokePath;
 
-  const hasUltraLocalProgress = Boolean(localPlaying && localDurationMs > 0);
+  const hasUltraLocalProgress = Boolean(
+    showMediaEdgeProgress && localPlaying && localDurationMs > 0
+  );
   const hasUltraRadioProgress = Boolean(
-    !hasUltraLocalProgress && radioPlaying && radioIsFinite && radioDurationMs > 0
+    showMediaEdgeProgress &&
+      !hasUltraLocalProgress &&
+      radioPlaying &&
+      radioIsFinite &&
+      radioDurationMs > 0
   );
   const hasUltraMediaTicker = hasUltraLocalProgress || hasUltraRadioProgress;
   const ultraMediaAnchorKey = hasUltraLocalProgress
@@ -943,7 +953,7 @@ export const UltraCompactPill: React.FC<{
           e.preventDefault();
           beginSmoothExpandToNormal();
         }}
-        title="Modalità Ultra-compatta attiva"
+        title={t("island.ultra.activeTitle")}
         style={
           {
             "--wdi-bar-fill-opacity": String(surfaceVisuals.fillOpacity),

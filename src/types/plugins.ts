@@ -195,6 +195,7 @@ export interface MediaPreferences {
   karaokeHighlightMode: KaraokeHighlightMode;
   karaokeFontSize: KaraokeFontSize;
   lyricsOffsetMs: number;
+  showEdgeProgressBar?: boolean;
 }
 
 export type LocalMediaRepeatMode = "off" | "all" | "one";

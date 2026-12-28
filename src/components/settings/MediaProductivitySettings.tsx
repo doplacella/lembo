@@ -1,10 +1,12 @@
 import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import { GlassSlider } from "../ui/GlassSlider";
+import { useI18n } from "../../i18n";
 import { ToggleSwitch } from "./shared";
 import type { SettingsSectionsContext } from "./context";
 
 export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext }> = ({ ctx }) => {
+  const { t } = useI18n();
   const {
     activeSection,
     selectedPluginObj,
@@ -54,15 +56,43 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
           <div className="w-full space-y-5">
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold">
+                    {t("media.settings.edgeProgressBarTitle")}
+                  </div>
+                  <div className="text-[11px] opacity-60">
+                    {t("media.settings.edgeProgressBarDesc")}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(mediaPrefs.showEdgeProgressBar)}
+                  aria-label={t("media.settings.edgeProgressBarTitle")}
+                  onClick={() =>
+                    updateMediaPrefs({
+                      showEdgeProgressBar: !mediaPrefs.showEdgeProgressBar,
+                    })
+                  }
+                  className="shrink-0 cursor-pointer"
+                >
+                  <ToggleSwitch checked={Boolean(mediaPrefs.showEdgeProgressBar)} />
+                </button>
+              </div>
+
+              <EtchedDivider />
+              <div className="flex items-center justify-between gap-3 pt-3">
                 <span className="text-[11px] opacity-65">
-                  La visibilità della pillola Media in Ultra-compatta si gestisce nella sezione <span className="font-semibold">Pillole</span>.
+                  {t("media.settings.pillNoteBefore")}
+                  <span className="font-semibold">{t("media.settings.pillNoteLink")}</span>
+                  {t("media.settings.pillNoteAfter")}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleSelectSection("pills")}
                   className="shrink-0 rounded-lg bg-black/6 px-2.5 py-1 text-[10.5px] font-semibold transition hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15 cursor-pointer"
                 >
-                  Pillole →
+                  {t("media.settings.pillNoteButton")}
                 </button>
               </div>
 
@@ -70,12 +100,12 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <div className="grid grid-cols-1 gap-3 pt-3.5 md:grid-cols-2">
                 <div>
                   <div className="mb-1.5 text-xs font-semibold">
-                    Stile evidenziazione Karaoke
+                    {t("media.settings.karaokeHighlightTitle")}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {[
-                      { id: "fill" as const, label: "Fill Karaoke" },
-                      { id: "glow" as const, label: "Focus Glow" },
+                      { id: "fill" as const, label: t("media.settings.karaokeHighlightFill") },
+                      { id: "glow" as const, label: t("media.settings.karaokeHighlightGlow") },
                     ].map((opt) => {
                       const active =
                         (mediaPrefs.karaokeHighlightMode ?? "fill") === opt.id;
@@ -106,13 +136,13 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
 
                 <div>
                   <div className="mb-1.5 text-xs font-semibold">
-                    Dimensione testo Karaoke
+                    {t("media.settings.karaokeFontSizeTitle")}
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
                     {[
-                      { id: "sm" as const, label: "Compatto" },
-                      { id: "md" as const, label: "Normale" },
-                      { id: "lg" as const, label: "Grande" },
+                      { id: "sm" as const, label: t("media.settings.karaokeSizeSm") },
+                      { id: "md" as const, label: t("media.settings.karaokeSizeMd") },
+                      { id: "lg" as const, label: t("media.settings.karaokeSizeLg") },
                     ].map((sz) => {
                       const active =
                         (mediaPrefs.karaokeFontSize ?? "md") === sz.id;
@@ -147,10 +177,10 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-xs font-semibold">
-                      Anticipo / Ritardo sincronia testo
+                      {t("media.settings.lyricsOffsetTitle")}
                     </div>
                     <div className="text-[11px] opacity-60">
-                      Compensa eventuali intro video o ritardi tra audio e testo sincronizzato.
+                      {t("media.settings.lyricsOffsetDesc")}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -173,7 +203,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                         }}
                         className="rounded-lg border border-zinc-200 px-2 py-0.5 text-[10.5px] font-semibold opacity-75 hover:opacity-100 dark:border-zinc-700 cursor-pointer"
                       >
-                        Reset
+                        {t("media.settings.lyricsOffsetReset")}
                       </button>
                     )}
                   </div>
@@ -187,7 +217,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                   onChange={(val) => updateMediaPrefs({ lyricsOffsetMs: val })}
                   size="md"
                   formatValue={(v) => (v > 0 ? `+${(v / 1000).toFixed(2)}s` : `${(v / 1000).toFixed(2)}s`)}
-                  ariaLabel="Anticipo o ritardo testo Karaoke"
+                  ariaLabel={t("media.settings.lyricsOffsetAria")}
                 />
               </div>
             </section>
@@ -195,7 +225,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
             <section className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                  Web Radio Italiane
+                  {t("media.settings.webRadioHeading")}
                 </h2>
               </div>
               <button
@@ -207,7 +237,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 }}
                 className="shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition hover:opacity-85 cursor-pointer"
               >
-                Gestisci Web Radio →
+                {t("media.settings.manageWebRadio")}
               </button>
             </section>
 
@@ -215,7 +245,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               <div className="mb-3 flex items-center justify-between">
                 <div>
                   <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
-                    Lettori multimediali
+                    {t("media.settings.playersHeading")}
                   </h2>
                 </div>
                 <button
@@ -223,13 +253,13 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                   onClick={refreshDetectedApps}
                   className="wdi-accent-chip wdi-accent-chip-hover rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
                 >
-                  Scansiona ora
+                  {t("media.settings.scanNow")}
                 </button>
               </div>
 
               {detectedApps.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-zinc-300 p-4 text-center text-xs opacity-65 dark:border-zinc-700">
-                  Nessun lettore rilevato al momento. Avvia Spotify, VLC o un browser e premi Scansiona ora.
+                  {t("media.settings.noPlayers")}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -246,7 +276,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                           </span>
                           {app.isActiveSession && (
                             <span className="rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-600 dark:text-emerald-300">
-                              ATTIVO
+                              {t("media.settings.playerActiveBadge")}
                             </span>
                           )}
                         </div>

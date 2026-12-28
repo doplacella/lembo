@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
+import { useI18n } from "../../i18n";
 import { PanelErrorBoundary } from "../ui/PanelErrorBoundary";
 import { motion } from "motion/react";
 import type { PluginId } from "../../types/plugins";
@@ -109,16 +110,19 @@ const LazyFeedbackSupportExpandedCard = React.lazy(() =>
   }))
 );
 
-const PanelLoadingFallback: React.FC = () => (
-  <div
-    role="status"
-    aria-live="polite"
-    aria-label="Caricamento pannello"
-    className="flex h-24 w-full items-center justify-center"
-  >
-    <span className="wdi-accent-spinner h-4 w-4 animate-spin rounded-full border-2 border-black/15 dark:border-white/20" />
-  </div>
-);
+const PanelLoadingFallback: React.FC = () => {
+  const { t } = useI18n();
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={t("ui.loadingPanel")}
+      className="flex h-24 w-full items-center justify-center"
+    >
+      <span className="wdi-accent-spinner h-4 w-4 animate-spin rounded-full border-2 border-black/15 dark:border-white/20" />
+    </div>
+  );
+};
 
 export interface IslandExpandedPanelProps {
   activePlugin: PluginId;
