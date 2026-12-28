@@ -507,7 +507,7 @@ export const ContactsExpandedCard: React.FC<ContactsExpandedCardProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cerca altri contatti..."
-                  className="w-full rounded-lg border border-transparent bg-black/5 py-1 pl-6 pr-6 text-[10px] font-medium outline-none transition wdi-accent-border-focus dark:bg-white/8"
+                  className="w-full rounded-lg border border-transparent bg-black/5 py-1 pl-6 pr-6 text-[10px] font-medium outline-none transition placeholder:opacity-80 wdi-accent-border-focus dark:bg-white/8"
                 />
                 {searchQuery && (
                   <button

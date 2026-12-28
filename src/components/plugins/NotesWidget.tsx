@@ -162,7 +162,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={isTodo ? "Nuova attività..." : "Nota veloce..."}
-          className="w-full min-w-0 rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 px-2 py-1 text-[11px] outline-none placeholder:opacity-55 dark:bg-white/8"
+          className="w-full min-w-0 rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 px-2 py-1 text-[11px] outline-none placeholder:opacity-80 dark:bg-white/8"
         />
         <button
           type="submit"

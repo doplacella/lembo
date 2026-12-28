@@ -653,7 +653,7 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Cerca oppure usa note:, appunti:, file:, cal:, calc:..."
-          className="w-full bg-transparent text-xs font-medium outline-none placeholder:opacity-55"
+          className="w-full bg-transparent text-xs font-medium outline-none placeholder:opacity-80"
         />
         {query && (
           <button

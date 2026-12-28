@@ -904,7 +904,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                 }}
                 placeholder="Cerca eventi..."
                 aria-label="Cerca eventi nel calendario"
-                className="w-full rounded-full bg-black/6 py-1.5 pl-7 pr-7 text-[11px] font-medium outline-none transition placeholder:opacity-55 focus:bg-black/10 dark:bg-white/8 dark:focus:bg-white/12"
+                className="w-full rounded-full bg-black/6 py-1.5 pl-7 pr-7 text-[11px] font-medium outline-none transition placeholder:opacity-80 focus:bg-black/10 dark:bg-white/8 dark:focus:bg-white/12"
               />
               <button
                 type="button"
@@ -946,7 +946,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="Titolo appuntamento..."
-                className="w-full rounded-lg border wdi-accent-border wdi-accent-border-focus bg-white px-2.5 py-1.5 text-[11px] font-medium outline-none dark:bg-zinc-950"
+                className="w-full rounded-lg border wdi-accent-border wdi-accent-border-focus bg-white px-2.5 py-1.5 text-[11px] font-medium outline-none placeholder:opacity-80 dark:bg-zinc-950"
               />
 
               {writableCalendars.length > 1 && (!editingEventId || canMoveEditingEvent) && (
@@ -1089,14 +1089,14 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                   value={clientId}
                   onChange={(e) => setClientId(e.target.value)}
                   placeholder="Client ID (...apps.googleusercontent.com)"
-                  className="w-full rounded-lg border wdi-accent-border-strong bg-white px-2 py-1 text-[10px] outline-none dark:bg-zinc-900"
+                  className="w-full rounded-lg border wdi-accent-border-strong bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:bg-zinc-900"
                 />
                 <input
                   type="password"
                   value={clientSecret}
                   onChange={(e) => setClientSecret(e.target.value)}
                   placeholder="Client Secret (GOCSPX-...)"
-                  className="w-full rounded-lg border wdi-accent-border-strong bg-white px-2 py-1 text-[10px] outline-none dark:bg-zinc-900"
+                  className="w-full rounded-lg border wdi-accent-border-strong bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:bg-zinc-900"
                 />
                 <button
                   type="submit"

@@ -1,5 +1,15 @@
 use tauri::{AppHandle, Manager, WebviewWindow};
 
+#[cfg_attr(not(windows), allow(dead_code))]
+fn parse_apps_use_light_theme(reg_value: u32, reg_size: u32) -> bool {
+    reg_size == 4 && reg_value == 0
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn dark_mode_attr_value(is_dark: bool) -> i32 {
+    i32::from(is_dark)
+}
+
 #[cfg(windows)]
 mod win {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -65,8 +75,8 @@ mod win {
             );
             let _ = RegCloseKey(hkey);
 
-            if res.is_ok() && size == 4 {
-                val == 0
+            if res.is_ok() {
+                super::parse_apps_use_light_theme(val, size)
             } else {
                 false
             }
@@ -87,7 +97,7 @@ mod win {
             return false;
         }
 
-        let dark_val: i32 = if is_dark { 1 } else { 0 };
+        let dark_val: i32 = super::dark_mode_attr_value(is_dark);
         let corner_val: i32 = DWMWCP_ROUND;
         let backdrop_none: i32 = DWMSBT_NONE;
         let reset_margins = DwmMargins {
@@ -149,4 +159,23 @@ pub fn set_settings_window_vibrancy(_is_dark: bool, _mode: String, app: AppHandl
     };
     let sys_dark = win::is_system_dark_mode();
     win::apply_window_chrome(&win, sys_dark)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_apps_use_light_theme_dword_accurately() {
+        assert!(parse_apps_use_light_theme(0, 4));
+        assert!(!parse_apps_use_light_theme(1, 4));
+        assert!(!parse_apps_use_light_theme(0, 0));
+        assert!(!parse_apps_use_light_theme(0, 8));
+    }
+
+    #[test]
+    fn maps_dark_mode_flag_to_dwm_attribute_value() {
+        assert_eq!(dark_mode_attr_value(true), 1);
+        assert_eq!(dark_mode_attr_value(false), 0);
+    }
 }
