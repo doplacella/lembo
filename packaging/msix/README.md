@@ -22,10 +22,10 @@ powershell.exe -ExecutionPolicy Bypass -File ".\packaging\msix\build-msix.ps1" `
   -IdentityName "12345DomenicoPlacella.Lembo" `
   -Publisher "CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" `
   -PublisherDisplayName "Domenico Placella" `
-  -Version "0.77.3.0"
+  -Version "0.77.4.0"
 ```
 
-*(L'output viene salvato in `packaging\msix\out\Lembo_0.77.3.0_x64.msix`. Non firmare questo file: Microsoft lo firma automaticamente dopo l'upload su Partner Center. L'ultima cifra della versione per lo Store deve restare `0`.)*
+*(L'output viene salvato in `packaging\msix\out\Lembo_0.77.4.0_x64.msix`. Non firmare questo file: Microsoft lo firma automaticamente dopo l'upload su Partner Center. L'ultima cifra della versione per lo Store deve restare `0`.)*
 
 ## 3. Test locale tramite sideload (prima dell'upload)
 

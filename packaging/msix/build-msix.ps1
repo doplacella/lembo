@@ -54,7 +54,7 @@ if (-not $Version) {
     $conf = Get-Content -LiteralPath $confPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $Version = [string]$conf.version
   } else {
-    throw "Specifica -Version (es. 0.77.3.0): tauri.conf.json non trovato."
+    throw "Specifica -Version (es. 0.77.4.0): tauri.conf.json non trovato."
   }
 }
 $verParts = $Version.Trim().TrimStart("v").Split(".")
