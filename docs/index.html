@@ -3,51 +3,54 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lembo — Barra di produttività fluttuante per Windows 10/11</title>
-  <meta name="description" content="Lembo raccoglie 17 widget di produttività, controlli media e audio per app, appunti intelligenti, OCR offline, strumenti file/PDF e condivisione Wi-Fi/QR lungo il bordo superiore di Windows 10 e 11." />
-  <meta property="og:title" content="Lembo — Barra di produttività per Windows 10/11" />
-  <meta property="og:description" content="17 moduli integrati, design a curva continua, funzionamento locale senza pubblicità né telemetria. Disponibile su Microsoft Store." />
-  <meta property="og:type" content="website" />
+  <title>Lembo — Barra di produttività per Windows 10/11</title>
+  <meta name="description" content="Lembo è una barra di produttività fluttuante per Windows 10/11 con 18 widget integrati, controlli multimediali e hardware nativi, funzionamento locale e zero telemetria. Disponibile su Microsoft Store." />
   <meta name="theme-color" content="#09090B" />
+  <meta property="og:title" content="Lembo — Barra di produttività per Windows 10/11" />
+  <meta property="og:description" content="18 widget integrati, design a curva continua, funzionamento locale senza pubblicità né telemetria. Disponibile su Microsoft Store." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://doplacella.github.io/lembo/" />
+  <meta property="og:image" content="https://doplacella.github.io/lembo/media/02-media.jpg" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <style>
     :root {
       --bg: #09090B;
-      --bg-soft: #111115;
-      --card: rgba(255, 255, 255, 0.04);
-      --card-hover: rgba(255, 255, 255, 0.07);
+      --bg-elevated: #111115;
+      --card: rgba(24, 24, 27, 0.72);
+      --card-hover: rgba(34, 34, 39, 0.9);
       --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(14, 165, 233, 0.45);
+      --border-strong: rgba(56, 189, 248, 0.35);
       --text: #FAFAFA;
       --muted: #A1A1AA;
       --accent: #0EA5E9;
       --accent-soft: rgba(14, 165, 233, 0.14);
-      --accent-glow: rgba(14, 165, 233, 0.28);
-      --radius: 18px;
-      --maxw: 1120px;
+      --accent-glow: rgba(14, 165, 233, 0.35);
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
-      margin: 0;
-      padding: 0;
     }
 
     html {
       scroll-behavior: smooth;
-      background-color: var(--bg);
+      background: var(--bg);
       color: var(--text);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }
 
     body {
+      margin: 0;
       min-height: 100vh;
       background:
-        radial-gradient(900px 460px at 50% -120px, rgba(14, 165, 233, 0.20), transparent 68%),
-        radial-gradient(640px 360px at 88% 18%, rgba(14, 165, 233, 0.08), transparent 70%),
+        radial-gradient(ellipse 900px 440px at 50% -120px, rgba(14, 165, 233, 0.22), transparent 68%),
+        radial-gradient(ellipse 680px 360px at 85% 22%, rgba(56, 189, 248, 0.08), transparent 70%),
         var(--bg);
-      line-height: 1.55;
+    }
+
+    body.lightbox-lock {
+      overflow: hidden;
     }
 
     a {
@@ -56,29 +59,36 @@
     }
 
     .container {
-      width: 100%;
-      max-width: var(--maxw);
+      width: min(1160px, 100% - 40px);
       margin: 0 auto;
-      padding: 0 24px;
     }
 
-    /* Header / Navbar */
+    /* Language visibility (strict so IT/EN never appear duplicated) */
+    html[lang="it"] [data-lang="en"] {
+      display: none !important;
+    }
+
+    html[lang="en"] [data-lang="it"] {
+      display: none !important;
+    }
+
+    /* Header */
     header {
       position: sticky;
       top: 0;
       z-index: 40;
+      background: rgba(9, 9, 11, 0.78);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      background: rgba(9, 9, 11, 0.72);
       border-bottom: 1px solid var(--border);
     }
 
     .nav {
-      height: 64px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
+      height: 64px;
     }
 
     .brand {
@@ -91,18 +101,9 @@
     }
 
     .brand-icon {
-      width: 32px;
-      height: 32px;
       display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .brand-icon svg {
-      width: 100%;
-      height: 100%;
-      display: block;
+      width: 30px;
+      height: 30px;
     }
 
     .nav-links {
@@ -119,6 +120,7 @@
 
     .lang-switch {
       display: inline-flex;
+      align-items: center;
       padding: 3px;
       border-radius: 999px;
       border: 1px solid var(--border);
@@ -129,7 +131,7 @@
       border: 0;
       background: transparent;
       color: var(--muted);
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
       padding: 4px 10px;
       border-radius: 999px;
@@ -142,7 +144,12 @@
       color: #09090B;
     }
 
-    /* Hero laptop mockup (transparent PNG, no border) */
+    /* Hero */
+    .hero {
+      padding: 32px 0 44px;
+      text-align: center;
+    }
+
     .hero-laptop {
       position: relative;
       display: flex;
@@ -158,7 +165,7 @@
       width: min(440px, 88vw);
       height: 220px;
       transform: translate(-50%, -50%);
-      background: radial-gradient(ellipse at center, rgba(14, 165, 233, 0.18) 0%, transparent 68%);
+      background: radial-gradient(ellipse at center, rgba(14, 165, 233, 0.2), transparent 68%);
       pointer-events: none;
     }
 
@@ -169,16 +176,12 @@
       width: 100%;
       max-width: 320px;
       height: auto;
-      border: 0;
-      border-radius: 0;
-      background: transparent;
     }
 
-    /* Decorative top notch preview */
     .notch-banner {
       display: flex;
       justify-content: center;
-      margin-bottom: 22px;
+      margin-bottom: 20px;
     }
 
     .notch-pill {
@@ -202,22 +205,16 @@
       box-shadow: 0 0 10px var(--accent);
     }
 
-    /* Hero */
-    .hero {
-      padding: 28px 0 48px;
-      text-align: center;
-    }
-
     .hero h1 {
-      font-size: clamp(2.15rem, 5vw, 3.6rem);
+      font-size: clamp(2.1rem, 4.8vw, 3.45rem);
       font-weight: 800;
       line-height: 1.08;
       letter-spacing: -0.035em;
       max-width: 820px;
-      margin: 0 auto 20px;
+      margin: 0 auto 18px;
     }
 
-    .hero h1 span {
+    .hero h1 .hl {
       background: linear-gradient(135deg, #FFFFFF 20%, #38BDF8 100%);
       -webkit-background-clip: text;
       background-clip: text;
@@ -225,10 +222,10 @@
     }
 
     .hero p {
-      font-size: clamp(1rem, 1.8vw, 1.15rem);
+      font-size: clamp(0.98rem, 1.7vw, 1.12rem);
       color: var(--muted);
       max-width: 680px;
-      margin: 0 auto 30px;
+      margin: 0 auto 28px;
     }
 
     .cta-row {
@@ -236,7 +233,7 @@
       flex-wrap: wrap;
       justify-content: center;
       gap: 12px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
     .btn {
@@ -275,7 +272,7 @@
 
     .btn-secondary:hover {
       background: var(--card-hover);
-      border-color: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.22);
     }
 
     .hero-meta {
@@ -285,222 +282,241 @@
 
     /* Sections */
     section {
-      padding: 52px 0;
+      padding: 46px 0;
     }
 
     .section-head {
       text-align: center;
       max-width: 680px;
-      margin: 0 auto 34px;
+      margin: 0 auto 28px;
     }
 
     .section-head h2 {
-      font-size: clamp(1.5rem, 3vw, 2.05rem);
-      font-weight: 750;
+      font-size: clamp(1.45rem, 2.8vw, 2.05rem);
       letter-spacing: -0.025em;
-      margin-bottom: 10px;
+      margin: 0 0 8px;
     }
 
     .section-head p {
+      margin: 0;
       color: var(--muted);
-      font-size: 0.96rem;
+      font-size: 0.95rem;
     }
 
-    /* Screenshot gallery */
-    .gallery {
+    /* Featured 6 cards */
+    .featured-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 18px;
+    }
+
+    /* Full Gallery cards + filters */
+    .gallery-filters {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .filter-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .filter-btn:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .filter-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--border-strong);
+      color: #BAE6FD;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
     }
 
     .shot-card {
       margin: 0;
-      border-radius: var(--radius);
+      padding: 0;
       border: 1px solid var(--border);
-      background: var(--bg-soft);
+      border-radius: 16px;
+      background: var(--card);
       overflow: hidden;
-      transition: border-color 0.18s ease, transform 0.18s ease;
+      text-align: left;
+      color: inherit;
+      font: inherit;
+      display: flex;
+      flex-direction: column;
+      cursor: zoom-in;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .shot-card[hidden] {
+      display: none;
     }
 
     .shot-card:hover {
-      border-color: var(--border-strong);
       transform: translateY(-2px);
+      border-color: var(--border-strong);
+      background: var(--card-hover);
     }
 
-    .shot-frame {
+    .shot-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .shot-media {
       position: relative;
       aspect-ratio: 16 / 9;
-      background:
-        radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.16), transparent 62%),
-        #0D0D12;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       overflow: hidden;
+      background: #0F172A;
     }
 
-    .shot-frame img {
+    .shot-media img {
+      display: block;
       width: 100%;
       height: 100%;
       object-fit: cover;
-      object-position: 50% 0%;
-      transform: scale(1.75);
-      transform-origin: 50% 0%;
       transition: transform 0.28s ease;
-      display: block;
-      cursor: zoom-in;
     }
 
-    .shot-card:hover .shot-frame img {
-      transform: scale(1.79);
+    .shot-card:hover .shot-media img {
+      transform: scale(1.03);
     }
 
-    .shot-placeholder {
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 20px;
-      gap: 8px;
-      color: #71717A;
-      font-size: 0.85rem;
-    }
-
-    .shot-frame.is-missing img {
-      display: none;
-    }
-
-    .shot-frame.is-missing .shot-placeholder {
-      display: flex;
-    }
-
-    .shot-placeholder code {
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 0.78rem;
-      color: #BAE6FD;
-      background: rgba(14, 165, 233, 0.12);
+    .shot-zoom-badge {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
       padding: 3px 8px;
-      border-radius: 6px;
+      border-radius: 999px;
+      background: rgba(9, 9, 11, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #E4E4E7;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
     }
 
-    .shot-caption {
-      padding: 13px 16px;
-      border-top: 1px solid var(--border);
+    .shot-card:hover .shot-zoom-badge,
+    .shot-card:focus-visible .shot-zoom-badge {
+      opacity: 1;
     }
 
-    .shot-caption strong {
+    .shot-meta {
+      padding: 12px 14px 13px;
+    }
+
+    .shot-title {
       display: block;
-      font-size: 0.94rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
       margin-bottom: 2px;
     }
 
-    .shot-caption span {
-      font-size: 0.83rem;
+    .shot-desc {
+      display: block;
+      font-size: 0.8rem;
       color: var(--muted);
+      line-height: 1.4;
     }
 
-    /* Feature cards */
+    .gallery-grid .shot-meta {
+      padding: 10px 12px 11px;
+    }
+
+    .gallery-grid .shot-title {
+      font-size: 0.83rem;
+    }
+
+    .gallery-grid .shot-desc {
+      font-size: 0.75rem;
+    }
+
+    /* Features */
     .features-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
     }
 
-    .feat-card {
-      border-radius: var(--radius);
+    .feature-card {
+      padding: 20px;
+      border-radius: 16px;
       border: 1px solid var(--border);
       background: var(--card);
-      padding: 20px;
-      transition: background 0.18s ease, border-color 0.18s ease;
     }
 
-    .feat-card:hover {
-      background: var(--card-hover);
-      border-color: rgba(255, 255, 255, 0.16);
+    .feature-card h3 {
+      margin: 0 0 8px;
+      font-size: 0.98rem;
+      color: var(--text);
     }
 
-    .feat-badge {
-      display: inline-block;
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #38BDF8;
-      background: var(--accent-soft);
-      padding: 3px 9px;
-      border-radius: 999px;
-      margin-bottom: 12px;
-    }
-
-    .feat-card h3 {
-      font-size: 1rem;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-
-    .feat-card p {
+    .feature-card p {
+      margin: 0;
+      font-size: 0.86rem;
       color: var(--muted);
-      font-size: 0.88rem;
     }
 
-    /* Privacy & requirements split */
+    /* Privacy & Requirements */
     .info-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
+      gap: 16px;
     }
 
     .info-box {
-      border-radius: var(--radius);
+      padding: 22px 24px;
+      border-radius: 16px;
       border: 1px solid var(--border);
-      background: var(--bg-soft);
-      padding: 24px;
+      background: var(--card);
     }
 
     .info-box h3 {
-      font-size: 1.08rem;
-      font-weight: 700;
-      margin-bottom: 12px;
+      margin: 0 0 12px;
+      font-size: 1.02rem;
     }
 
     .info-box ul {
-      list-style: none;
-      display: grid;
-      gap: 9px;
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-
-    .info-box li {
-      position: relative;
+      margin: 0;
       padding-left: 18px;
-    }
-
-    .info-box li::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 0.56em;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--accent);
+      color: var(--muted);
+      font-size: 0.88rem;
+      display: grid;
+      gap: 8px;
     }
 
     .info-box a {
-      color: #38BDF8;
+      color: #7DD3FC;
       text-decoration: underline;
-      text-underline-offset: 3px;
+      text-underline-offset: 2px;
     }
 
     /* Footer */
     footer {
-      margin-top: 32px;
       border-top: 1px solid var(--border);
-      padding: 28px 0 40px;
-      color: #71717A;
-      font-size: 0.85rem;
+      padding: 26px 0 36px;
+      margin-top: 16px;
+      font-size: 0.84rem;
+      color: var(--muted);
     }
 
     .footer-inner {
@@ -508,7 +524,7 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
     }
 
     .footer-links {
@@ -521,61 +537,138 @@
       color: var(--text);
     }
 
-    /* Lightbox */
+    /* Enhanced Lightbox */
     .lightbox {
       position: fixed;
       inset: 0;
       z-index: 100;
-      background: rgba(9, 9, 11, 0.92);
-      backdrop-filter: blur(8px);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 24px;
-      cursor: zoom-out;
+      background: rgba(9, 9, 11, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
 
     .lightbox.open {
       display: flex;
     }
 
-    .lightbox img {
-      max-width: min(1440px, 95vw);
-      max-height: 88vh;
+    .lightbox-dialog {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      max-width: min(1440px, 94vw);
+      max-height: 92vh;
+    }
+
+    .lightbox-img {
+      display: block;
+      max-width: min(1400px, 88vw);
+      max-height: 78vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
       border-radius: 14px;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72);
+      cursor: zoom-out;
     }
+
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      width: 100%;
+      max-width: 960px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(24, 24, 27, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.86rem;
+    }
+
+    .lightbox-caption strong {
+      color: var(--text);
+      margin-right: 8px;
+    }
+
+    .lightbox-caption span {
+      color: var(--muted);
+    }
+
+    .lightbox-counter {
+      flex-shrink: 0;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #BAE6FD;
+      font-variant-numeric: tabular-nums;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border-strong);
+    }
+
+    .lightbox-btn {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(24, 24, 27, 0.88);
+      color: #FAFAFA;
+      font-size: 1.55rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .lightbox-btn:hover {
+      background: rgba(39, 39, 42, 0.95);
+      border-color: var(--border-strong);
+    }
+
+    .lightbox-prev { left: 18px; }
+    .lightbox-next { right: 18px; }
 
     .lightbox-close {
       position: fixed;
       top: 18px;
-      right: 22px;
-      width: 38px;
-      height: 38px;
+      right: 20px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
       border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(24, 24, 27, 0.85);
+      background: rgba(24, 24, 27, 0.88);
       color: #FAFAFA;
-      font-size: 1.35rem;
+      font-size: 1.4rem;
       line-height: 1;
       cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
     }
 
-    /* Language visibility */
-    [data-lang="en"] {
-      display: none;
+    .lightbox-close:hover {
+      background: rgba(39, 39, 42, 0.95);
+      border-color: var(--border-strong);
     }
 
-    html[lang="en"] [data-lang="it"] {
-      display: none;
+    @media (max-width: 1024px) {
+      .gallery-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
     }
 
-    html[lang="en"] [data-lang="en"] {
-      display: revert;
-    }
-
-    @media (max-width: 920px) {
+    @media (max-width: 900px) {
+      .featured-grid,
       .features-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -585,13 +678,17 @@
       .nav-links a {
         display: none;
       }
-      .gallery,
+      .featured-grid,
+      .gallery-grid,
       .features-grid,
       .info-grid {
         grid-template-columns: 1fr;
       }
+      .lightbox-prev { left: 10px; }
+      .lightbox-next { right: 10px; }
+      .lightbox-img { max-width: 94vw; }
       .hero {
-        padding: 22px 0 36px;
+        padding: 24px 0 34px;
       }
     }
   </style>
@@ -601,7 +698,7 @@
     <div class="container nav">
       <a class="brand" href="#top" aria-label="Lembo Home">
         <span class="brand-icon" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 1024 1024">
+          <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 1024 1024">
             <path d="M 64.00 170.00 A 714.14 714.14 0 0 0 960.00 170.00 L 960.00 672.00 A 152.00 152.00 0 0 1 808.00 824.00 L 216.00 824.00 A 152.00 152.00 0 0 1 64.00 672.00 Z" fill="#0EA5E9"/>
             <rect x="274.00" y="480.00" width="476.00" height="204.00" rx="102.00" fill="#FFFFFF"/>
             <circle cx="512.00" cy="582.00" r="66.00" fill="#09090B"/>
@@ -611,13 +708,18 @@
       </a>
 
       <nav class="nav-links" aria-label="Navigazione principale">
-        <a href="#screenshots"><span data-lang="it">Screenshot</span><span data-lang="en">Screenshots</span></a>
-        <a href="#features"><span data-lang="it">Funzionalità</span><span data-lang="en">Features</span></a>
-        <a href="#privacy"><span data-lang="it">Privacy</span><span data-lang="en">Privacy</span></a>
+        <a href="#gallery">
+          <span data-lang="it">Galleria</span>
+          <span data-lang="en">Gallery</span>
+        </a>
+        <a href="#features">
+          <span data-lang="it">Funzionalità</span>
+          <span data-lang="en">Features</span>
+        </a>
         <a href="https://doplacella.github.io/lembo/PRIVACY">Privacy Policy</a>
         <div class="lang-switch" role="group" aria-label="Lingua / Language">
-          <button type="button" class="lang-btn active" data-set-lang="it">IT</button>
-          <button type="button" class="lang-btn" data-set-lang="en">EN</button>
+          <button type="button" class="lang-btn active" data-set-lang="it" aria-pressed="true">IT</button>
+          <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="false">EN</button>
         </div>
       </nav>
     </div>
@@ -627,27 +729,27 @@
     <section class="hero">
       <div class="container">
         <div class="hero-laptop">
-          <img src="screenshots/Laptop.png" width="640" height="355" decoding="async" alt="Lembo su Windows" />
+          <img src="media/Laptop.png" width="640" height="355" decoding="async" alt="Lembo su Windows" />
         </div>
 
         <div class="notch-banner">
           <div class="notch-pill">
             <span class="notch-dot" aria-hidden="true"></span>
-            <span data-lang="it">Per Windows 10 &amp; Windows 11 · Pacchetto MSIX su Microsoft Store</span>
-            <span data-lang="en">For Windows 10 &amp; Windows 11 · MSIX package on Microsoft Store</span>
+            <span data-lang="it">Windows 10 e 11 (x64) · Disponibile su Microsoft Store</span>
+            <span data-lang="en">Windows 10 &amp; 11 (x64) · Available on Microsoft Store</span>
           </div>
         </div>
 
         <h1>
-          <span data-lang="it">Tutto il tuo flusso di lavoro, raccolto in un <span>Lembo</span></span>
-          <span data-lang="en">Your desktop workflow, neatly tucked into <span>Lembo</span></span>
+          <span data-lang="it">Tutto il tuo flusso di lavoro, raccolto in un <span class="hl">Lembo</span></span>
+          <span data-lang="en">Your desktop workflow, neatly tucked into <span class="hl">Lembo</span></span>
         </h1>
 
         <p data-lang="it">
-          Lembo è una barra di produttività fluttuante per il bordo superiore dello schermo: riunisce 17 widget nativi, controlli multimediali e audio per singola app, appunti intelligenti, OCR offline, strumenti file/PDF e condivisione Wi-Fi/QR. Tutto locale, senza pubblicità né telemetria.
+          Barra superiore fluttuante per Windows 10/11 con 18 widget integrati: player audio locale, Web Radio e Karaoke, mixer WASAPI, appunti intelligenti, OCR offline, strumenti file/PDF, telemetria e condivisione Wi-Fi/QR. Locale, senza pubblicità né telemetria.
         </p>
         <p data-lang="en">
-          Lembo is a floating top-edge productivity bar for Windows 10 and 11, bringing together 17 built-in widgets, media and per-app audio controls, smart clipboard history, offline OCR, file/PDF utilities, and Wi-Fi/QR sharing. Local-first, ad-free, and zero telemetry.
+          Floating top-edge productivity bar for Windows 10/11 with 18 built-in widgets: local audio player, Web Radio and Karaoke, WASAPI mixer, smart clipboard, offline OCR, file/PDF tools, telemetry, and Wi-Fi/QR sharing. Local-first, ad-free, and zero telemetry.
         </p>
 
         <div class="cta-row">
@@ -655,198 +757,191 @@
             <span data-lang="it">Scarica da Microsoft Store</span>
             <span data-lang="en">Get it from Microsoft Store</span>
           </a>
-          <a class="btn btn-secondary" href="#screenshots">
-            <span data-lang="it">Guarda gli screenshot</span>
-            <span data-lang="en">View screenshots</span>
-          </a>
-          <a class="btn btn-secondary" href="https://doplacella.github.io/lembo/PRIVACY">
-            <span>Privacy Policy</span>
+          <a class="btn btn-secondary" href="#gallery">
+            <span data-lang="it">Esplora le 13 schermate</span>
+            <span data-lang="en">Explore all 13 screenshots</span>
           </a>
         </div>
 
         <div class="hero-meta">
-          <span data-lang="it">Sviluppata da Domenico Placella · Interfaccia app attualmente in italiano (it-IT)</span>
-          <span data-lang="en">Developed by Domenico Placella · App UI is currently in Italian (it-IT)</span>
+          <span data-lang="it">Di Domenico Placella · Interfaccia app attualmente in italiano (it-IT)</span>
+          <span data-lang="en">By Domenico Placella · App UI currently in Italian (it-IT)</span>
         </div>
       </div>
     </section>
 
+    <!-- 6 Schermate principali in evidenza -->
     <section id="screenshots">
       <div class="container">
         <div class="section-head">
           <h2>
-            <span data-lang="it">Screenshot dell'applicazione</span>
-            <span data-lang="en">Application screenshots</span>
+            <span data-lang="it">In evidenza</span>
+            <span data-lang="en">Featured views</span>
           </h2>
-          <p data-lang="it">
-            Vista ravvicinata dei pannelli reali di Lembo su Windows. Clicca su uno screenshot per aprirlo a schermo intero.
-          </p>
-          <p data-lang="en">
-            Close-up views of Lembo running on Windows. Click any screenshot to view it full-screen.
+          <p>
+            <span data-lang="it">Clicca su qualsiasi immagine per aprirla a schermo intero e scorrere l'intera raccolta con le frecce.</span>
+            <span data-lang="en">Click any screenshot to enlarge it and browse the full set with arrow keys.</span>
           </p>
         </div>
 
-        <div class="gallery">
-          <figure class="shot-card">
-            <div class="shot-frame">
-              <img src="screenshots/01-dashboard.jpg" alt="Lembo — Dashboard Lavoro con riunioni, meteo, Day Progress e launcher" loading="lazy" />
-              <div class="shot-placeholder">
-                <span data-lang="it">Screenshot non trovato:</span>
-                <span data-lang="en">Screenshot not found:</span>
-                <code>screenshots/01-dashboard.jpg</code>
-              </div>
-            </div>
-            <figcaption class="shot-caption">
-              <strong data-lang="it">Dashboard &amp; Launcher</strong>
-              <strong data-lang="en">Dashboard &amp; Launcher</strong>
-              <span data-lang="it">Riunioni, To-Do, meteo locale, barra Day Progress, launcher app e toggle rapidi.</span>
-              <span data-lang="en">Meetings, To-Dos, local weather, Day Progress bar, app launcher, and quick toggles.</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot-card">
-            <div class="shot-frame">
-              <img src="screenshots/02-media.jpg" alt="Lembo — Media Player SMTC con Spotify, barra ondulata e testi Karaoke sincronizzati" loading="lazy" />
-              <div class="shot-placeholder">
-                <span data-lang="it">Screenshot non trovato:</span>
-                <span data-lang="en">Screenshot not found:</span>
-                <code>screenshots/02-media.jpg</code>
-              </div>
-            </div>
-            <figcaption class="shot-caption">
-              <strong data-lang="it">Media Player &amp; Karaoke</strong>
-              <strong data-lang="en">Media Player &amp; Karaoke</strong>
-              <span data-lang="it">Controlli SMTC con copertina dinamica, timeline ondulata e testi sincronizzati (LYRICS SYNC).</span>
-              <span data-lang="en">SMTC controls with dynamic artwork, wavy timeline, and synced lyrics (LYRICS SYNC).</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot-card">
-            <div class="shot-frame">
-              <img src="screenshots/03-volume.jpg" alt="Lembo — Spettro audio live, controllo volume master e mixer per applicazione" loading="lazy" />
-              <div class="shot-placeholder">
-                <span data-lang="it">Screenshot non trovato:</span>
-                <span data-lang="en">Screenshot not found:</span>
-                <code>screenshots/03-volume.jpg</code>
-              </div>
-            </div>
-            <figcaption class="shot-caption">
-              <strong data-lang="it">Volume &amp; Mixer per app</strong>
-              <strong data-lang="en">Volume &amp; Per-app Mixer</strong>
-              <span data-lang="it">Spettro audio live, selezione uscita audio e slider indipendenti per ogni app attiva.</span>
-              <span data-lang="en">Live audio spectrum, output device picker, and independent sliders for each active app.</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot-card">
-            <div class="shot-frame">
-              <img src="screenshots/04-clipboard.jpg" alt="Lembo — Cronologia appunti con ricerca e Area di Appoggio drag-and-drop" loading="lazy" />
-              <div class="shot-placeholder">
-                <span data-lang="it">Screenshot non trovato:</span>
-                <span data-lang="en">Screenshot not found:</span>
-                <code>screenshots/04-clipboard.jpg</code>
-              </div>
-            </div>
-            <figcaption class="shot-caption">
-              <strong data-lang="it">Appunti &amp; Area di Appoggio</strong>
-              <strong data-lang="en">Clipboard &amp; Drop Shelf</strong>
-              <span data-lang="it">Cronologia ricercabile di testi e immagini, invio rapido alla mensola e drag-and-drop file.</span>
-              <span data-lang="en">Searchable text and image history, quick send to the shelf, and drag-and-drop file staging.</span>
-            </figcaption>
-          </figure>
-        </div>
+        <div class="featured-grid" id="featured-grid"></div>
       </div>
     </section>
 
+    <!-- Galleria completa (13 schermate con filtri) -->
+    <section id="gallery">
+      <div class="container">
+        <div class="section-head">
+          <h2>
+            <span data-lang="it">Galleria completa</span>
+            <span data-lang="en">Full gallery</span>
+          </h2>
+          <p>
+            <span data-lang="it">Altri pannelli oltre a quelli in evidenza, filtrabili per categoria.</span>
+            <span data-lang="en">Browse the remaining panels or filter all 13 screenshots by category.</span>
+          </p>
+        </div>
+
+        <div class="gallery-filters" role="tablist" aria-label="Filtri galleria">
+          <button type="button" class="filter-btn active" data-filter="extra" role="tab" aria-selected="true">
+            <span data-lang="it">Altri pannelli (7)</span>
+            <span data-lang="en">More panels (7)</span>
+          </button>
+          <button type="button" class="filter-btn" data-filter="all" role="tab" aria-selected="false">
+            <span data-lang="it">Tutte (13)</span>
+            <span data-lang="en">All (13)</span>
+          </button>
+          <button type="button" class="filter-btn" data-filter="productivity" role="tab" aria-selected="false">
+            <span data-lang="it">Produttività</span>
+            <span data-lang="en">Productivity</span>
+          </button>
+          <button type="button" class="filter-btn" data-filter="media" role="tab" aria-selected="false">
+            <span data-lang="it">Multimedia</span>
+            <span data-lang="en">Media</span>
+          </button>
+          <button type="button" class="filter-btn" data-filter="utility" role="tab" aria-selected="false">
+            <span data-lang="it">Utilità</span>
+            <span data-lang="en">Utilities</span>
+          </button>
+          <button type="button" class="filter-btn" data-filter="system" role="tab" aria-selected="false">
+            <span data-lang="it">Sistema e Impostazioni</span>
+            <span data-lang="en">System &amp; Settings</span>
+          </button>
+        </div>
+
+        <div class="gallery-grid" id="gallery-grid"></div>
+      </div>
+    </section>
+
+    <!-- Funzionalità principali -->
     <section id="features">
       <div class="container">
         <div class="section-head">
           <h2>
-            <span data-lang="it">17 moduli integrati in una sola barra</span>
-            <span data-lang="en">17 built-in modules in one bar</span>
+            <span data-lang="it">18 widget in una sola barra</span>
+            <span data-lang="en">18 widgets in one bar</span>
           </h2>
-          <p data-lang="it">
-            Profilo a curva continua (S-Curve), 7 finiture di superficie tra cui Acrylic reale DirectComposition e Vetro Liquido, zoom 75%–150% e modalità ultra-compatta.
-          </p>
-          <p data-lang="en">
-            Continuous S-Curve profile, 7 surface finishes including real DirectComposition Acrylic and Liquid Glass, 75%–150% zoom, and an ultra-compact pill mode.
+          <p>
+            <span data-lang="it">Progettata con Tauri 2, Rust e Win32/WinRT per restare leggera, reattiva e personalizzabile.</span>
+            <span data-lang="en">Built with Tauri 2, Rust, and Win32/WinRT to stay light, fast, and customizable.</span>
           </p>
         </div>
 
         <div class="features-grid">
-          <article class="feat-card">
-            <span class="feat-badge">Workspace</span>
-            <h3><span data-lang="it">Dashboard, Note &amp; Spotlight</span><span data-lang="en">Dashboard, Notes &amp; Spotlight</span></h3>
-            <p data-lang="it">Riepilogo giornaliero, To-Do con tag (Alt+N), timer Pomodoro persistente e ricerca istantanea interna tra appunti, file e moduli.</p>
-            <p data-lang="en">Daily overview, tagged To-Dos (Alt+N), persistent Pomodoro timer, and instant internal search across clipboard, files, and widgets.</p>
-          </article>
+          <div class="feature-card">
+            <h3>
+              <span data-lang="it">Audio locale, Web Radio e Karaoke</span>
+              <span data-lang="en">Local audio, Web Radio &amp; Karaoke</span>
+            </h3>
+            <p data-lang="it">Playlist persistente via loopback locale autenticato (MP3, WAV, M4A, AAC, OGG, Opus, FLAC, WebM), griglia radio a 4 colonne, testi sincronizzati Spotlight Focus ed esclusività audio a 3 vie con SMTC.</p>
+            <p data-lang="en">Persistent local playlist via authenticated loopback (MP3, WAV, M4A, AAC, OGG, Opus, FLAC, WebM), 4-column Web Radio grid, synced Spotlight Focus lyrics, and 3-way exclusive switching with SMTC.</p>
+          </div>
 
-          <article class="feat-card">
-            <span class="feat-badge">Media</span>
-            <h3><span data-lang="it">SMTC, Karaoke &amp; Web Radio</span><span data-lang="en">SMTC, Karaoke &amp; Web Radio</span></h3>
-            <p data-lang="it">Controllo dei lettori Windows compatibili, barra di avanzamento ondulata, testi sincronizzati via LRCLIB, notiziari GR e radio italiane.</p>
-            <p data-lang="en">Control compatible Windows players, wavy progress bar, synced lyrics via LRCLIB, news bulletins, and Italian web radio streams.</p>
-          </article>
+          <div class="feature-card">
+            <h3>
+              <span data-lang="it">Controllo Volume e Mixer WASAPI</span>
+              <span data-lang="en">Volume &amp; WASAPI app mixer</span>
+            </h3>
+            <p data-lang="it">Spettro audio in tempo reale su richiesta, selezione rapida del dispositivo di uscita e regolazione volume per singola app con rotella del mouse.</p>
+            <p data-lang="en">On-demand live audio spectrum, quick output-device switching, and per-app volume sliders with fine mouse-wheel control.</p>
+          </div>
 
-          <article class="feat-card">
-            <span class="feat-badge">Audio &amp; Call</span>
-            <h3><span data-lang="it">Volume per app &amp; Riunioni</span><span data-lang="en">Per-app Volume &amp; Meetings</span></h3>
-            <p data-lang="it">Mixer WASAPI indipendente, cambio rapido uscita audio, indicatori microfono/webcam in uso, mute rapido e specchio webcam on-demand.</p>
-            <p data-lang="en">Independent WASAPI mixer, quick audio output switching, mic/camera privacy indicators, instant mute, and on-demand webcam mirror.</p>
-          </article>
+          <div class="feature-card">
+            <h3>
+              <span data-lang="it">Dashboard, Spotlight e Focus</span>
+              <span data-lang="en">Dashboard, Spotlight &amp; Focus</span>
+            </h3>
+            <p data-lang="it">Profili Lavoro/Personale con launcher a icone reali Windows, ricerca rapida (Alt+Space) con calcolatrice e convertitore, note/To-Do e timer Pomodoro con promemoria Eye Break.</p>
+            <p data-lang="en">Work/Personal profiles with real Windows icon launcher, Spotlight quick search (Alt+Space) with calculator/converter, notes/To-Do, and Pomodoro timer with Eye Break.</p>
+          </div>
 
-          <article class="feat-card">
-            <span class="feat-badge">Utility</span>
-            <h3><span data-lang="it">Appunti, Drop Shelf &amp; Wi-Fi/QR</span><span data-lang="en">Clipboard, Drop Shelf &amp; Wi-Fi/QR</span></h3>
-            <p data-lang="it">Cronologia testo e immagini con mascheramento di OTP/password/carte, drag-out nativo OLE e condivisione temporanea file in rete locale.</p>
-            <p data-lang="en">Text and image history with OTP/password/card masking, native OLE drag-out, and opt-in temporary local LAN file sharing.</p>
-          </article>
+          <div class="feature-card">
+            <h3>
+              <span data-lang="it">Appunti, File e OCR offline</span>
+              <span data-lang="en">Clipboard, File Tools &amp; offline OCR</span>
+            </h3>
+            <p data-lang="it">Cronologia appunti con mascheramento codici sensibili e condivisione Wi-Fi/QR locale, suite immagini/PDF/ZIP con drag-out nativo e galleria Screenshot con estrazione testo Windows OCR.</p>
+            <p data-lang="en">Clipboard history with sensitive-code masking and local Wi-Fi/QR transfer, image/PDF/ZIP batch tools with native drag-out, and Screenshot Cover Flow with offline Windows OCR.</p>
+          </div>
 
-          <article class="feat-card">
-            <span class="feat-badge">File &amp; OCR</span>
-            <h3><span data-lang="it">Strumenti File/PDF &amp; Screenshot</span><span data-lang="en">File/PDF Tools &amp; Screenshots</span></h3>
-            <p data-lang="it">Ridimensiona e converti immagini (JPG/PNG/WebP/BMP), unisci o estrai PDF, rinomina in blocco, ZIP ed estrazione testo OCR offline (Alt+Shift+S).</p>
-            <p data-lang="en">Resize and convert images (JPG/PNG/WebP/BMP), merge or split PDFs, batch rename, ZIP archives, and offline Windows OCR (Alt+Shift+S).</p>
-          </article>
+          <div class="feature-card">
+            <h3>
+              <span data-lang="it">Sistema, Azioni rapide e Meteo</span>
+              <span data-lang="en">System, Quick Actions &amp; Weather</span>
+            </h3>
+            <p data-lang="it">Telemetria CPU/RAM/disco/rete e batteria periferiche Bluetooth, toggle nativi Wi-Fi/Bluetooth/Aereo, Terminale rapido, controllo luminosità e meteo full-bleed 12h/7 giorni.</p>
+            <p data-lang="en">CPU/RAM/disk/network telemetry and Bluetooth peripheral battery, native Wi-Fi/Bluetooth/Airplane toggles, quick Terminal, multi-monitor brightness, and 12h/7d weather forecasts.</p>
+          </div>
 
-          <article class="feat-card">
-            <span class="feat-badge">Cloud (Opz.)</span>
-            <h3><span data-lang="it">Google Workspace &amp; Sistema</span><span data-lang="en">Google Workspace &amp; System</span></h3>
-            <p data-lang="it">Integrazione opzionale OAuth 2.0 per Calendar, Drive, Contacts e Gmail, più meteo orario, toggle Wi-Fi/Bluetooth/Aereo e telemetria PC.</p>
-            <p data-lang="en">Optional OAuth 2.0 integration for Calendar, Drive, Contacts, and Gmail, plus hourly weather, Wi-Fi/Bluetooth/Airplane toggles, and PC telemetry.</p>
-          </article>
+          <div class="feature-card">
+            <h3>
+              <span data-lang="it">Google Workspace, News e Supporto</span>
+              <span data-lang="en">Google Workspace, News &amp; Support</span>
+            </h3>
+            <p data-lang="it">Calendario multi-calendario, indicatori Gmail non lette, File Recenti e Drive, Contatti/WhatsApp, feed News con giornali radio GR, Traduttore (MyMemory/DeepL) e widget opzionale Feedback e Supporto.</p>
+            <p data-lang="en">Multi-calendar integration, unread Gmail indicator, Recent Files &amp; Drive, Contacts/WhatsApp, News feeds with GR audio bulletins, Translator (MyMemory/DeepL), and optional Feedback &amp; Support widget.</p>
+          </div>
         </div>
       </div>
     </section>
 
+    <!-- Privacy e Requisiti -->
     <section id="privacy">
-      <div class="container info-grid">
-        <div class="info-box">
-          <h3><span data-lang="it">Privacy &amp; Sicurezza locale</span><span data-lang="en">Privacy &amp; Local-First Design</span></h3>
-          <ul>
-            <li data-lang="it">Nessun server proprietario, nessun account Lembo obbligatorio, nessuna pubblicità e nessuna telemetria.</li>
-            <li data-lang="en">No proprietary backend servers, no mandatory Lembo account, no ads, and no telemetry.</li>
-            <li data-lang="it">Le integrazioni opzionali (Google Workspace, DeepL/MyMemory, meteo Open-Meteo, LRCLIB, Radio-Browser) comunicano direttamente dal tuo PC solo quando attivate.</li>
-            <li data-lang="en">Optional integrations (Google Workspace, DeepL/MyMemory, Open-Meteo, LRCLIB, Radio-Browser) connect directly from your PC only when enabled.</li>
-            <li data-lang="it">L'uso dei dati ricevuti dalle API Google rispetta i requisiti <strong>Limited Use</strong> della <em>Google API Services User Data Policy</em>.</li>
-            <li data-lang="en">Use of data received from Google APIs adheres to the <strong>Limited Use</strong> requirements of the <em>Google API Services User Data Policy</em>.</li>
-            <li data-lang="it">Leggi l'informativa completa: <a href="https://doplacella.github.io/lembo/PRIVACY">Privacy Policy</a>.</li>
-            <li data-lang="en">Read the full document: <a href="https://doplacella.github.io/lembo/PRIVACY">Privacy Policy</a>.</li>
-          </ul>
-        </div>
+      <div class="container">
+        <div class="info-grid">
+          <div class="info-box">
+            <h3>
+              <span data-lang="it">Privacy e sicurezza locale</span>
+              <span data-lang="en">Privacy &amp; local security</span>
+            </h3>
+            <ul>
+              <li data-lang="it">Zero server dello sviluppatore, zero pubblicità e zero telemetria.</li>
+              <li data-lang="en">No developer servers, no ads, and no telemetry.</li>
+              <li data-lang="it">Credenziali locali opzionali (Google OAuth e DeepL) cifrate a riposo con Windows DPAPI.</li>
+              <li data-lang="en">Optional local credentials (Google OAuth and DeepL) encrypted at rest with Windows DPAPI.</li>
+              <li data-lang="it">I file audio locali e l'OCR vengono elaborati interamente sul PC.</li>
+              <li data-lang="en">Local audio files and OCR run entirely on your device.</li>
+              <li data-lang="it">Consulta l'<a href="https://doplacella.github.io/lembo/PRIVACY">informativa sulla privacy completa</a>.</li>
+              <li data-lang="en">Read the full <a href="https://doplacella.github.io/lembo/PRIVACY">Privacy Policy</a>.</li>
+            </ul>
+          </div>
 
-        <div class="info-box" id="requirements">
-          <h3><span data-lang="it">Requisiti &amp; Supporto</span><span data-lang="en">Requirements &amp; Support</span></h3>
-          <ul>
-            <li data-lang="it">Windows 10 (build 17763 o successive) o Windows 11 a 64 bit (x64).</li>
-            <li data-lang="en">Windows 10 (build 17763 or later) or Windows 11, 64-bit (x64).</li>
-            <li data-lang="it">Microsoft Edge WebView2 Runtime (già presente su Windows 11 e sulla maggior parte dei sistemi Windows 10 aggiornati).</li>
-            <li data-lang="en">Microsoft Edge WebView2 Runtime (preinstalled on Windows 11 and modern Windows 10 systems).</li>
-            <li data-lang="it">Distribuzione e aggiornamenti gestiti esclusivamente tramite <a href="https://apps.microsoft.com/detail/9PGLG0VFZ2R1" target="_blank" rel="noopener noreferrer">Microsoft Store</a> (MSIX).</li>
-            <li data-lang="en">Distribution and updates delivered exclusively through the <a href="https://apps.microsoft.com/detail/9PGLG0VFZ2R1" target="_blank" rel="noopener noreferrer">Microsoft Store</a> (MSIX).</li>
-            <li data-lang="it">Supporto e segnalazioni: <a href="mailto:domenico.placella@outlook.com">domenico.placella@outlook.com</a>.</li>
-            <li data-lang="en">Support and inquiries: <a href="mailto:domenico.placella@outlook.com">domenico.placella@outlook.com</a>.</li>
-          </ul>
+          <div class="info-box" id="requirements">
+            <h3>
+              <span data-lang="it">Requisiti e supporto</span>
+              <span data-lang="en">Requirements &amp; support</span>
+            </h3>
+            <ul>
+              <li data-lang="it">Windows 10 (build 17763 o successive) o Windows 11 a 64 bit (x64).</li>
+              <li data-lang="en">Windows 10 (build 17763 or later) or Windows 11, 64-bit (x64).</li>
+              <li data-lang="it">Microsoft Edge WebView2 Runtime (già presente su Windows 11).</li>
+              <li data-lang="en">Microsoft Edge WebView2 Runtime (preinstalled on Windows 11).</li>
+              <li data-lang="it">Distribuzione e aggiornamenti gestiti solo tramite Microsoft Store (MSIX).</li>
+              <li data-lang="en">Distributed and updated exclusively via the Microsoft Store (MSIX).</li>
+              <li data-lang="it">Contatto diretto: <a href="mailto:domenico.placella@outlook.com">domenico.placella@outlook.com</a>.</li>
+              <li data-lang="en">Direct support: <a href="mailto:domenico.placella@outlook.com">domenico.placella@outlook.com</a>.</li>
+            </ul>
+          </div>
         </div>
       </div>
     </section>
@@ -856,85 +951,310 @@
     <div class="container footer-inner">
       <span>© 2026 Domenico Placella · Lembo</span>
       <div class="footer-links">
+        <a href="https://apps.microsoft.com/detail/9PGLG0VFZ2R1" target="_blank" rel="noopener noreferrer">Microsoft Store</a>
         <a href="https://doplacella.github.io/lembo/PRIVACY">Privacy Policy</a>
         <a href="mailto:domenico.placella@outlook.com">domenico.placella@outlook.com</a>
       </div>
     </div>
   </footer>
 
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Anteprima screenshot">
-    <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Chiudi">×</button>
-    <img id="lightboxImg" src="" alt="" />
+  <!-- Lightbox a schermo intero -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" aria-hidden="true">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Chiudi">&times;</button>
+    <button type="button" class="lightbox-btn lightbox-prev" id="lightbox-prev" aria-label="Immagine precedente">&#8249;</button>
+    <div class="lightbox-dialog">
+      <img class="lightbox-img" id="lightbox-img" src="" alt="" />
+      <div class="lightbox-bar">
+        <div class="lightbox-caption">
+          <strong id="lightbox-title"></strong>
+          <span id="lightbox-desc"></span>
+        </div>
+        <span class="lightbox-counter" id="lightbox-counter">1 / 13</span>
+      </div>
+    </div>
+    <button type="button" class="lightbox-btn lightbox-next" id="lightbox-next" aria-label="Immagine successiva">&#8250;</button>
   </div>
 
   <script>
     (function () {
-      var html = document.documentElement;
-      var langBtns = document.querySelectorAll("[data-set-lang]");
+      const SHOTS = [
+        {
+          src: "media/01-dashboard.jpg",
+          featured: true,
+          cat: "productivity",
+          it: { title: "Dashboard", desc: "Panoramica bento con riunioni, To-Do, meteo, Day Progress, messaggi e launcher." },
+          en: { title: "Dashboard", desc: "Bento overview with meetings, To-Do items, weather, Day Progress, messages, and launcher." }
+        },
+        {
+          src: "media/02-media.jpg",
+          featured: true,
+          cat: "media",
+          it: { title: "Media Player e Karaoke", desc: "Controlli completi, barra sinusoidale e testi sincronizzati Spotlight Focus." },
+          en: { title: "Media Player & Karaoke", desc: "Full playback controls, wavy progress bar, and Spotlight Focus synced lyrics." }
+        },
+        {
+          src: "media/03-volume.jpg",
+          featured: true,
+          cat: "media",
+          it: { title: "Volume e Mixer", desc: "Spettro audio WASAPI loopback e controllo volume per singola applicazione." },
+          en: { title: "Volume & Mixer", desc: "Live WASAPI loopback spectrum and per-application volume sliders." }
+        },
+        {
+          src: "media/04-webradio.jpg",
+          featured: true,
+          cat: "media",
+          it: { title: "Web Radio", desc: "Griglia persistente a 4 colonne con accento adattivo e streaming proxy-first." },
+          en: { title: "Web Radio", desc: "Persistent 4-column station grid with adaptive accent and proxy-first streaming." }
+        },
+        {
+          src: "media/05-feedback.jpg",
+          featured: true,
+          cat: "system",
+          it: { title: "Feedback e Supporto", desc: "Widget opzionale con guida ricercabile, recensioni Store e moduli email/GitHub." },
+          en: { title: "Feedback & Support", desc: "Optional widget with searchable guide, Store reviews, and email/GitHub forms." }
+        },
+        {
+          src: "media/06-settings.jpg",
+          featured: true,
+          cat: "system",
+          it: { title: "Impostazioni", desc: "Finestra nativa con temi, monitor, scorciatoie, accesso Google e gestione widget." },
+          en: { title: "Settings", desc: "Native settings window for themes, displays, hotkeys, Google account, and widgets." }
+        },
+        {
+          src: "media/07-actions.jpg",
+          featured: false,
+          cat: "system",
+          it: { title: "Azioni rapide", desc: "Toggle nativi Wi-Fi, Bluetooth e Aereo, blocco PC, sospensione, Cestino e Terminale." },
+          en: { title: "Quick Actions", desc: "Native Wi-Fi, Bluetooth, and Airplane toggles, lock, sleep, Recycle Bin, and Terminal." }
+        },
+        {
+          src: "media/08-translator.jpg",
+          featured: false,
+          cat: "utility",
+          it: { title: "Traduttore", desc: "Due riquadri simmetrici con MyMemory o DeepL, dettatura Win+H e OCR da immagine." },
+          en: { title: "Translator", desc: "Dual-pane translation with MyMemory or DeepL, Win+H dictation, and image OCR." }
+        },
+        {
+          src: "media/09-todo.jpg",
+          featured: false,
+          cat: "productivity",
+          it: { title: "Focus (Note e Timer)", desc: "Note rapide/To-Do con tag e timer Pomodoro circolare persistente." },
+          en: { title: "Focus (Notes & Timer)", desc: "Tagged quick notes/To-Do items paired with a persistent circular Pomodoro dial." }
+        },
+        {
+          src: "media/10-system.jpg",
+          featured: false,
+          cat: "system",
+          it: { title: "Sistema e Batteria", desc: "Panoramica CPU, RAM, dischi, rete, latenza, batteria e processi principali." },
+          en: { title: "System & Battery", desc: "Live CPU, RAM, drives, network, latency, battery, and top processes." }
+        },
+        {
+          src: "media/11-filetools.jpg",
+          featured: false,
+          cat: "utility",
+          it: { title: "Strumenti File", desc: "Griglia 3×2 per ridimensionamento, conversione immagini, PDF, rinomina e ZIP." },
+          en: { title: "File Tools", desc: "3×2 toolkit for resizing, image conversion, PDFs, batch rename, and ZIP archives." }
+        },
+        {
+          src: "media/12-spotlight.jpg",
+          featured: false,
+          cat: "utility",
+          it: { title: "Spotlight", desc: "Ricerca unificata (Alt+Space) con prefissi rapidi, azioni di sistema e calcolatrice." },
+          en: { title: "Spotlight", desc: "Unified quick search (Alt+Space) with prefixes, system actions, and calculator." }
+        },
+        {
+          src: "media/13-screenshots.jpg",
+          featured: false,
+          cat: "utility",
+          it: { title: "Screenshot", desc: "Galleria Cover Flow 3D con copia, apertura rapida ed estrazione testo OCR offline." },
+          en: { title: "Screenshots", desc: "3D Cover Flow gallery with quick copy, open, and offline Windows OCR." }
+        }
+      ];
 
-      function setLang(lang) {
-        var safe = lang === "en" ? "en" : "it";
-        html.setAttribute("lang", safe);
-        langBtns.forEach(function (btn) {
-          btn.classList.toggle("active", btn.getAttribute("data-set-lang") === safe);
-        });
-        try {
-          localStorage.setItem("lembo_site_lang", safe);
-        } catch (e) {}
+      let currentLang = "it";
+      let currentFilter = "extra";
+      let currentIdx = -1;
+      let lastTrigger = null;
+
+      const featuredGrid = document.getElementById("featured-grid");
+      const galleryGrid = document.getElementById("gallery-grid");
+      const filterBtns = Array.from(document.querySelectorAll(".filter-btn"));
+      const langBtns = Array.from(document.querySelectorAll(".lang-btn"));
+
+      const lightbox = document.getElementById("lightbox");
+      const lbImg = document.getElementById("lightbox-img");
+      const lbTitle = document.getElementById("lightbox-title");
+      const lbDesc = document.getElementById("lightbox-desc");
+      const lbCounter = document.getElementById("lightbox-counter");
+      const lbClose = document.getElementById("lightbox-close");
+      const lbPrev = document.getElementById("lightbox-prev");
+      const lbNext = document.getElementById("lightbox-next");
+
+      function createShotCard(shot, index) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "shot-card";
+        btn.dataset.index = String(index);
+        btn.dataset.featured = shot.featured ? "1" : "0";
+        btn.dataset.cat = shot.cat;
+
+        const media = document.createElement("div");
+        media.className = "shot-media";
+
+        const img = document.createElement("img");
+        img.src = shot.src;
+        img.alt = shot[currentLang].title + " — " + shot[currentLang].desc;
+        img.loading = shot.featured ? "eager" : "lazy";
+        img.decoding = "async";
+
+        const badge = document.createElement("span");
+        badge.className = "shot-zoom-badge";
+        badge.textContent = currentLang === "en" ? "Enlarge ↗" : "Ingrandisci ↗";
+
+        media.appendChild(img);
+        media.appendChild(badge);
+
+        const meta = document.createElement("div");
+        meta.className = "shot-meta";
+
+        const title = document.createElement("span");
+        title.className = "shot-title";
+        title.textContent = shot[currentLang].title;
+
+        const desc = document.createElement("span");
+        desc.className = "shot-desc";
+        desc.textContent = shot[currentLang].desc;
+
+        meta.appendChild(title);
+        meta.appendChild(desc);
+
+        btn.appendChild(media);
+        btn.appendChild(meta);
+        btn.addEventListener("click", () => openLightbox(index, btn));
+        return btn;
       }
 
-      langBtns.forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          setLang(btn.getAttribute("data-set-lang"));
-        });
-      });
-
-      try {
-        var saved = localStorage.getItem("lembo_site_lang");
-        if (saved === "en" || saved === "it") {
-          setLang(saved);
-        }
-      } catch (e) {}
-
-      // Lightbox
-      var lightbox = document.getElementById("lightbox");
-      var lightboxImg = document.getElementById("lightboxImg");
-      var lightboxClose = document.getElementById("lightboxClose");
-
-      // Fallback elegante se gli screenshot non sono ancora stati caricati nella cartella screenshots/
-      document.querySelectorAll(".shot-frame img").forEach(function (img) {
-        img.addEventListener("error", function () {
-          if (img.parentElement) {
-            img.parentElement.classList.add("is-missing");
+      function renderGrids() {
+        featuredGrid.innerHTML = "";
+        galleryGrid.innerHTML = "";
+        SHOTS.forEach((shot, idx) => {
+          if (shot.featured) {
+            featuredGrid.appendChild(createShotCard(shot, idx));
           }
+          const card = createShotCard(shot, idx);
+          const visible =
+            currentFilter === "all" ||
+            (currentFilter === "extra" && !shot.featured) ||
+            currentFilter === shot.cat;
+          card.hidden = !visible;
+          galleryGrid.appendChild(card);
         });
-        if (img.complete && img.naturalWidth === 0 && img.parentElement) {
-          img.parentElement.classList.add("is-missing");
-        }
-        img.addEventListener("click", function () {
-          if (!img.parentElement || img.parentElement.classList.contains("is-missing")) return;
-          lightboxImg.src = img.src;
-          lightboxImg.alt = img.alt;
-          lightbox.classList.add("open");
+      }
+
+      function applyFilter(filter) {
+        currentFilter = filter;
+        filterBtns.forEach((b) => {
+          const active = b.dataset.filter === filter;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", active ? "true" : "false");
         });
-      });
+        Array.from(galleryGrid.children).forEach((card) => {
+          const isFeat = card.dataset.featured === "1";
+          const cat = card.dataset.cat;
+          const visible =
+            filter === "all" ||
+            (filter === "extra" && !isFeat) ||
+            filter === cat;
+          card.hidden = !visible;
+        });
+      }
+
+      function updateLightboxView() {
+        if (currentIdx < 0 || currentIdx >= SHOTS.length) return;
+        const shot = SHOTS[currentIdx];
+        lbImg.src = shot.src;
+        lbImg.alt = shot[currentLang].title + " — " + shot[currentLang].desc;
+        lbTitle.textContent = shot[currentLang].title;
+        lbDesc.textContent = shot[currentLang].desc;
+        lbCounter.textContent = (currentIdx + 1) + " / " + SHOTS.length;
+        lbClose.setAttribute("aria-label", currentLang === "en" ? "Close" : "Chiudi");
+        lbPrev.setAttribute("aria-label", currentLang === "en" ? "Previous screenshot" : "Immagine precedente");
+        lbNext.setAttribute("aria-label", currentLang === "en" ? "Next screenshot" : "Immagine successiva");
+      }
+
+      function openLightbox(index, triggerEl) {
+        currentIdx = index;
+        lastTrigger = triggerEl || document.activeElement;
+        updateLightboxView();
+        lightbox.classList.add("open");
+        lightbox.setAttribute("aria-hidden", "false");
+        document.body.classList.add("lightbox-lock");
+        lbClose.focus();
+      }
 
       function closeLightbox() {
+        if (!lightbox.classList.contains("open")) return;
         lightbox.classList.remove("open");
-        lightboxImg.src = "";
+        lightbox.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("lightbox-lock");
+        if (lastTrigger && typeof lastTrigger.focus === "function") {
+          lastTrigger.focus();
+        }
+        currentIdx = -1;
       }
 
-      lightbox.addEventListener("click", function (e) {
-        if (e.target === lightbox || e.target === lightboxClose) {
-          closeLightbox();
+      function stepLightbox(delta) {
+        if (currentIdx < 0) return;
+        currentIdx = (currentIdx + delta + SHOTS.length) % SHOTS.length;
+        updateLightboxView();
+      }
+
+      function setLanguage(lang) {
+        currentLang = lang === "en" ? "en" : "it";
+        document.documentElement.lang = currentLang;
+        try {
+          localStorage.setItem("lembo_site_lang", currentLang);
+        } catch (e) {}
+        langBtns.forEach((b) => {
+          const active = b.dataset.setLang === currentLang;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        renderGrids();
+        if (lightbox.classList.contains("open")) {
+          updateLightboxView();
         }
+      }
+
+      filterBtns.forEach((b) => {
+        b.addEventListener("click", () => applyFilter(b.dataset.filter));
       });
 
-      document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && lightbox.classList.contains("open")) {
-          closeLightbox();
-        }
+      langBtns.forEach((b) => {
+        b.addEventListener("click", () => setLanguage(b.dataset.setLang));
       });
+
+      lbClose.addEventListener("click", closeLightbox);
+      lbPrev.addEventListener("click", (e) => { e.stopPropagation(); stepLightbox(-1); });
+      lbNext.addEventListener("click", (e) => { e.stopPropagation(); stepLightbox(1); });
+      lbImg.addEventListener("click", closeLightbox);
+      lightbox.addEventListener("click", (e) => {
+        if (e.target === lightbox) closeLightbox();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (!lightbox.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        else if (e.key === "ArrowLeft") stepLightbox(-1);
+        else if (e.key === "ArrowRight") stepLightbox(1);
+      });
+
+      let initialLang = "it";
+      try {
+        const saved = localStorage.getItem("lembo_site_lang");
+        if (saved === "en" || saved === "it") initialLang = saved;
+      } catch (e) {}
+      setLanguage(initialLang);
     })();
   </script>
 </body>
