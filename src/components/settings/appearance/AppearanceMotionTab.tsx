@@ -87,7 +87,7 @@ export const AppearanceMotionTab: React.FC<AppearanceMotionTabProps> = ({
               >
                 <div className="flex w-full items-center justify-between gap-2">
                   <span className="text-xs font-bold">
-                    {preset.label}
+                    {t(`settings.appearance.motion.preset.${preset.id}.label`)}
                   </span>
                   <span
                     className={`rounded-md px-1.5 py-0.5 text-[9.5px] font-bold ${
@@ -100,7 +100,7 @@ export const AppearanceMotionTab: React.FC<AppearanceMotionTabProps> = ({
                   </span>
                 </div>
                 <div className="mt-1 text-[10.5px] opacity-65">
-                  {preset.description}
+                  {t(`settings.appearance.motion.preset.${preset.id}.desc`)}
                 </div>
               </button>
             );
