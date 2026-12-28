@@ -46,7 +46,7 @@
    - Testare in runtime svuotamento coda locale, `GlobalTooltip`, `Feedback e Supporto → Recensioni` (piano B `docs/store-reviews.json` se lo Store serve i rating solo via JS client-side), *Modifica ordine* semplificato in *Barra e Monitor*.
    - Generare `Lembo_0.77.3.0_x64.msix` (senza `-SelfSignTest`) e inviarlo su Partner Center pubblicando contestualmente `PRIVACY.md` e `docs/PRIVACY.md`.
 2. **Pulizie / asset opzionali:**
-   - Rigenerare `docs/screenshots/02-media.jpg` (ed eventualmente gli originali `1920×1080` degli altri 3 `.jpg`), valutare testo inglese nel mockup `Laptop.png`, verificare scheda `en-US` su Partner Center, aggiungere `cache: 'npm'` in `.github/workflows/build-lembo.yml`.
+   - Migrato `/docs` a `docs/media/` (`lembo-docs-media-site-v2.zip`, 13 screenshot immersivi `16:9` + `crop_immersive_1920.py`), `cache: 'npm'` già attivo in `build-lembo.yml`, scheda `en-US` inserita su Partner Center.
 3. **Backlog tecnico (`0.78+` / `1.0.0.0`):**
    - Localizzazione UI (`i18n` IT/EN) e `manualChunks` opzionale in `vite.config.ts` (code-splitting `SettingsWindow` già applicato in `src/App.tsx`).
    - Test unitari Rust residui solo sui `3` wrapper infrastrutturali (`vibrancy.rs`, `tray.rs`, `http_client.rs`).
@@ -55,10 +55,13 @@
    - Icona Meteo statica in barra principale (`lembo-patch-v218-static-weather-icon.zip`): `PluginIcon.tsx` usa la nuvola monocromatica duotone statica (come `SidebarStaticPluginIcon` in `shared.tsx`); solo la pillola Ultra-compatta (`UltraWeatherPill`) mostra le condizioni meteo reali con `weatherIconStyle` (pannelli interni invariati); aggiornata la descrizione in `WeatherSettingsSection.tsx`.
    - Rifiniture UX Lotto 2 applicate (`lembo-patch-v218-ux-media-notch.zip`): anteprima temporale hover/drag su `WavyProgressBar.tsx`, *blur-crossfade* titolo/artista in `MediaPlayerColumn.tsx`, `NotchBottomProgress.tsx` sul bordo inferiore notch/Ultra-compatta, `CompactMiniWaveform.tsx` SVG/CSS a 0% FFT in `UltraMediaPill` (LED arancione microfono in `PluginIcon.tsx` mantenuto).
    - **Lotto 3 — Patch 1 (`lembo-patch-v218-lotto3-perf-ui.zip`, pronta per `0.77.4.0`):** sfondo ambient Media ridotto a `156×68` con `blur-md` scalato GPU `4.2×` (rimossa `wdi-cover-breathe` infinita e `blur-3xl`, CORS-safe), cap ~`30 fps` (`32 ms`) sul loop `rAF` di `WavyProgressBar.tsx`, opacità placeholder alzata a `0.8` in `FeedbackSupportWidget.tsx`, `ClipboardWidget.tsx`, `NewsWidget.tsx`, `TranslatorWidget.tsx` e regola globale `.wdi-surface-* :is(input, textarea)::placeholder` in `src/index.css`.
-   - **Promemoria reali da chiudere nel codice (`0.77.4+`):**
-     - **Mixer audio di Windows (`volume.rs` / binario):** mostrare **`Lembo`** al posto di `Win-dynamic-island` (rinomina exe `lembo.exe` o nome sessione audio).
-     - **Impostazioni (`SettingsWindow.tsx`):** opzione privacy per nascondere/sfocare la foto profilo Google nel pulsante *Accesso eseguito* ed evitare il troncamento di `Schermo 1 (3840×2160) · Princi...`.
-     - **Placeholder pannelli:** estendere esplicitamente `placeholder:opacity-80` anche ai restanti widget non toccati dalla Patch 1 (`CalendarWidget`, `SpotlightWidget`, `DriveWidget`, `NotesWidget`, `WhatsAppWidget`, `WeatherWidget`, ecc.) — già coperti intanto dalla regola CSS globale.
+   - **Lotto 3 — Patch 2 (`lembo-patch-v218-lotto3-settings-polish.zip`, pronta per `0.77.4.0`):**
+     - **Privacy foto profilo Google (`SettingsWindow.tsx`):** aggiunto pulsante occhio/occhio-barrato accanto ad *Accesso eseguito* (`localStorage` `wdi_hide_google_avatar_v1`, backup automatico) che sostituisce la foto con il badge iniziale sull'accento attivo.
+     - **Troncamento monitor (`BarSettingsSection.tsx`):** con 1 solo monitor la card occupa il 100% della larghezza (`md:grid-cols-2` solo con `>= 2` monitor), più `gap-2` e `title={mon.label}`.
+     - **Placeholder (`DriveWidget.tsx`):** esteso esplicitamente `placeholder:opacity-80` (tutti i 5 widget in patch delta sono allineati, oltre alla regola CSS globale in `src/index.css`).
+   - **Promemoria residui che richiedono i sorgenti dal repo locale (`0.77.4+`):**
+     - **Mixer audio di Windows (`volume.rs` / rinomina `lembo.exe`):** allegare `src-tauri/src/plugins/volume.rs`, `src-tauri/Cargo.toml`, `packaging/msix/AppxManifest.xml`, `packaging/msix/build-msix.ps1`, `.vscode/launch.json`.
+     - **Placeholder espliciti residui / feature widget:** allegare `CalendarWidget.tsx` (anche per eventuale vista estesa `⤢` / Reminders), `SpotlightWidget.tsx`, `NotesWidget.tsx`, `WhatsAppWidget.tsx`, `WeatherWidget.tsx`.
      - **Landing page (`docs/index.html`):** rivedere i testi italiani duplicati e potenziare il lightbox screenshot.
    - Feature opzionali residue: vista estesa Calendario `⤢` / Reminders, *File Basket*, *Color Picker*, monitor download `.crdownload`/`.part`, registrazione schermo/GIF, teleprompter, modalità monitor attivo.
 
