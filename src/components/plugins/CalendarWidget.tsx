@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
-import { GlassSelect } from "../ui/GlassSelect";
 import { normalizeWheelDeltaY } from "../island/constants";
 import {
   CalendarEventItem,
@@ -24,29 +23,15 @@ import {
   toLocalIsoDate,
 } from "../../utils/calendarCore";
 
-const CALENDAR_WHEEL_THRESHOLD = 36;
-const CALENDAR_WHEEL_COOLDOWN_MS = 230;
-const CALENDAR_EASE_SMOOTH: [number, number, number, number] = [0.22, 1, 0.36, 1];
-
-function isInsideScrollableArea(
-  target: EventTarget | null,
-  root: HTMLElement | null
-): boolean {
-  if (!(target instanceof HTMLElement) || !root) return false;
-  if (target.closest("form, input, textarea, select")) return true;
-  let el: HTMLElement | null = target;
-  while (el && el !== root) {
-    const style = window.getComputedStyle(el);
-    if (
-      (style.overflowY === "auto" || style.overflowY === "scroll") &&
-      el.scrollHeight > el.clientHeight + 1
-    ) {
-      return true;
-    }
-    el = el.parentElement;
-  }
-  return false;
-}
+import {
+  CALENDAR_EASE_SMOOTH,
+  CALENDAR_WHEEL_COOLDOWN_MS,
+  CALENDAR_WHEEL_THRESHOLD,
+  isInsideScrollableArea,
+} from "./calendar/calendarHelpers";
+import { CalendarHeader } from "./calendar/CalendarHeader";
+import { CalendarEventForm } from "./calendar/CalendarEventForm";
+import { CalendarSetupForm } from "./calendar/CalendarSetupForm";
 
 export const CalendarCompact: React.FC<{
   google: GoogleWorkspacePayload;
@@ -499,189 +484,27 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
       className="flex flex-col px-1.5 pb-0 pt-0.5"
     >
       {/* INTESTAZIONE MINIMALE: pillola Oggi, mese/anno e icone vista/ricerca */}
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={resetToToday}
-            className="shrink-0 rounded-full bg-black/8 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-800 transition hover:bg-black/14 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
-          >
-            Oggi
-          </button>
-          <span className="relative inline-flex overflow-hidden align-middle">
-            <AnimatePresence mode="wait" initial={false} custom={navDirection}>
-              <motion.span
-                key={monthTitleKey}
-                custom={navDirection}
-                variants={titleVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                className="inline-block truncate text-[13px] font-medium text-zinc-500 dark:text-zinc-400"
-              >
-                {monthTitle}
-              </motion.span>
-            </AnimatePresence>
-          </span>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {google.authenticated && onCreateEvent && (
-            <button
-              type="button"
-              onClick={handleToggleCreateForm}
-              aria-label={showCreateForm ? "Chiudi creazione evento" : "Nuovo evento"}
-              title={showCreateForm ? "Annulla" : "Crea nuovo evento"}
-              className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
-                showCreateForm
-                  ? "wdi-accent-soft wdi-accent-text"
-                  : "text-zinc-500 opacity-70 hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10"
-              }`}
-            >
-              <svg
-                className={`h-3.5 w-3.5 transition-transform ${
-                  showCreateForm ? "rotate-45" : ""
-                }`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.1"
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
-          )}
-
-          {google.authenticated && (
-            <button
-              type="button"
-              onClick={onRefresh}
-              aria-label="Aggiorna eventi"
-              title="Aggiorna eventi"
-              className="flex h-6.5 w-6.5 items-center justify-center rounded-lg text-zinc-500 opacity-70 transition hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer"
-            >
-              <svg
-                className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin wdi-accent-icon" : ""}`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4 4v5h5M20 20v-5h-5M5.64 18.36A9 9 0 0 0 19.95 13M18.36 5.64A9 9 0 0 0 4.05 11"
-                />
-              </svg>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setCalendarView("month")}
-            aria-label="Vista mensile"
-            title="Vista mensile"
-            className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
-              calendarView === "month"
-                ? "wdi-accent-soft wdi-accent-text"
-                : "text-zinc-500 hover:bg-black/6 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
-            }`}
-          >
-            <svg
-              className="h-3.5 w-3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              viewBox="0 0 24 24"
-            >
-              <rect x="3" y="4" width="18" height="17" rx="2.5" />
-              <path strokeLinecap="round" d="M8 2.5v3M16 2.5v3M3 9.5h18" />
-              <circle cx="8" cy="14" r="0.9" fill="currentColor" stroke="none" />
-              <circle cx="12" cy="14" r="0.9" fill="currentColor" stroke="none" />
-              <circle cx="16" cy="14" r="0.9" fill="currentColor" stroke="none" />
-              <circle cx="8" cy="17.5" r="0.9" fill="currentColor" stroke="none" />
-              <circle cx="12" cy="17.5" r="0.9" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCalendarView("week")}
-            aria-label="Vista settimanale"
-            title="Vista settimanale"
-            className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
-              calendarView === "week"
-                ? "wdi-accent-soft wdi-accent-text"
-                : "text-zinc-500 hover:bg-black/6 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
-            }`}
-          >
-            <svg
-              className="h-3.5 w-3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <circle cx="4.5" cy="7" r="1.2" fill="currentColor" stroke="none" />
-              <circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none" />
-              <circle cx="4.5" cy="17" r="1.2" fill="currentColor" stroke="none" />
-              <path strokeLinecap="round" d="M9 7h11M9 12h11M9 17h11" />
-            </svg>
-          </button>
-
-          {google.authenticated ? (
-            <button
-              type="button"
-              onClick={handleToggleSearch}
-              aria-label="Cerca eventi"
-              title="Cerca eventi"
-              className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
-                showSearch || isSearching
-                  ? "wdi-accent-soft wdi-accent-text"
-                  : "text-zinc-500 hover:bg-black/6 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
-              }`}
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.1"
-                viewBox="0 0 24 24"
-              >
-                <circle cx="11" cy="11" r="6.5" />
-                <path strokeLinecap="round" d="m19.5 19.5-3.6-3.6" />
-              </svg>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowConfig((v) => !v)}
-              aria-label="Configura Client ID OAuth"
-              title={needsSetup ? "Chiudi configurazione" : "Configura Client ID OAuth"}
-              className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
-                needsSetup
-                  ? "wdi-accent-soft wdi-accent-text"
-                  : "text-zinc-500 hover:bg-black/6 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
-              }`}
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                viewBox="0 0 24 24"
-              >
-                <circle cx="12" cy="12" r="3" />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-                />
-              </svg>
-            </button>
-          )}
-        </div>
-      </div>
+      {/* INTESTAZIONE MINIMALE: pillola Oggi, mese/anno e icone vista/ricerca */}
+      <CalendarHeader
+        google={google}
+        monthTitle={monthTitle}
+        monthTitleKey={monthTitleKey}
+        navDirection={navDirection}
+        titleVariants={titleVariants}
+        calendarView={calendarView}
+        setCalendarView={setCalendarView}
+        showCreateForm={showCreateForm}
+        showSearch={showSearch}
+        isSearching={isSearching}
+        isSyncing={isSyncing}
+        needsSetup={needsSetup}
+        setShowConfig={setShowConfig}
+        onCreateEvent={onCreateEvent}
+        onRefresh={onRefresh}
+        resetToToday={resetToToday}
+        handleToggleCreateForm={handleToggleCreateForm}
+        handleToggleSearch={handleToggleSearch}
+      />
 
       {/* CORPO BORDERLESS A DUE COLONNE */}
       <div className="grid grid-cols-[1.15fr_1fr] items-stretch gap-4">
@@ -927,190 +750,47 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
           )}
 
           {/* FORM CREAZIONE / MODIFICA RAPIDA EVENTO */}
+          {/* FORM CREAZIONE / MODIFICA RAPIDA EVENTO */}
           {google.authenticated && showCreateForm && (
-            <form
-              onSubmit={handleCreateSubmit}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  e.stopPropagation();
-                  setShowCreateForm(false);
-                }
-              }}
-              className={`${
-                displayedEvents.length > 0 ? "mb-2" : "mb-0"
-              } flex min-h-48 flex-1 flex-col gap-2.5 rounded-xl border wdi-accent-border-strong bg-white/85 p-3 pb-3.5 shadow-2xs dark:bg-zinc-900/90`}
-            >
-              <input
-                type="text"
-                autoFocus
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Titolo appuntamento..."
-                className="w-full rounded-lg border wdi-accent-border wdi-accent-border-focus bg-white px-2.5 py-1.5 text-[11px] font-medium outline-none placeholder:opacity-80 dark:bg-zinc-950"
-              />
-
-              {writableCalendars.length > 1 && (!editingEventId || canMoveEditingEvent) && (
-                <div className="space-y-0.5">
-                  {editingEventId && (
-                    <div className="px-0.5 text-[10px] font-semibold opacity-65">
-                      Calendario (sposta se cambiato)
-                    </div>
-                  )}
-                  <GlassSelect
-                    value={newCalendarId}
-                    onChange={setNewCalendarId}
-                    options={writableCalendars.map((c) => ({
-                      value: c.primary ? "primary" : c.id,
-                      label: c.primary ? `${c.summary} (Principale)` : c.summary,
-                    }))}
-                    ariaLabel={
-                      editingEventId
-                        ? "Sposta evento in un altro calendario"
-                        : "Calendario di destinazione"
-                    }
-                    size="xs"
-                    className="w-full"
-                  />
-                </div>
-              )}
-
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="date"
-                  value={newDateIso}
-                  onChange={(e) => {
-                    setNewDateIso(e.target.value);
-                    if (e.target.value) setSelectedIso(e.target.value);
-                  }}
-                  className="min-w-0 flex-1 rounded-lg border border-black/10 bg-black/3 px-2 py-1.5 text-[10px] font-medium outline-none dark:border-white/15 dark:bg-white/5"
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setNewAllDay((v) => !v)}
-                  className={`shrink-0 rounded-lg px-2 py-1.5 text-[10px] font-semibold transition cursor-pointer ${
-                    newAllDay
-                      ? "wdi-accent-solid"
-                      : "bg-black/5 opacity-75 hover:opacity-100 dark:bg-white/10"
-                  }`}
-                >
-                  Tutto il giorno
-                </button>
-              </div>
-
-              {!newAllDay && (
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="time"
-                    value={newStartTime}
-                    onChange={(e) => setNewStartTime(e.target.value)}
-                    className="w-22 shrink-0 rounded-lg border border-black/10 bg-black/3 px-2 py-1.5 text-[10px] font-semibold tabular-nums outline-none dark:border-white/15 dark:bg-white/5"
-                  />
-                  <div className="flex flex-1 items-center gap-1">
-                    {[
-                      { mins: 30, label: "30m" },
-                      { mins: 60, label: "1h" },
-                      { mins: 90, label: "1.5h" },
-                      { mins: 120, label: "2h" },
-                    ].map((d) => (
-                      <button
-                        key={d.mins}
-                        type="button"
-                        onClick={() => setNewDuration(d.mins)}
-                        className={`flex-1 rounded-lg py-1.5 text-[10px] font-bold transition cursor-pointer ${
-                          newDuration === d.mins
-                            ? "wdi-accent-chip wdi-accent-ring"
-                            : "bg-black/5 opacity-70 hover:opacity-100 dark:bg-white/10"
-                        }`}
-                      >
-                        {d.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-auto space-y-1.5 pt-1">
-                <div className="flex items-center justify-between gap-2">
-                  {!editingEventId ? (
-                    <button
-                      type="button"
-                      onClick={() => setNewAddMeet((v) => !v)}
-                      className={`rounded-lg px-2.5 py-1.5 text-[10px] font-semibold transition cursor-pointer ${
-                        newAddMeet
-                          ? "bg-emerald-500/20 text-emerald-700 ring-1 ring-emerald-500/40 dark:text-emerald-300"
-                          : "bg-black/5 opacity-75 hover:opacity-100 dark:bg-white/10"
-                      }`}
-                    >
-                      + Google Meet
-                    </button>
-                  ) : (
-                    <span className="text-[10px] font-semibold opacity-65">
-                      Modifica evento
-                    </span>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={!newTitle.trim() || creatingEvent}
-                    className="rounded-lg wdi-accent-solid px-3 py-1.5 text-[10px] font-bold shadow-sm transition disabled:opacity-40 cursor-pointer"
-                  >
-                    {creatingEvent
-                      ? "Salvataggio..."
-                      : editingEventId
-                      ? "Salva modifiche"
-                      : "Crea evento"}
-                  </button>
-                </div>
-
-                {createError && (
-                  <div className="space-y-1 rounded-lg bg-rose-500/10 p-1.5 text-[10px] text-rose-600 dark:text-rose-300">
-                    <div className="line-clamp-2">{createError}</div>
-                    {!google.canWriteCalendar && (
-                      <button
-                        type="button"
-                        onClick={onConnect}
-                        className="rounded wdi-accent-solid px-2 py-0.5 text-[10px] font-bold cursor-pointer"
-                      >
-                        Riautorizza Google
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </form>
+            <CalendarEventForm
+              google={google}
+              displayedEvents={displayedEvents}
+              writableCalendars={writableCalendars}
+              editingEventId={editingEventId}
+              canMoveEditingEvent={canMoveEditingEvent}
+              newTitle={newTitle}
+              setNewTitle={setNewTitle}
+              newCalendarId={newCalendarId}
+              setNewCalendarId={setNewCalendarId}
+              newDateIso={newDateIso}
+              setNewDateIso={setNewDateIso}
+              setSelectedIso={setSelectedIso}
+              newAllDay={newAllDay}
+              setNewAllDay={setNewAllDay}
+              newStartTime={newStartTime}
+              setNewStartTime={setNewStartTime}
+              newDuration={newDuration}
+              setNewDuration={setNewDuration}
+              newAddMeet={newAddMeet}
+              setNewAddMeet={setNewAddMeet}
+              creatingEvent={creatingEvent}
+              createError={createError}
+              setShowCreateForm={setShowCreateForm}
+              handleCreateSubmit={handleCreateSubmit}
+              onConnect={onConnect}
+            />
           )}
 
           {!google.authenticated ? (
             needsSetup ? (
-              <form onSubmit={handleSave} className="mt-2 flex flex-col gap-1.5">
-                <input
-                  type="text"
-                  value={clientId}
-                  onChange={(e) => setClientId(e.target.value)}
-                  placeholder="Client ID (...apps.googleusercontent.com)"
-                  className="w-full rounded-lg border wdi-accent-border-strong bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:bg-zinc-900"
-                />
-                <input
-                  type="password"
-                  value={clientSecret}
-                  onChange={(e) => setClientSecret(e.target.value)}
-                  placeholder="Client Secret (GOCSPX-...)"
-                  className="w-full rounded-lg border wdi-accent-border-strong bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:bg-zinc-900"
-                />
-                <button
-                  type="submit"
-                  disabled={!clientId.trim() || google.authInProgress}
-                  className="rounded-lg wdi-accent-solid px-2.5 py-1 text-[10px] font-semibold shadow-sm transition disabled:opacity-40 cursor-pointer"
-                >
-                  Salva e Connetti
-                </button>
-                {google.lastError && (
-                  <span className="line-clamp-1 text-[10px] text-rose-500">
-                    {google.lastError}
-                  </span>
-                )}
-              </form>
+              <CalendarSetupForm
+                google={google}
+                clientId={clientId}
+                setClientId={setClientId}
+                clientSecret={clientSecret}
+                setClientSecret={setClientSecret}
+                handleSave={handleSave}
+              />
             ) : (
               <div className="flex flex-col items-start gap-2 pt-3">
                 <p className="w-full truncate text-[11px] opacity-70">

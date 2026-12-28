@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useWindowsTheme } from "./hooks/useWindowsTheme";
-import { DynamicIsland } from "./components/DynamicIsland";
+import { Lembo } from "./components/Lembo";
 import { GlobalTooltip } from "./components/ui/GlobalTooltip";
 import { PanelErrorBoundary } from "./components/ui/PanelErrorBoundary";
 
@@ -55,7 +55,7 @@ export function App() {
 
   return (
     <>
-      <DynamicIsland effectiveTheme={effectiveTheme} />
+      <Lembo effectiveTheme={effectiveTheme} />
       <GlobalTooltip />
     </>
   );
