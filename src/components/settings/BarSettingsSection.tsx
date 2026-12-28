@@ -55,7 +55,11 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
                   <div className="text-xs font-medium opacity-75">
                     Schermo di ancoraggio
                   </div>
-                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <div
+                    className={`grid grid-cols-1 gap-1.5 ${
+                      settings.monitors.length > 1 ? "md:grid-cols-2" : ""
+                    }`}
+                  >
                     {settings.monitors.map((mon) => {
                       const active = mon.id === settings.activeMonitorId;
                       return (
@@ -63,7 +67,8 @@ export const BarSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
                           key={mon.id}
                           type="button"
                           onClick={() => selectMonitor(mon.id)}
-                          className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-medium transition cursor-pointer ${
+                          title={mon.label}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition cursor-pointer ${
                             active
                               ? "wdi-accent-border-strong wdi-accent-soft wdi-accent-text font-semibold"
                               : "border-zinc-200 hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800"

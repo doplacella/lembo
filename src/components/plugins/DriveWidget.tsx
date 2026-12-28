@@ -204,7 +204,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
             onChange={(e) => setSearchFilter(e.target.value)}
             placeholder="Filtra file locali e Google Drive..."
             aria-label="Filtra file locali e Google Drive"
-            className="h-7 w-full rounded-xl border border-transparent bg-black/5 pl-7 pr-6 text-[10px] font-medium outline-none transition wdi-accent-border-focus dark:bg-white/8"
+            className="h-7 w-full rounded-xl border border-transparent bg-black/5 pl-7 pr-6 text-[10px] font-medium outline-none transition placeholder:opacity-80 wdi-accent-border-focus dark:bg-white/8"
           />
           {searchFilter && (
             <button

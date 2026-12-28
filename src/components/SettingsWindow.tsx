@@ -244,6 +244,24 @@ export const SettingsWindow: React.FC = () => {
   const [editingOauth, setEditingOauth] = useState(false);
   const [showGoogleModal, setShowGoogleModal] = useState(false);
   const [profileImgFailed, setProfileImgFailed] = useState(false);
+  const [hideGoogleAvatar, setHideGoogleAvatar] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("wdi_hide_google_avatar_v1") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleHideGoogleAvatar = () => {
+    setHideGoogleAvatar((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("wdi_hide_google_avatar_v1", next ? "1" : "0");
+      } catch {
+        // Ignora errori storage in contesti protetti
+      }
+      return next;
+    });
+  };
 
   const { detectedApps, refreshDetectedApps, toggleAppAllowed } =
     useSmtcMedia({ positionTickMs: 0, skipLyrics: true });
@@ -1103,7 +1121,7 @@ export const SettingsWindow: React.FC = () => {
           </div>
 
           {/* Accesso globale centralizzato ai servizi Google */}
-          <div className="mb-3 px-1">
+          <div className="mb-3 flex items-center gap-1 px-1">
             <button
               type="button"
               disabled={!google.authenticated && google.authInProgress}
@@ -1132,7 +1150,7 @@ export const SettingsWindow: React.FC = () => {
                   ? `${google.lastError} · Clicca per verificare`
                   : "Accedi ai servizi Google (Calendar, Drive e Contatti) · Tasto destro per credenziali OAuth2"
               }
-              className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold shadow-2xs transition disabled:opacity-60 cursor-pointer ${
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold shadow-2xs transition disabled:opacity-60 cursor-pointer ${
                 google.authenticated
                   ? "border-emerald-500/30 bg-white text-zinc-900 hover:bg-zinc-50 dark:border-emerald-400/25 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-800"
                   : google.lastError
@@ -1143,7 +1161,7 @@ export const SettingsWindow: React.FC = () => {
               {google.authenticated ? (
                 <>
                   <span className="truncate">Accesso eseguito</span>
-                  {google.pictureUrl && !profileImgFailed ? (
+                  {google.pictureUrl && !profileImgFailed && !hideGoogleAvatar ? (
                     <img
                       src={google.pictureUrl}
                       alt={google.displayName ?? google.email ?? "Profilo Google"}
@@ -1176,6 +1194,56 @@ export const SettingsWindow: React.FC = () => {
                 </>
               )}
             </button>
+            {google.authenticated && google.pictureUrl && !profileImgFailed && (
+              <button
+                type="button"
+                onClick={toggleHideGoogleAvatar}
+                aria-pressed={hideGoogleAvatar}
+                aria-label={
+                  hideGoogleAvatar
+                    ? "Mostra foto profilo Google"
+                    : "Nascondi foto profilo Google"
+                }
+                title={
+                  hideGoogleAvatar
+                    ? "Mostra foto profilo Google"
+                    : "Nascondi foto profilo Google (modalità privacy)"
+                }
+                className="flex h-9 w-7 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-600 shadow-2xs transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800/90 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white cursor-pointer"
+              >
+                {hideGoogleAvatar ? (
+                  <svg
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                    <path d="M1 1l22 22" />
+                  </svg>
+                ) : (
+                  <svg
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            )}
           </div>
 
           {/* GRUPPO 1: SISTEMA */}
