@@ -192,8 +192,8 @@ fn build_os_label(display_version: Option<&str>, build: Option<&str>, ubr: Optio
 fn read_windows_os_label() -> String {
     use windows::core::{w, PCWSTR};
     use windows::Win32::System::Registry::{
-        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ,
-        REG_DWORD, REG_SZ,
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD,
+        REG_SZ,
     };
 
     fn read_sz(hkey: HKEY, name: PCWSTR) -> Option<String> {
@@ -462,12 +462,18 @@ fn scan_embedded_number(html: &str, key: &str) -> Option<f64> {
         let trimmed = after_key.trim_start();
         if let Some(after_colon) = trimmed.strip_prefix(':') {
             let val_start = after_colon.trim_start();
-            let val_start = val_start.strip_prefix('"').unwrap_or(val_start);
-            let digits: String = val_start
-                .chars()
-                .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',')
-                .collect();
-            if let Ok(parsed) = digits.replace(',', ".").parse::<f64>() {
+            let raw_num = if let Some(quoted) = val_start.strip_prefix('"') {
+                quoted
+                    .split_once('"')
+                    .map(|(inner, _)| inner.trim().replace(',', "."))
+                    .unwrap_or_default()
+            } else {
+                val_start
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit() || *c == '.')
+                    .collect()
+            };
+            if let Ok(parsed) = raw_num.parse::<f64>() {
                 if parsed.is_finite() {
                     return Some(parsed);
                 }
@@ -615,8 +621,7 @@ pub async fn fetch_store_reviews(
 
     let html_result: Result<String, String> = match fetch_res {
         Ok(Ok(resp)) if resp.status().is_success() => {
-            match tokio::time::timeout(Duration::from_secs(FETCH_TIMEOUT_SECS), resp.bytes()).await
-            {
+            match tokio::time::timeout(Duration::from_secs(FETCH_TIMEOUT_SECS), resp.bytes()).await {
                 Ok(Ok(bytes)) => {
                     let slice = if bytes.len() > MAX_STORE_BODY_BYTES {
                         &bytes[..MAX_STORE_BODY_BYTES]
@@ -757,6 +762,13 @@ mod tests {
         assert_eq!(res.average_rating, Some(4.2));
         assert_eq!(res.rating_count, Some(9));
         assert!(res.reviews.is_empty());
+
+        let quoted =
+            r#"<script>{"totalRatingsCount": 12, "averageRating": "4,6", "other": true}</script>"#;
+        let res2 = parse_store_reviews_html(quoted, 50);
+        assert_eq!(res2.status, "ok");
+        assert_eq!(res2.average_rating, Some(4.6));
+        assert_eq!(res2.rating_count, Some(12));
     }
 
     #[test]
