@@ -400,3 +400,76 @@ pub(super) async fn convert_images_format(
     .await
     .map_err(|e| e.to_string())?
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::{Rgba, RgbaImage};
+
+    #[test]
+    fn flattens_alpha_images_onto_white_and_preserves_opaque_rgb() {
+        let mut rgba = RgbaImage::new(2, 1);
+        rgba.put_pixel(0, 0, Rgba([0, 0, 0, 0]));
+        rgba.put_pixel(1, 0, Rgba([20, 40, 60, 255]));
+        let rgb = flatten_to_rgb8(&DynamicImage::ImageRgba8(rgba));
+        assert_eq!(rgb.get_pixel(0, 0).0, [255, 255, 255]);
+        assert_eq!(rgb.get_pixel(1, 0).0, [20, 40, 60]);
+
+        let opaque = DynamicImage::ImageRgb8(RgbImage::from_pixel(1, 1, Rgb([10, 20, 30])));
+        let rgb2 = flatten_to_rgb8(&opaque);
+        assert_eq!(rgb2.get_pixel(0, 0).0, [10, 20, 30]);
+    }
+
+    #[test]
+    fn encodes_jpeg_with_soi_header_and_clamped_quality() {
+        let mut raw = RgbImage::new(16, 16);
+        for (x, y, px) in raw.enumerate_pixels_mut() {
+            *px = Rgb([
+                ((x * 17) % 256) as u8,
+                ((y * 17) % 256) as u8,
+                (((x + y) * 13) % 256) as u8,
+            ]);
+        }
+        let img = DynamicImage::ImageRgb8(raw);
+        let low = encode_jpeg_bytes(&img, 1).expect("jpeg low");
+        let high = encode_jpeg_bytes(&img, 100).expect("jpeg high");
+        assert!(low.starts_with(&[0xFF, 0xD8, 0xFF]));
+        assert!(high.starts_with(&[0xFF, 0xD8, 0xFF]));
+        assert!(high.len() > low.len());
+    }
+
+    #[test]
+    fn parses_supported_image_target_formats() {
+        assert_eq!(
+            parse_target_format(" JPG ").unwrap(),
+            (ImageFormat::Jpeg, "jpg")
+        );
+        assert_eq!(
+            parse_target_format("jpeg").unwrap(),
+            (ImageFormat::Jpeg, "jpg")
+        );
+        assert_eq!(
+            parse_target_format("PNG").unwrap(),
+            (ImageFormat::Png, "png")
+        );
+        assert_eq!(
+            parse_target_format("webp").unwrap(),
+            (ImageFormat::WebP, "webp")
+        );
+        assert_eq!(
+            parse_target_format("bmp").unwrap(),
+            (ImageFormat::Bmp, "bmp")
+        );
+        assert!(parse_target_format("gif").is_err());
+    }
+
+    #[test]
+    fn detects_supported_image_paths_case_insensitively() {
+        assert!(is_image_path(Path::new("foto.PNG")));
+        assert!(is_image_path(Path::new("c:/tmp/img.jpeg")));
+        assert!(is_image_path(Path::new("pic.webp")));
+        assert!(is_image_path(Path::new("icon.bmp")));
+        assert!(!is_image_path(Path::new("doc.pdf")));
+        assert!(!is_image_path(Path::new("senza_estensione")));
+    }
+}

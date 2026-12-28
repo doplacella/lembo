@@ -1,9 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useWindowsTheme } from "./hooks/useWindowsTheme";
 import { DynamicIsland } from "./components/DynamicIsland";
-import { SettingsWindow } from "./components/SettingsWindow";
 import { GlobalTooltip } from "./components/ui/GlobalTooltip";
+import { PanelErrorBoundary } from "./components/ui/PanelErrorBoundary";
+
+const LazySettingsWindow = lazy(() =>
+  import("./components/SettingsWindow").then((m) => ({
+    default: m.SettingsWindow,
+  }))
+);
 
 type WindowRoute = "main" | "settings";
 
@@ -31,7 +37,17 @@ export function App() {
   if (route === "settings") {
     return (
       <>
-        <SettingsWindow />
+        <PanelErrorBoundary panelName="settings">
+          <Suspense
+            fallback={
+              <div className="flex h-screen w-screen items-center justify-center text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                Caricamento impostazioni…
+              </div>
+            }
+          >
+            <LazySettingsWindow />
+          </Suspense>
+        </PanelErrorBoundary>
         <GlobalTooltip />
       </>
     );

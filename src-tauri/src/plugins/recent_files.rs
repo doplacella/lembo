@@ -529,3 +529,79 @@ pub fn open_windows_recent_folder() {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_little_endian_integers_with_bounds_check() {
+        let buf = [0x34, 0x12, 0x78, 0x56];
+        assert_eq!(read_u16_le(&buf, 0), Some(0x1234));
+        assert_eq!(read_u16_le(&buf, 3), None);
+        assert_eq!(read_u32_le(&buf, 0), Some(0x5678_1234));
+        assert_eq!(read_u32_le(&buf, 1), None);
+    }
+
+    #[test]
+    fn reads_null_terminated_utf16_and_ansi_strings() {
+        let utf16: Vec<u8> = "Lembo rest"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        assert_eq!(
+            read_null_terminated_utf16(&utf16, 0).as_deref(),
+            Some("Lembo")
+        );
+        assert_eq!(read_null_terminated_utf16(&utf16, utf16.len()), None);
+        assert_eq!(read_null_terminated_utf16(&[0, 0], 0), None);
+
+        let ansi = b"report.pdf trailing";
+        assert_eq!(
+            read_null_terminated_ansi(ansi, 0).as_deref(),
+            Some("report.pdf")
+        );
+        assert_eq!(read_null_terminated_ansi(b" abc", 0), None);
+        assert_eq!(read_null_terminated_ansi(ansi, ansi.len()), None);
+        // Non-UTF8 fallback keeps single-byte chars
+        assert_eq!(
+            read_null_terminated_ansi(&[0xE9, 0x00], 0).as_deref(),
+            Some("é")
+        );
+    }
+
+    #[test]
+    fn normalizes_paths_lexically() {
+        let p = Path::new("dir/sub/../file.txt");
+        assert_eq!(normalize_path_lexical(p), PathBuf::from("dir/file.txt"));
+        let p2 = Path::new("./a/./b/c/../d");
+        assert_eq!(normalize_path_lexical(p2), PathBuf::from("a/b/d"));
+    }
+
+    #[test]
+    fn classifies_common_extensions_into_types_and_badges() {
+        assert_eq!(classify_extension(""), ("file", "FILE".to_string()));
+        assert_eq!(classify_extension("docx"), ("doc", "DOCX".to_string()));
+        assert_eq!(classify_extension("xlsx"), ("sheet", "XLSX".to_string()));
+        assert_eq!(classify_extension("pptx"), ("slide", "PPTX".to_string()));
+        assert_eq!(classify_extension("pdf"), ("pdf", "PDF".to_string()));
+        assert_eq!(classify_extension("png"), ("image", "PNG".to_string()));
+        assert_eq!(classify_extension("mp3"), ("audio", "MP3".to_string()));
+        assert_eq!(classify_extension("mp4"), ("video", "MP4".to_string()));
+        assert_eq!(classify_extension("zip"), ("archive", "ZIP".to_string()));
+        assert_eq!(classify_extension("rs"), ("code", "RS".to_string()));
+        assert_eq!(classify_extension("xyz"), ("file", "XYZ".to_string()));
+    }
+
+    #[test]
+    fn formats_relative_timestamps_cleanly() {
+        let now = Utc::now().timestamp();
+        assert_eq!(format_relative_timestamp(now), "Adesso");
+        assert_eq!(format_relative_timestamp(now + 120), "Adesso");
+        assert_eq!(format_relative_timestamp(now - 5 * 60), "5m");
+        assert_eq!(format_relative_timestamp(now - 3 * 3600), "3h");
+        assert_eq!(format_relative_timestamp(now - 2 * 86_400), "2g");
+        let older = format_relative_timestamp(now - 30 * 86_400);
+        assert!(older.contains('/') && older.len() == 5);
+    }
+}

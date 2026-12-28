@@ -1,6 +1,4 @@
-use crate::plugins::dropshelf::{
-    open_drop_shelf_item, pick_files_with_dialog, pick_folder_with_dialog,
-};
+use crate::plugins::dropshelf::{pick_files_with_dialog, pick_folder_with_dialog};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -1173,18 +1171,6 @@ pub async fn pick_local_media_folder(app: AppHandle) -> Result<LocalMediaAddResu
 }
 
 #[tauri::command]
-pub async fn add_local_media_paths(
-    paths: Vec<String>,
-    app: AppHandle,
-) -> Result<LocalMediaAddResult, String> {
-    let path_bufs: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-    let app_for_add = app.clone();
-    tokio::task::spawn_blocking(move || add_paths_internal(&app_for_add, &path_bufs))
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
 pub fn remove_local_media_item(
     id: String,
     app: AppHandle,
@@ -1303,14 +1289,6 @@ pub async fn get_local_media_stream_info(
         base_url: format!("http://127.0.0.1:{port}"),
         token,
     })
-}
-
-#[tauri::command]
-pub fn open_local_media_external(file_path: String) {
-    let p = Path::new(&file_path);
-    if p.is_file() {
-        open_drop_shelf_item(file_path);
-    }
 }
 
 #[cfg(test)]

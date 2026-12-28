@@ -20,7 +20,7 @@
 - **Nome binario interno:** `win-dynamic-island.exe` (mantenuto per compatibilità con `Cargo.toml`, `AppxManifest.xml`, `build-msix.ps1`, `.vscode/launch.json` e `profile-idle.ps1`).
 - **Stack:** Tauri 2 (`tauri 2.13.1`), Rust (edition 2021, `tokio` senza feature `"fs"`, `windows 0.58.0` con `"ApplicationModel"`, `base64 = "0.22"`), React 19, TypeScript `~5.7.2`, Vite 6, Tailwind CSS v4, `motion 12`, `hls.js 1.5.17`. `tauri-plugin-updater` e `@tauri-apps/plugin-updater` rimossi in `v217`.
 - **Moduli widget (`18`):** `dashboard`, `spotlight`, `translator`, `news`, `media`, `volume`, `meetings`, `calendar`, `drive`, `clipboard`, `filetools`, `whatsapp`, `screenshot`, `notes`, `weather`, `quickactions`, `sysmon`, `support` (`enabled: false` per default).
-- **Metriche attese (`v218 / 0.77.3.0`):** `179` comandi Rust univoci in `generate_handler!`, `166` `#[test]`/`#[tokio::test]` Rust, `136` test unitari frontend (`tests/*.test.mjs`).
+- **Metriche attese (`v218 / 0.77.3.0`):** `177` comandi Rust univoci in `generate_handler!`, `177` `#[test]`/`#[tokio::test]` Rust, `136` test unitari frontend (`tests/*.test.mjs`).
 - **Convenzioni patch:**
   - Elencare esplicitamente file nuovi, file sostituiti, file da rimuovere e file non toccati.
   - Non sovrascrivere `.git`, `.env`, `node_modules`, `src-tauri/target`.
@@ -48,10 +48,10 @@
 2. **Pulizie / asset opzionali:**
    - Rigenerare `docs/screenshots/02-media.jpg` (ed eventualmente gli originali `1920×1080` degli altri 3 `.jpg`), valutare testo inglese nel mockup `Laptop.png`, verificare scheda `en-US` su Partner Center, aggiungere `cache: 'npm'` in `.github/workflows/build-lembo.yml`.
 3. **Backlog tecnico (`0.78+` / `1.0.0.0`):**
-   - Localizzazione UI (`i18n` IT/EN) e code-splitting frontend (`SettingsWindow` con `React.lazy` + `Suspense`).
-   - Test unitari Rust sui `6` moduli scoperti (`plugins/recent_files.rs`, `plugins/filetools/images.rs`, `vibrancy.rs`, `tray.rs`, `plugins/google/gmail.rs`, `http_client.rs`).
+   - Localizzazione UI (`i18n` IT/EN) e `manualChunks` opzionale in `vite.config.ts` (code-splitting `SettingsWindow` già applicato in `src/App.tsx`).
+   - Test unitari Rust residui solo sui `3` wrapper infrastrutturali (`vibrancy.rs`, `tray.rs`, `http_client.rs`).
    - Refactoring moduli `> 1.000` righe (`webradio.rs`, `DynamicIsland.tsx`, `useWebRadio.ts`, `acrylic.rs`, `smtc.rs`, `lib.rs`, `local_media.rs`, `SettingsWindow.tsx`, ecc.).
-   - Micro-residui: comandi `add_local_media_paths` / `open_local_media_external` non usati dal FE, `is_multiple_of` in `smtc.rs:1106`, eventuale rinomina `win-dynamic-island.exe` → `lembo.exe`.
+   - Micro-residui: eventuale rinomina `win-dynamic-island.exe` → `lembo.exe` (comandi orfani `add_local_media_paths` / `open_local_media_external` già rimossi; `is_multiple_of` in `smtc.rs:1106` mantenuto per compatibilità `clippy` Rust 1.87+).
    - Feature opzionali: mini-waveform reale in `UltraMediaPill`, barra progresso bordo inferiore notch, *blur-crossfade* titolo/artista Media, anteprima temporale hover `WavyProgressBar`, vista estesa Calendario `⤢` / Reminders, *File Basket*, *Color Picker*, monitor download `.crdownload`/`.part`, registrazione schermo/GIF, teleprompter, modalità monitor attivo.
 
 ## 4. Troubleshooting e comandi rapidi (PowerShell)

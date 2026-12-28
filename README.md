@@ -61,7 +61,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
-Il workflow `.github/workflows/build-lembo.yml` esegue `typecheck`, test unitari frontend (`tests/`, 136 test) e Rust (`#[cfg(test)]`, 166 test; `179` comandi univoci in `generate_handler!`), controllo di formattazione `cargo fmt --check` (bloccante), analisi `clippy --all-targets -- -D warnings` (bloccante) e build release Windows su push e pull request verso `main`.
+Il workflow `.github/workflows/build-lembo.yml` esegue `typecheck`, test unitari frontend (`tests/`, 136 test) e Rust (`#[cfg(test)]`, 177 test; `177` comandi univoci in `generate_handler!`), controllo di formattazione `cargo fmt --check` (bloccante), analisi `clippy --all-targets -- -D warnings` (bloccante) e build release Windows su push e pull request verso `main`.
 
 ### Lockfile e build riproducibili (`npm ci` + `cargo --locked`)
 Quando `package-lock.json` e `src-tauri/Cargo.lock` sono committati nel repository, il workflow abilita automaticamente `npm ci`, `cargo fetch --locked`, `cargo test --locked` e `cargo clippy --locked`. Se mancano, emette un avviso, esegue il fallback e carica l'artifact **`lembo-lockfiles`** con i file generati su `windows-latest`.
@@ -76,6 +76,7 @@ git commit -m "chore(ci): commit lockfiles for reproducible builds"
 ### Architettura modulare principale
 - **`src/utils/notchGeometry.ts`:** generatore puro della silhouette **S-Curve continua** condiviso tra barra principale, pillola extra-compatta, anteprima Impostazioni e specchiato in `src-tauri/src/acrylic.rs`.
 - **`src/hooks/useBarDragReorder.ts`:** trascinamento orizzontale e riordino persistente delle icone nella barra principale.
+- **`src/App.tsx`:** code-splitting tramite `React.lazy` + `Suspense` (protetto da `PanelErrorBoundary`) per `SettingsWindow`, così la barra principale non carica il bundle delle Impostazioni all'avvio.
 - **`src/components/ui/`:** componenti UI riutilizzabili (`EtchedDivider.tsx`, `GlobalTooltip.tsx`, `PanelErrorBoundary.tsx`, `GlassSelect.tsx`, `GlassSlider.tsx`).
 - **`src/data/guideChapters.ts`:** capitoli guida condivisi tra *Impostazioni → Guida* (`GuideSection.tsx`) e il widget *Feedback e Supporto*.
 - **`src/components/island/`:** sotto-componenti estratti da `DynamicIsland.tsx` (`constants.ts`, `NotchBackdropSvg.tsx`, `IslandOverflowDrawer.tsx`, `IslandExpandedPanel.tsx`, `SystemHudStrip.tsx`, `UltraCompactPills.tsx`, `UltraCompactPill.tsx`).
