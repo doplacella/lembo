@@ -263,7 +263,7 @@ export const DashboardSettingsSection: React.FC<{
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="space-y-1.5 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
             <div className="text-[11px] font-bold">Profilo Lavoro</div>
             <div className="flex items-center gap-2">

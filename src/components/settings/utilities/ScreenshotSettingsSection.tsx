@@ -96,7 +96,7 @@ export const ScreenshotSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
         )}
 
         <EtchedDivider />
-        <div className="grid grid-cols-1 gap-4 pt-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 pt-3 md:grid-cols-2">
           <div>
             <div className="mb-1.5 text-xs font-semibold">
               Screenshot nella raccolta CD

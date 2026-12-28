@@ -141,7 +141,7 @@ export const QuickActionsSettingsSection: React.FC<{ ctx: SettingsSectionsContex
           <div className="text-xs font-semibold">
             Tile visibili nel pannello Azioni Rapide
           </div>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4">
             {(
               [
                 { id: "bluetooth", label: "Bluetooth" },

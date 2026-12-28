@@ -35,7 +35,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       </div>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] sm:items-stretch">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] md:items-stretch">
           <div>
             <div className="mb-1.5 text-xs font-semibold">
               Modalità predefinita nuovo elemento
@@ -64,7 +64,7 @@ export const FocusSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
             </div>
           </div>
 
-          <EtchedDivider orientation="vertical" className="hidden sm:block" />
+          <EtchedDivider orientation="vertical" className="hidden md:block" />
 
           <div className="flex items-center justify-between">
             <div>

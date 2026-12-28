@@ -122,7 +122,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
 
         {/* Specifiche tecniche */}
         <EtchedDivider />
-        <div className="grid grid-cols-1 gap-2 pt-1 text-center sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 pt-1 text-center md:grid-cols-3">
           <div className="rounded-xl bg-zinc-50 px-2.5 py-2 dark:bg-zinc-950/70">
             <div className="text-[10px] font-bold uppercase tracking-wider opacity-55">
               Core & Runtime

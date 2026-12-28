@@ -67,7 +67,7 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
               </div>
 
               <EtchedDivider />
-              <div className="grid grid-cols-1 gap-3 pt-3.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 pt-3.5 md:grid-cols-2">
                 <div>
                   <div className="mb-1.5 text-xs font-semibold">
                     Stile evidenziazione Karaoke
@@ -375,25 +375,25 @@ export const MediaProductivitySettings: React.FC<{ ctx: SettingsSectionsContext 
                 <div className="mb-2 text-xs font-semibold">
                   Test avvio rapido piattaforme
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                   <button
                     type="button"
                     onClick={() => launchMeetingPlatform("zoom")}
-                    className="rounded-xl border wdi-accent-tile border py-2 text-xs font-semibold transition cursor-pointer"
+                    className="rounded-xl border wdi-accent-tile py-2 text-xs font-semibold transition cursor-pointer"
                   >
                     Apri Zoom
                   </button>
                   <button
                     type="button"
                     onClick={() => launchMeetingPlatform("meet")}
-                    className="rounded-xl border wdi-accent-tile border py-2 text-xs font-semibold transition cursor-pointer"
+                    className="rounded-xl border wdi-accent-tile py-2 text-xs font-semibold transition cursor-pointer"
                   >
                     Nuovo Google Meet
                   </button>
                   <button
                     type="button"
                     onClick={() => launchMeetingPlatform("teams")}
-                    className="rounded-xl border wdi-accent-tile border py-2 text-xs font-semibold transition cursor-pointer"
+                    className="rounded-xl border wdi-accent-tile py-2 text-xs font-semibold transition cursor-pointer"
                   >
                     Apri Teams
                   </button>
