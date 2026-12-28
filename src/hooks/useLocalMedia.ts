@@ -513,7 +513,7 @@ export function useLocalMedia(options?: {
       if (audio && !audio.paused) {
         setPositionMs(Math.round((audio.currentTime || 0) * 1000));
       }
-    }, 120);
+    }, 250);
     return () => window.clearInterval(timer);
   }, [tickActive, isPlaying]);
 

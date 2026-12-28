@@ -361,7 +361,7 @@ const DynamicIslandActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     seekToMs,
     retryLyrics,
   } = useSmtcMedia({
-    positionTickMs: activePlugin === "media" ? 100 : 0,
+    positionTickMs: activePlugin === "media" ? 250 : 0,
     skipApps: true,
   });
   const { sysmon, cpuHistory, ramHistory, killError, terminateProcess } = useSysMon();

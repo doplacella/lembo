@@ -550,6 +550,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
         }
       }}
       onKeyDown={onKeyDown}
+      style={{ contain: "layout style" }}
       className={`relative flex h-5 w-full select-none items-center outline-none touch-none ${
         canInteract ? "cursor-pointer" : ""
       } ${isBuffering && isIndeterminate ? "animate-pulse" : ""}`}
@@ -576,6 +577,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
           width={width}
           height={SVG_HEIGHT}
           viewBox={`0 0 ${width} ${SVG_HEIGHT}`}
+          style={{ transform: "translateZ(0)" }}
           className="h-5 w-full overflow-visible"
         >
           {/* Traccia inattiva lineare (destra) */}

@@ -741,12 +741,18 @@ html.no-animations .wdi-mini-wave-b {
   background-color: var(--wdi-accent-surface-strong);
 }
 
-/* Tema "Vetro Liquido" (Livello 1): capsule traslucide, menisco e bordo speculare */
+/* Tema "Vetro Liquido" (Livello 1): capsule traslucide, menisco e bordo speculare.
+ * Nessun backdrop-filter ridondante su .wdi-accent-card: lo sfondo è già sfocato da
+ * DirectComposition (HostBackdropBrush); il doppio blur portava WV2:GPU al 7% / +140 MB WS. */
 .wdi-surface-liquid.wdi-surface-dark .wdi-accent-card {
   background-color: rgba(15, 23, 42, calc(0.08 + var(--wdi-bar-fill-opacity, 1) * 0.36));
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(56, 189, 248, 0.04) 100%
+  );
   border-color: rgba(224, 242, 254, 0.22);
-  backdrop-filter: blur(calc(2px + var(--wdi-bar-fill-opacity, 1) * 8px)) saturate(135%);
-  -webkit-backdrop-filter: blur(calc(2px + var(--wdi-bar-fill-opacity, 1) * 8px)) saturate(135%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 0 rgba(129, 140, 248, 0.14),
@@ -755,9 +761,13 @@ html.no-animations .wdi-mini-wave-b {
 
 .wdi-surface-liquid.wdi-surface-light .wdi-accent-card {
   background-color: rgba(255, 255, 255, calc(0.12 + var(--wdi-bar-fill-opacity, 1) * 0.44));
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(14, 165, 233, 0.06) 100%
+  );
   border-color: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(calc(2px + var(--wdi-bar-fill-opacity, 1) * 8px)) saturate(135%);
-  -webkit-backdrop-filter: blur(calc(2px + var(--wdi-bar-fill-opacity, 1) * 8px)) saturate(135%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
     inset 0 -1px 0 rgba(14, 165, 233, 0.14),
