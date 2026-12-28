@@ -1732,7 +1732,7 @@ dependencies = [
 
 [[package]]
 name = "lembo"
-version = "0.77.3"
+version = "0.77.4"
 dependencies = [
  "base64 0.22.1",
  "chrono",
