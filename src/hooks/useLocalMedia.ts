@@ -202,6 +202,12 @@ export function useLocalMedia(options?: {
           pendingAutoplayRef.current = false;
           onBeforeStartRef.current?.();
           audio.play().catch((err) => {
+            if (
+              !loadedTrackIdRef.current ||
+              (err instanceof DOMException && err.name === "AbortError")
+            ) {
+              return;
+            }
             setIsPlaying(false);
             setErrorMsg(
               `Riproduzione non avviata (${err instanceof Error ? err.message : String(err)})`
@@ -328,6 +334,12 @@ export function useLocalMedia(options?: {
         pendingAutoplayRef.current = false;
         onBeforeStartRef.current?.();
         audio.play().catch((err) => {
+          if (
+            !loadedTrackIdRef.current ||
+            (err instanceof DOMException && err.name === "AbortError")
+          ) {
+            return;
+          }
           setIsPlaying(false);
           setErrorMsg(
             `Riproduzione non avviata (${err instanceof Error ? err.message : String(err)})`
@@ -375,7 +387,14 @@ export function useLocalMedia(options?: {
     };
 
     const handleError = () => {
-      if (!audio.src) return;
+      if (
+        !loadedTrackIdRef.current ||
+        !audio.getAttribute("src") ||
+        !audio.error ||
+        audio.error.code === MediaError.MEDIA_ERR_ABORTED
+      ) {
+        return;
+      }
       pendingAutoplayRef.current = false;
       setIsPlaying(false);
       setErrorMsg("Formato audio non supportato dal player interno.");
@@ -408,8 +427,10 @@ export function useLocalMedia(options?: {
       audio.removeEventListener("seeked", handleSeeked);
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("error", handleError);
+      loadedTrackIdRef.current = null;
       audio.pause();
-      audio.src = "";
+      audio.removeAttribute("src");
+      audio.load();
       audioRef.current = null;
     };
   }, [persistPrefs]);
@@ -446,17 +467,20 @@ export function useLocalMedia(options?: {
       setState(next);
       const curLoaded = loadedTrackIdRef.current;
       if (curLoaded && !next.items.some((it) => it.id === curLoaded)) {
+        loadedTrackIdRef.current = null;
         const audio = audioRef.current;
         if (audio) {
           audio.pause();
-          audio.src = "";
+          audio.removeAttribute("src");
+          audio.load();
         }
-        loadedTrackIdRef.current = null;
         setLoadedTrackId(null);
+        pendingSeekMsRef.current = null;
         pendingAutoplayRef.current = false;
         setIsPlaying(false);
         setPositionMs(0);
         setDurationMs(0);
+        setErrorMsg(null);
       }
     }).then((fn) => {
       unlistenUpdate = fn;
@@ -716,7 +740,7 @@ export function useLocalMedia(options?: {
       audio.pause();
       return;
     }
-    if (loadedTrackIdRef.current !== track.id || !audio.src) {
+    if (loadedTrackIdRef.current !== track.id || !audio.getAttribute("src")) {
       void loadTrackIntoAudio(track, {
         autoplay: true,
         startPosMs: positionMsRef.current || stateRef.current.lastPositionMs || 0,
@@ -726,6 +750,12 @@ export function useLocalMedia(options?: {
     onBeforeStartRef.current?.();
     setErrorMsg(null);
     audio.play().catch((err) => {
+      if (
+        !loadedTrackIdRef.current ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        return;
+      }
       setIsPlaying(false);
       setErrorMsg(
         `Riproduzione non avviata (${err instanceof Error ? err.message : String(err)})`
@@ -839,13 +869,15 @@ export function useLocalMedia(options?: {
   }, []);
 
   const clearPlaylist = useCallback(() => {
+    loadedTrackIdRef.current = null;
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
-      audio.src = "";
+      audio.removeAttribute("src");
+      audio.load();
     }
-    loadedTrackIdRef.current = null;
     setLoadedTrackId(null);
+    pendingSeekMsRef.current = null;
     lyricsReqIdRef.current += 1;
     lyricsLookupMetaRef.current = null;
     manualLyricsRef.current = {};
