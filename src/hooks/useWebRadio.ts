@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Hls from "hls.js";
+import type Hls from "hls.js";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { isHlsStreamUrl } from "../components/plugins/media/mediaUtils";
@@ -108,6 +108,23 @@ function isPlainHttpStreamUrl(url: string): boolean {
   return /^http:\/\//i.test(clean) && !isLoopbackUrl(clean);
 }
 
+type HlsConstructor = typeof Hls;
+
+let hlsModulePromise: Promise<HlsConstructor> | null = null;
+
+function loadHlsConstructor(): Promise<HlsConstructor> {
+  if (!hlsModulePromise) {
+    hlsModulePromise = import("hls.js")
+      .then((mod) => mod.default)
+      .catch((err) => {
+        // Consente un nuovo tentativo successivo se il caricamento del chunk fallisce
+        hlsModulePromise = null;
+        throw err;
+      });
+  }
+  return hlsModulePromise;
+}
+
 const EMPTY_RADIO_LYRICS: LyricsPayload = {
   trackKey: "",
   status: "idle",
@@ -149,6 +166,7 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCleanupRef = useRef<(() => void) | null>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const hlsLoadingRef = useRef<boolean>(false);
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
   const didAutoSyncIconsRef = useRef(false);
@@ -555,7 +573,7 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
       });
       if (activeStationIdRef.current !== info.stationId) return;
       if (currentAttemptUrlRef.current !== info.rawUrl) return;
-      if (hlsRef.current) return;
+      if (hlsRef.current || hlsLoadingRef.current) return;
       startHlsOnUrlRef.current(
         info.stationId,
         info.rawUrl,
@@ -735,6 +753,7 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
   }, [enableAudio, isPlaying, metadataPanelActive, radioLyrics.lines.length, radioLyrics.trackKey]);
 
   const destroyHls = useCallback(() => {
+    hlsLoadingRef.current = false;
     if (hlsRef.current) {
       try {
         hlsRef.current.destroy();
@@ -1031,7 +1050,7 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
     const handleError = () => {
       if (audioRef.current !== audio) return;
       // Quando è attivo hls.js o MSE/WebAudio gli errori vengono gestiti dal rispettivo motore
-      if (hlsRef.current || mseActiveRef.current || webAudioActiveRef.current) return;
+      if (hlsRef.current || hlsLoadingRef.current || mseActiveRef.current || webAudioActiveRef.current) return;
       const srcAttr = audio.getAttribute("src") ?? "";
       if (!srcAttr) return;
       if (srcAttr !== activePlaybackUrlRef.current) return;
@@ -1122,6 +1141,7 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
       isFinitePlaybackRef.current &&
       Boolean(audioRef.current) &&
       !hlsRef.current &&
+      !hlsLoadingRef.current &&
       !mseActiveRef.current &&
       !webAudioActiveRef.current &&
       Boolean(activePlaybackUrlRef.current) &&
@@ -1211,73 +1231,103 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
         });
       };
 
-      if (Hls.isSupported()) {
-        // enableWorker: false e lowLatencyMode: false evitano blocchi su WebView2 con stream radio AAC/MP3
-        const hls = new Hls({
-          enableWorker: false,
-          lowLatencyMode: false,
-          backBufferLength: 30,
-        });
-        let recoveredMediaOnce = false;
-        let recoveredNetworkOnce = false;
-        hlsRef.current = hls;
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      hlsLoadingRef.current = true;
+      void loadHlsConstructor()
+        .then((HlsCtor) => {
           if (
             token !== attemptTokenRef.current ||
             seq !== playbackSeqRef.current ||
-            hlsRef.current !== hls
+            audioRef.current !== audio
           ) {
             return;
           }
-          triggerPlay();
-        });
-        hls.on(Hls.Events.ERROR, (_evt, data) => {
+          hlsLoadingRef.current = false;
+
+          if (HlsCtor.isSupported()) {
+            // enableWorker: false e lowLatencyMode: false evitano blocchi su WebView2 con stream radio AAC/MP3
+            const hls = new HlsCtor({
+              enableWorker: false,
+              lowLatencyMode: false,
+              backBufferLength: 30,
+            });
+            let recoveredMediaOnce = false;
+            let recoveredNetworkOnce = false;
+            hlsRef.current = hls;
+            hls.on(HlsCtor.Events.MANIFEST_PARSED, () => {
+              if (
+                token !== attemptTokenRef.current ||
+                seq !== playbackSeqRef.current ||
+                hlsRef.current !== hls
+              ) {
+                return;
+              }
+              triggerPlay();
+            });
+            hls.on(HlsCtor.Events.ERROR, (_evt, data) => {
+              if (
+                token !== attemptTokenRef.current ||
+                seq !== playbackSeqRef.current ||
+                hlsRef.current !== hls
+              ) {
+                return;
+              }
+              if (data.fatal) {
+                if (data.type === HlsCtor.ErrorTypes.NETWORK_ERROR && !recoveredNetworkOnce) {
+                  recoveredNetworkOnce = true;
+                  try {
+                    hls.startLoad();
+                    return;
+                  } catch {
+                    // Fallback standard al prossimo tentativo
+                  }
+                }
+                if (data.type === HlsCtor.ErrorTypes.MEDIA_ERROR && !recoveredMediaOnce) {
+                  recoveredMediaOnce = true;
+                  try {
+                    hls.recoverMediaError();
+                    return;
+                  } catch {
+                    // Fallback standard al prossimo tentativo
+                  }
+                }
+                const httpCode = data.response?.code;
+                const detail = data.details ? String(data.details) : String(data.type);
+                lastFailureDetailRef.current = httpCode
+                  ? `HLS HTTP ${httpCode} (${detail})`
+                  : `HLS ${detail}`;
+                onAttemptFailureRef.current(rawUrl, seq);
+              }
+            });
+            hls.loadSource(hlsUrl);
+            hls.attachMedia(audio);
+            return;
+          }
+
+          if (audio.canPlayType("application/vnd.apple.mpegurl")) {
+            audio.src = hlsUrl;
+            triggerPlay();
+            return;
+          }
+
+          onAttemptFailureRef.current(rawUrl, seq);
+        })
+        .catch((err: unknown) => {
           if (
             token !== attemptTokenRef.current ||
             seq !== playbackSeqRef.current ||
-            hlsRef.current !== hls
+            audioRef.current !== audio
           ) {
             return;
           }
-          if (data.fatal) {
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && !recoveredNetworkOnce) {
-              recoveredNetworkOnce = true;
-              try {
-                hls.startLoad();
-                return;
-              } catch {
-                // Fallback standard al prossimo tentativo
-              }
-            }
-            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recoveredMediaOnce) {
-              recoveredMediaOnce = true;
-              try {
-                hls.recoverMediaError();
-                return;
-              } catch {
-                // Fallback standard al prossimo tentativo
-              }
-            }
-            const httpCode = data.response?.code;
-            const detail = data.details ? String(data.details) : String(data.type);
-            lastFailureDetailRef.current = httpCode
-              ? `HLS HTTP ${httpCode} (${detail})`
-              : `HLS ${detail}`;
-            onAttemptFailureRef.current(rawUrl, seq);
+          hlsLoadingRef.current = false;
+          if (audio.canPlayType("application/vnd.apple.mpegurl")) {
+            audio.src = hlsUrl;
+            triggerPlay();
+            return;
           }
+          lastFailureDetailRef.current = `HLS load: ${describePlayError(err)}`;
+          onAttemptFailureRef.current(rawUrl, seq);
         });
-        hls.loadSource(hlsUrl);
-        hls.attachMedia(audio);
-        return;
-      }
-
-      if (audio.canPlayType("application/vnd.apple.mpegurl")) {
-        audio.src = hlsUrl;
-        triggerPlay();
-        return;
-      }
-
-      onAttemptFailureRef.current(rawUrl, seq);
     },
     [clearConnectTimer, ensureAudioElement, teardownAudioInstance]
   );
@@ -2295,7 +2345,7 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
 
     // Se il proxy ha appena rilevato un redirect HLS per questo URL, passa subito a hls.js
     const knownRedirect = hlsRedirectUrlsRef.current.get(lowFailed);
-    if (knownRedirect && !hlsRef.current) {
+    if (knownRedirect && !hlsRef.current && !hlsLoadingRef.current) {
       startHlsOnUrlRef.current(
         activeId,
         failedUrl,
