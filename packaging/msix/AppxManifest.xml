@@ -28,7 +28,7 @@
   <Applications>
     <Application
       Id="Lembo"
-      Executable="win-dynamic-island.exe"
+      Executable="lembo.exe"
       EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="Lembo"
@@ -54,7 +54,7 @@
       <Extensions>
         <desktop:Extension
           Category="windows.startupTask"
-          Executable="win-dynamic-island.exe"
+          Executable="lembo.exe"
           EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask
             TaskId="LemboStartupTask"

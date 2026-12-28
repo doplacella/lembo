@@ -1,6 +1,6 @@
 # Pacchetto MSIX per Microsoft Store — Lembo
 
-Questa cartella contiene tutto il necessario per impacchettare **Lembo** (`win-dynamic-island.exe`) come pacchetto **MSIX (`x64`)** da caricare su **Microsoft Partner Center**, dove **Microsoft firma gratuitamente il pacchetto** durante la certificazione (nessun certificato Authenticode richiesto).
+Questa cartella contiene tutto il necessario per impacchettare **Lembo** (`lembo.exe`) come pacchetto **MSIX (`x64`)** da caricare su **Microsoft Partner Center**, dove **Microsoft firma gratuitamente il pacchetto** durante la certificazione (nessun certificato Authenticode richiesto).
 
 ## 1. Dati da recuperare su Microsoft Partner Center
 

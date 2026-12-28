@@ -12,9 +12,9 @@ $gpuInfo = @(Get-CimInstance Win32_VideoController |
 $gpuInfo | Format-Table -AutoSize
 $hzTag = ($gpuInfo | ForEach-Object { "$($_.CurrentRefreshRate)Hz" }) -join "+"
 
-$rootProcs = @(Get-Process -Name "win-dynamic-island" -ErrorAction SilentlyContinue)
+$rootProcs = @(Get-Process -Name "lembo" -ErrorAction SilentlyContinue)
 if ($rootProcs.Count -eq 0) {
-  Write-Host "ERRORE: win-dynamic-island.exe non in esecuzione." -ForegroundColor Red
+  Write-Host "ERRORE: lembo.exe non in esecuzione." -ForegroundColor Red
   exit 1
 }
 
@@ -37,7 +37,7 @@ while ($queue.Count -gt 0) {
 }
 
 function Get-WdiRole([int]$ProcId, [string]$ProcName, [hashtable]$Map) {
-  if ($ProcName -eq "win-dynamic-island") { return "RustHost" }
+  if ($ProcName -eq "lembo") { return "RustHost" }
   $cmd = if ($Map.ContainsKey($ProcId)) { [string]$Map[$ProcId].CommandLine } else { "" }
   if ($cmd -match '--type=gpu-process') { return "WV2:GPU" }
   if ($cmd -match '--type=renderer')    { return "WV2:Renderer" }

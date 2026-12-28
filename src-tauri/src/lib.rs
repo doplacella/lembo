@@ -1249,7 +1249,7 @@ impl Drop for SingleInstanceGuard {
     }
 }
 
-/// Impedisce l'avvio di istanze duplicate sovrapposte di `win-dynamic-island.exe`.
+/// Impedisce l'avvio di istanze duplicate sovrapposte di `lembo.exe`.
 fn acquire_single_instance_guard() -> Option<SingleInstanceGuard> {
     unsafe {
         match CreateMutexW(None, false, w!("Local\\WinDynamicIsland_SingleInstance_v1")) {

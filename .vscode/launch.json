@@ -5,7 +5,7 @@
       "name": "Debug Tauri Rust (Windows MSVC)",
       "type": "cppvsdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/src-tauri/target/debug/win-dynamic-island.exe",
+      "program": "${workspaceFolder}/src-tauri/target/debug/lembo.exe",
       "args": [],
       "cwd": "${workspaceFolder}/src-tauri",
       "preLaunchTask": "cargo: build debug",

@@ -83,7 +83,7 @@ if ($Build) {
   }
 }
 
-$exePath = Join-Path $repoRoot "src-tauri\target\release\win-dynamic-island.exe"
+$exePath = Join-Path $repoRoot "src-tauri\target\release\lembo.exe"
 if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
   throw "Eseguibile release non trovato: $exePath. Esegui prima 'npm run tauri build -- --no-bundle' oppure rilancia con -Build."
 }
@@ -136,7 +136,7 @@ if ($makePri -and (Test-Path -LiteralPath $priConfig)) {
   }
 }
 
-Copy-Item -LiteralPath $exePath -Destination (Join-Path $stageDir "win-dynamic-island.exe") -Force
+Copy-Item -LiteralPath $exePath -Destination (Join-Path $stageDir "lembo.exe") -Force
 $relDir = Split-Path -Parent $exePath
 $dlls = Get-ChildItem -LiteralPath $relDir -Filter "*.dll" -File -ErrorAction SilentlyContinue
 foreach ($dll in $dlls) {
