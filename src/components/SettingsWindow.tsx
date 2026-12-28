@@ -118,6 +118,8 @@ import {
   resolveInitialSettingsSection,
   writeHideGoogleAvatar,
 } from "./settings/settingsWindowHelpers";
+import { LOCALE_CHANGE_EVENT } from "../i18n/i18nCore";
+import { translatePluginLabel, useI18n } from "../i18n";
 import { SettingsSidebar } from "./settings/SettingsSidebar";
 import type { SettingsSectionsContext } from "./settings/context";
 import { BarSettingsSection } from "./settings/BarSettingsSection";
@@ -132,6 +134,7 @@ import { TelemetrySettingsSection } from "./settings/TelemetrySettingsSection";
 import { GoogleAccountModal } from "./settings/GoogleAccountModal";
 
 export const SettingsWindow: React.FC = () => {
+  const { t } = useI18n();
   const [activeSection, setActiveSection] = useState<SettingsSection>(
     resolveInitialSettingsSection
   );
@@ -288,6 +291,10 @@ export const SettingsWindow: React.FC = () => {
   useEffect(() => {
     setProfileImgFailed(false);
   }, [google.pictureUrl]);
+
+  useEffect(() => {
+    document.title = t("settings.windowTitle");
+  }, [t]);
   const { shelf: dropShelf, clearShelf: clearDropShelf } = useDropShelf();
   const {
     meetings,
@@ -570,9 +577,9 @@ export const SettingsWindow: React.FC = () => {
         hideInFullscreen: settings.hideInFullscreen,
         globalHotkeysEnabled: settings.globalHotkeysEnabled,
       });
-      setBackupStatus("Backup impostazioni esportato.");
+      setBackupStatus(t("settings.backup.exported"));
     } catch (err) {
-      setBackupStatus(`Errore esportazione: ${String(err)}`);
+      setBackupStatus(t("settings.backup.exportError", { error: String(err) }));
     }
   };
 
@@ -584,7 +591,7 @@ export const SettingsWindow: React.FC = () => {
       const text = await file.text();
       const parsed: unknown = JSON.parse(text);
       if (!isValidSettingsBackupPayload(parsed)) {
-        setBackupStatus("File di backup non valido.");
+        setBackupStatus(t("settings.backup.invalid"));
         return;
       }
       applyBackupLocalStorage(parsed.localStorage);
@@ -673,9 +680,10 @@ export const SettingsWindow: React.FC = () => {
       }
 
       savePrefJson("wdi_backup_restored", Date.now());
-      setBackupStatus("Impostazioni ripristinate con successo!");
+      window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
+      setBackupStatus(t("settings.backup.restored"));
     } catch (err) {
-      setBackupStatus(`Errore importazione: ${String(err)}`);
+      setBackupStatus(t("settings.backup.importError", { error: String(err) }));
     }
   };
 
@@ -850,6 +858,9 @@ export const SettingsWindow: React.FC = () => {
   const selectedPluginObj = !isSystemSection(activeSection)
     ? plugins.find((p) => p.id === activeSection) ?? null
     : null;
+  const selectedPluginLabel = selectedPluginObj
+    ? translatePluginLabel(selectedPluginObj.id, selectedPluginObj.label, t)
+    : "";
 
   const activeWidgetsCount = plugins.filter((p) => p.enabled).length;
 
@@ -1049,12 +1060,12 @@ export const SettingsWindow: React.FC = () => {
               className="mb-3 h-7 w-7 opacity-45"
             />
             <h2 className="text-sm font-bold opacity-80">
-              {selectedPluginObj.label} disattivato
+              {t("settings.widget.disabledTitle", { label: selectedPluginLabel })}
             </h2>
             <p className="mt-1 max-w-sm text-xs opacity-60">
-              Attiva la levetta accanto a{" "}
-              <span className="font-semibold">{selectedPluginObj.label}</span>{" "}
-              nella barra laterale per mostrare l'icona e accedere alle impostazioni.
+              {t("settings.widget.disabledHintBefore")}
+              <span className="font-semibold">{selectedPluginLabel}</span>
+              {t("settings.widget.disabledHintAfter")}
             </p>
           </div>
         ) : (

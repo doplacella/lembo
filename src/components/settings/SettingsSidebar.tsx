@@ -8,6 +8,11 @@ import type {
 import { AppBrandIcon } from "../AppBrandIcon";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import {
+  translateGroupTitle,
+  translatePluginLabel,
+  useI18n,
+} from "../../i18n";
+import {
   GoogleBrandIcon,
   SettingsSection,
   SidebarStaticPluginIcon,
@@ -45,6 +50,8 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
   handleSelectSection,
   togglePlugin,
 }) => {
+  const { localePref, setLocalePref, t } = useI18n();
+
   const renderSidebarSystemItem = (
     id: SystemSectionId,
     label: string,
@@ -82,7 +89,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
             <AppBrandIcon className="h-8 w-8 shrink-0" />
             <div>
               <div className="text-xs font-bold leading-tight">Lembo</div>
-              <div className="text-[11px] opacity-60">Impostazioni</div>
+              <div className="text-[11px] opacity-60">{t("settings.subtitle")}</div>
             </div>
           </div>
 
@@ -109,12 +116,14 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
               }}
               title={
                 google.authenticated
-                  ? `Accesso eseguito${
-                      google.email ? ` (${google.email})` : ""
-                    } · Clicca per gestire o disconnettere`
+                  ? t("settings.google.signedInTooltip", {
+                      email: google.email ? ` (${google.email})` : "",
+                    })
                   : google.lastError
-                  ? `${google.lastError} · Clicca per verificare`
-                  : "Accedi ai servizi Google (Calendar, Drive e Contatti) · Tasto destro per credenziali OAuth2"
+                  ? t("settings.google.errorTooltip", {
+                      error: google.lastError,
+                    })
+                  : t("settings.google.signInTooltip")
               }
               className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold shadow-2xs transition disabled:opacity-60 cursor-pointer ${
                 google.authenticated
@@ -126,11 +135,11 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
             >
               {google.authenticated ? (
                 <>
-                  <span className="truncate">Accesso eseguito</span>
+                  <span className="truncate">{t("settings.google.signedIn")}</span>
                   {google.pictureUrl && !profileImgFailed && !hideGoogleAvatar ? (
                     <img
                       src={google.pictureUrl}
-                      alt={google.displayName ?? google.email ?? "Profilo Google"}
+                      alt={google.displayName ?? google.email ?? t("settings.google.profileAlt")}
                       referrerPolicy="no-referrer"
                       onError={() => setProfileImgFailed(true)}
                       className="h-5 w-5 shrink-0 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/20"
@@ -151,11 +160,11 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
               ) : google.authInProgress ? (
                 <>
                   <span className="wdi-accent-spinner h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-zinc-400" />
-                  <span className="truncate">Attesa browser...</span>
+                  <span className="truncate">{t("settings.google.waitingBrowser")}</span>
                 </>
               ) : (
                 <>
-                  <span className="truncate">Accesso </span>
+                  <span className="truncate">{t("settings.google.signInPrefix")}</span>
                   <GoogleBrandIcon className="h-4 w-4 shrink-0" />
                 </>
               )}
@@ -167,13 +176,13 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                 aria-pressed={hideGoogleAvatar}
                 aria-label={
                   hideGoogleAvatar
-                    ? "Mostra foto profilo Google"
-                    : "Nascondi foto profilo Google"
+                    ? t("settings.google.showAvatar")
+                    : t("settings.google.hideAvatar")
                 }
                 title={
                   hideGoogleAvatar
-                    ? "Mostra foto profilo Google"
-                    : "Nascondi foto profilo Google (modalità privacy)"
+                    ? t("settings.google.showAvatar")
+                    : t("settings.google.hideAvatarTooltip")
                 }
                 className="flex h-9 w-7 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-600 shadow-2xs transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800/90 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white cursor-pointer"
               >
@@ -214,12 +223,12 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
 
           {/* GRUPPO 1: SISTEMA */}
           <div className="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase opacity-50">
-            Sistema
+            {t("settings.groups.system")}
           </div>
           <div className="space-y-0.5">
             {renderSidebarSystemItem(
               "bar",
-              "Barra e Monitor",
+              t("settings.sections.bar"),
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -234,7 +243,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
 
             {renderSidebarSystemItem(
               "pills",
-              "Pillole",
+              t("settings.sections.pills"),
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -251,7 +260,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
 
             {renderSidebarSystemItem(
               "appearance",
-              "Aspetto e Motion",
+              t("settings.sections.appearance"),
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -273,7 +282,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
 
             {renderSidebarSystemItem(
               "automation",
-              "Automazioni e Scorciatoie",
+              t("settings.sections.automation"),
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -291,7 +300,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
 
             {renderSidebarSystemItem(
               "system",
-              "Avvio, Risparmio e Backup",
+              t("settings.sections.system"),
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -314,7 +323,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
 
             {renderSidebarSystemItem(
               "guide",
-              "Guida",
+              t("settings.sections.guide"),
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -332,7 +341,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
 
             {renderSidebarSystemItem(
               "about",
-              "About",
+              t("settings.sections.about"),
               <svg
                 className="h-4 w-4 shrink-0 text-current"
                 fill="none"
@@ -350,13 +359,14 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
           {WIDGET_GROUPS.map((group) => (
             <div key={group.title} className="mt-4">
               <div className="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase opacity-50">
-                {group.title}
+                {translateGroupTitle(group.title, t)}
               </div>
               <div className="space-y-0.5">
                 {group.ids.map((wid) => {
                   const plugin = plugins.find((p) => p.id === wid);
                   if (!plugin) return null;
                   const isSelected = activeSection === plugin.id;
+                  const pluginLabel = translatePluginLabel(plugin.id, plugin.label, t);
                   return (
                     <React.Fragment key={plugin.id}>
                       <div
@@ -383,18 +393,18 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                         >
                           <SidebarStaticPluginIcon id={plugin.id} />
                           <span className="min-w-0 flex-1 truncate">
-                            {plugin.label}
+                            {pluginLabel}
                           </span>
                         </button>
                         <button
                           type="button"
                           role="switch"
                           aria-checked={plugin.enabled}
-                          aria-label={`Attiva o disattiva ${plugin.label}`}
+                          aria-label={t("settings.widget.toggleAria", { label: pluginLabel })}
                           title={
                             plugin.enabled
-                              ? `Disattiva ${plugin.label}`
-                              : `Attiva ${plugin.label}`
+                              ? t("settings.widget.disableTitle", { label: pluginLabel })
+                              : t("settings.widget.enableTitle", { label: pluginLabel })
                           }
                           onClick={(e) => {
                             e.stopPropagation();
@@ -410,7 +420,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                         plugin.id === "media" &&
                         renderSidebarSystemItem(
                           "radio",
-                          "Web Radio",
+                          t("settings.sections.radio"),
                           <svg
                             className="h-4 w-4 shrink-0 text-current"
                             fill="none"
@@ -436,13 +446,38 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
 
         {/* Footer barra laterale */}
         <EtchedDivider className="mt-2" />
-        <div className="pt-2.5">
+        <div className="space-y-2 pt-2.5">
+          <div
+            role="group"
+            aria-label={t("settings.language.label")}
+            title={t("settings.language.title")}
+            className="grid grid-cols-3 gap-1 rounded-xl border border-zinc-200 bg-zinc-100/80 p-0.5 dark:border-zinc-700/80 dark:bg-zinc-800/70"
+          >
+            {(["auto", "it", "en"] as const).map((opt) => {
+              const active = localePref === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setLocalePref(opt)}
+                  className={`rounded-lg py-1 text-[10.5px] font-bold transition cursor-pointer ${
+                    active
+                      ? "bg-white text-zinc-950 shadow-2xs ring-1 ring-black/10 dark:bg-zinc-900 dark:text-white dark:ring-white/15"
+                      : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  }`}
+                >
+                  {t(`settings.language.${opt}`)}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             onClick={() => invoke("quit_app")}
             className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-400 cursor-pointer"
           >
-            <span>Chiudi</span>
+            <span>{t("common.close")}</span>
           </button>
         </div>
       </aside>
