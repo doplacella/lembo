@@ -680,7 +680,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
                     value={presetDraftName}
                     onChange={(e) => setPresetDraftName(e.target.value)}
                     placeholder="Nuovo preset..."
-                    className="w-20 rounded border border-black/10 bg-white/80 px-1.5 py-0.5 text-[10px] outline-none dark:border-white/15 dark:bg-zinc-900"
+                    className="w-20 rounded border border-black/10 bg-white/80 px-1.5 py-0.5 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-900"
                   />
                   <button
                     type="submit"
@@ -884,7 +884,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
               onChange={(e) =>
                 setRenameOpts((o) => ({ ...o, prefix: e.target.value }))
               }
-              className="rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none dark:border-white/15 dark:bg-zinc-900"
+              className="rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-900"
             />
             <input
               type="text"
@@ -893,7 +893,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
               onChange={(e) =>
                 setRenameOpts((o) => ({ ...o, suffix: e.target.value }))
               }
-              className="rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none dark:border-white/15 dark:bg-zinc-900"
+              className="rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-900"
             />
             <input
               type="text"
@@ -902,7 +902,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
               onChange={(e) =>
                 setRenameOpts((o) => ({ ...o, findText: e.target.value }))
               }
-              className="rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none dark:border-white/15 dark:bg-zinc-900"
+              className="rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-900"
             />
             <input
               type="text"
@@ -911,7 +911,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
               onChange={(e) =>
                 setRenameOpts((o) => ({ ...o, replaceText: e.target.value }))
               }
-              className="rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none dark:border-white/15 dark:bg-zinc-900"
+              className="rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-900"
             />
           </div>
 
@@ -1047,7 +1047,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
                 value={pageRange}
                 onChange={(e) => setPageRange(e.target.value)}
                 placeholder="es. 1-3, 5, 7-9"
-                className="w-full rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none dark:border-white/15 dark:bg-zinc-900"
+                className="w-full rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-900"
               />
               <button
                 type="button"
@@ -1098,7 +1098,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
                   onChange={(e) => setArchiveName(e.target.value)}
                   placeholder="Nome archivio (opzionale, es. backup)"
                   aria-label="Nome archivio ZIP"
-                  className="min-w-0 flex-1 bg-transparent text-[10px] outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-[10px] outline-none placeholder:opacity-80"
                 />
                 <span className="shrink-0 text-[10px] font-bold opacity-50">
                   .zip

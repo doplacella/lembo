@@ -366,14 +366,14 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
             value={queryTitle}
             onChange={(e) => setQueryTitle(e.target.value)}
             placeholder="Titolo brano..."
-            className="w-full rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none dark:border-white/15 dark:bg-zinc-950"
+            className="w-full rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-950"
           />
           <input
             type="text"
             value={queryArtist}
             onChange={(e) => setQueryArtist(e.target.value)}
             placeholder="Artista..."
-            className="w-full rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none dark:border-white/15 dark:bg-zinc-950"
+            className="w-full rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-950"
           />
           <div className="flex justify-end gap-1">
             <button
