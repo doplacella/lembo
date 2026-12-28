@@ -10,7 +10,6 @@ import {
   WeatherIconStyle,
   WeatherPayload,
 } from "../types/plugins";
-import { WeatherConditionGraphic } from "./WeatherConditionGraphic";
 
 interface PluginIconProps {
   id: PluginId;
@@ -44,7 +43,6 @@ export const PluginIcon: React.FC<PluginIconProps> = ({
   media,
   volume,
   pomodoro,
-  weather,
   sysmon,
   network,
   battery,
@@ -59,7 +57,6 @@ export const PluginIcon: React.FC<PluginIconProps> = ({
   micInUse = false,
   cameraInUse = false,
   micMuted = false,
-  weatherIconStyle = "classic",
   radioIsPlaying = false,
   radioIsBuffering = false,
 }) => {
@@ -534,40 +531,28 @@ export const PluginIcon: React.FC<PluginIconProps> = ({
     }
 
     case "weather": {
-      const cond = weather?.condition ?? "partly-cloudy";
-      const isDay = weather?.isDay ?? true;
-
-      if (
-        weatherIconStyle === "meteocons" ||
-        weatherIconStyle === "filled" ||
-        weatherIconStyle === "duotone"
-      ) {
-        return (
-          <WeatherConditionGraphic
-            condition={cond}
-            isDay={isDay}
-            style={weatherIconStyle}
-            animated={false}
-            className="wdi-no-stroke-scale h-5 w-5"
-          />
-        );
-      }
-
-      const classicColorClass = isHighlighted
+      const colorClass = isHighlighted
         ? "wdi-accent-icon"
         : `${MONO_BASE} wdi-group-hover-accent`;
 
       return (
-        <WeatherConditionGraphic
-          condition={cond}
-          isDay={isDay}
-          style={weatherIconStyle === "minimal" ? "minimal" : "classic"}
-          monoInherit
-          animated={false}
-          className={`${
-            weatherIconStyle === "minimal" ? "wdi-no-stroke-scale " : ""
-          }h-5 w-5 transition-colors duration-200 ${classicColorClass}`}
-        />
+        <div className="relative flex items-center justify-center">
+          <svg
+            className={`h-5 w-5 transition-colors duration-200 ${colorClass}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="currentColor"
+              fillOpacity={isHighlighted ? "0.24" : "0.10"}
+              d="M17.5 19H9a5 5 0 1 1 .9-9.9A6 6 0 0 1 21 12a4.5 4.5 0 0 1-3.5 7z"
+            />
+          </svg>
+        </div>
       );
     }
 

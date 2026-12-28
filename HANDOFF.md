@@ -41,8 +41,8 @@
 
 ## 3. Coda aperta / prossimi passi
 1. **Chiusura rilascio `Lembo 0.77.3.0`:**
-   - Estrarre `lembo-patch-v218-section1-cleanup.zip` (e rimuovere opzionalmente il file orfano `src/hooks/useSettingsTileReorder.ts` con `git rm`).
-   - Eseguire in locale `cargo fmt`, `npm run typecheck`, `npm test` (`136`), `npm run build`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (`166`), verificando `src-tauri/Cargo.lock` aggiornato a `0.77.3`.
+   - Estrarre `lembo-patch-v218-section1-cleanup-v2.zip`, `lembo-patch-v218-quality-split-tests.zip`, `lembo-patch-v218-ux-media-notch.zip` e `lembo-patch-v218-static-weather-icon.zip` (e rimuovere opzionalmente il file orfano `src/hooks/useSettingsTileReorder.ts` con `git rm`).
+   - Eseguire in locale `cargo fmt`, `npm run typecheck`, `npm test` (`136`), `npm run build`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (`177`), verificando `src-tauri/Cargo.lock` aggiornato a `0.77.3`.
    - Testare in runtime svuotamento coda locale, `GlobalTooltip`, `Feedback e Supporto → Recensioni` (piano B `docs/store-reviews.json` se lo Store serve i rating solo via JS client-side), *Modifica ordine* semplificato in *Barra e Monitor*.
    - Generare `Lembo_0.77.3.0_x64.msix` (senza `-SelfSignTest`) e inviarlo su Partner Center pubblicando contestualmente `PRIVACY.md` e `docs/PRIVACY.md`.
 2. **Pulizie / asset opzionali:**
@@ -52,6 +52,7 @@
    - Test unitari Rust residui solo sui `3` wrapper infrastrutturali (`vibrancy.rs`, `tray.rs`, `http_client.rs`).
    - Refactoring moduli `> 1.000` righe (`webradio.rs`, `DynamicIsland.tsx`, `useWebRadio.ts`, `acrylic.rs`, `smtc.rs`, `lib.rs`, `local_media.rs`, `SettingsWindow.tsx`, ecc.).
    - Micro-residui: eventuale rinomina `win-dynamic-island.exe` → `lembo.exe` (comandi orfani `add_local_media_paths` / `open_local_media_external` già rimossi; `is_multiple_of` in `smtc.rs:1106` mantenuto per compatibilità `clippy` Rust 1.87+).
+   - Icona Meteo statica in barra principale (`lembo-patch-v218-static-weather-icon.zip`): `PluginIcon.tsx` usa la nuvola monocromatica duotone statica (come `SidebarStaticPluginIcon` in `shared.tsx`); solo la pillola Ultra-compatta (`UltraWeatherPill`) mostra le condizioni meteo reali con `weatherIconStyle` (pannelli interni invariati); aggiornata la descrizione in `WeatherSettingsSection.tsx`.
    - Rifiniture UX Lotto 2 applicate (`lembo-patch-v218-ux-media-notch.zip`): anteprima temporale hover/drag su `WavyProgressBar.tsx`, *blur-crossfade* titolo/artista in `MediaPlayerColumn.tsx`, `NotchBottomProgress.tsx` sul bordo inferiore notch/Ultra-compatta, `CompactMiniWaveform.tsx` SVG/CSS a 0% FFT in `UltraMediaPill` (LED arancione microfono in `PluginIcon.tsx` mantenuto).
    - Feature opzionali residue: vista estesa Calendario `⤢` / Reminders, *File Basket*, *Color Picker*, monitor download `.crdownload`/`.part`, registrazione schermo/GIF, teleprompter, modalità monitor attivo.
 

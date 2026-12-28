@@ -219,7 +219,7 @@ export const WeatherSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> 
                 Set Icone Condizioni Meteo
               </div>
               <div className="text-[11px] opacity-60">
-                Scegli fra 5 stili grafici per barra, Dashboard, pannello Meteo e pillola Ultra-compatta.
+                Scegli fra 5 stili grafici per pillola Ultra-compatta, Dashboard e pannello Meteo.
               </div>
             </div>
             <span className="text-[11px] font-semibold opacity-75">
