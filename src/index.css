@@ -340,9 +340,9 @@ html.dark.wdi-glass-enabled .wdi-settings-main section {
   }
 }
 
+/* Mantenuta solo come alias compatibile: sfondo Media ora statico pre-ridotto (zero loop GPU) */
 .wdi-cover-breathe {
-  animation: wdi-cover-breathe 11s ease-in-out infinite;
-  will-change: transform;
+  animation: none;
 }
 
 @keyframes wdi-liquid-caustic {
@@ -964,4 +964,15 @@ html.no-animations .wdi-tooltip-pill--ready {
 
 .wdi-mini-wave-b {
   animation: wdi-mini-wave-b 1.12s ease-in-out infinite;
+}
+
+/* Contrasto placeholder uniforme su tutti gli input/textarea dei pannelli (allineato a Feedback e Supporto) */
+.wdi-surface-light :is(input, textarea)::placeholder {
+  color: rgba(24, 24, 27, 0.72);
+  opacity: 0.8;
+}
+
+.wdi-surface-dark :is(input, textarea)::placeholder {
+  color: rgba(228, 228, 231, 0.72);
+  opacity: 0.8;
 }

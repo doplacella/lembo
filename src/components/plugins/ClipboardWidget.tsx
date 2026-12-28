@@ -86,7 +86,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filtra appunti, link o 'img'..."
               aria-label="Filtra cronologia appunti"
-              className="h-7 w-full rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 pl-7 pr-6 text-[11px] outline-none placeholder:opacity-55 dark:bg-white/8"
+              className="h-7 w-full rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 pl-7 pr-6 text-[11px] outline-none placeholder:opacity-80 dark:bg-white/8"
             />
             {query && (
               <button

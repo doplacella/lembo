@@ -92,7 +92,7 @@ git commit -m "chore(ci): commit lockfiles for reproducible builds"
 - **`src/utils/qrCodeCore.ts`:** generatore puro QR Code Model 2 (ISO/IEC 18004, ECC M, Versioni 1–6) e path SVG singolo a zero dipendenze (`tests/qrCode.test.mjs`).
 - **`src-tauri/src/plugins/lan_share.rs`:** server HTTP LAN temporaneo su porta effimera per trasferimento file Telefono ↔ PC via QR con token random nel percorso, auto-scadenza, limite 250 MB e sanitizzazione nomi Windows.
 - **`src/utils/clipboardCore.ts`:** rilevamento/mascheramento elementi sensibili negli Appunti (OTP, chiavi API, token JWT/Bearer, password, carte Luhn) e filtri rapidi (`tests/clipboard.test.mjs`).
-- **`src/components/plugins/media/WavyProgressBar.tsx`:** barra di avanzamento sinusoidale *Material 3 Expressive* in SVG con `ResizeObserver`, loop `requestAnimationFrame` diretto su `<path>` (0% CPU a riposo), appiattimento in pausa/`prefers-reduced-motion` e *scrubbing* a trascinamento/tastiera.
+- **`src/components/plugins/media/WavyProgressBar.tsx`:** barra di avanzamento sinusoidale *Material 3 Expressive* in SVG con `ResizeObserver`, loop `requestAnimationFrame` diretto su `<path>` limitato a ~`30 fps` (0% CPU a riposo), appiattimento in pausa/`prefers-reduced-motion` e *scrubbing* a trascinamento/tastiera.
 - **`src/utils/mediaAccentCore.ts`:** estrazione del colore dominante della copertina e adattamento di contrasto chiaro/scuro (`tests/mediaAccent.test.mjs`).
 - **`src/utils/calendarCore.ts`:** logica pura di date, griglie mese/settimana, intervalli multi-giorno e filtri eventi (`tests/calendarCore.test.mjs`).
 - **`src/utils/pomodoroCore.ts`:** logica pura del *Target Focus* e del promemoria *Eye Break* `20-20-20` (`tests/pomodoroCore.test.mjs`).

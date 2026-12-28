@@ -19,7 +19,8 @@ const WAVELENGTH_LIVE_PX = 30;
 const PHASE_SPEED_DET = 3.2;
 const PHASE_SPEED_LIVE = 2.6;
 const AMP_EASE_RATE = 10;
-const MAX_FRAME_DT_SEC = 0.05;
+const MAX_FRAME_DT_SEC = 0.08;
+const MIN_FRAME_INTERVAL_MS = 32; // ~30 fps per ridurre carico WV2:GPU/Renderer su 60-240 Hz
 const AMP_EPSILON = 0.03;
 const SCRUB_NOTIFY_FALLBACK_MS = 50;
 
@@ -400,6 +401,14 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     const speed = isIndeterminate ? PHASE_SPEED_LIVE : PHASE_SPEED_DET;
 
     const tick = (nowTs: number) => {
+      if (
+        lastTsRef.current > 0 &&
+        nowTs - lastTsRef.current < MIN_FRAME_INTERVAL_MS &&
+        targetAmp > 0
+      ) {
+        rafRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
       const prevTs = lastTsRef.current || nowTs;
       lastTsRef.current = nowTs;
       const dt = Math.min(MAX_FRAME_DT_SEC, Math.max(0, (nowTs - prevTs) / 1000));

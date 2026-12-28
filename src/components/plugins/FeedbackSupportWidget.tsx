@@ -411,7 +411,7 @@ export const FeedbackSupportExpandedCard: React.FC<
                 onChange={(e) => setHelpQuery(e.target.value)}
                 placeholder="Cerca nella guida (es. Karaoke, Drive, OCR)…"
                 aria-label="Cerca nella guida"
-                className="min-w-0 flex-1 rounded-xl border border-black/10 bg-black/4 px-2.5 py-1.5 text-[11px] outline-none transition wdi-accent-border-focus dark:border-white/12 dark:bg-white/6"
+                className="min-w-0 flex-1 rounded-xl border border-black/10 bg-black/4 px-2.5 py-1.5 text-[11px] outline-none transition placeholder:opacity-80 wdi-accent-border-focus dark:border-white/12 dark:bg-white/6"
               />
             </div>
 
@@ -643,7 +643,7 @@ export const FeedbackSupportExpandedCard: React.FC<
               }
               placeholder={FORM_COPY[formTab].subjectPlaceholder}
               aria-label={FORM_COPY[formTab].subjectPlaceholder}
-              className="w-full rounded-xl border border-black/10 bg-black/4 px-2.5 py-1.5 text-[11px] outline-none transition wdi-accent-border-focus dark:border-white/12 dark:bg-white/6"
+              className="w-full rounded-xl border border-black/10 bg-black/4 px-2.5 py-1.5 text-[11px] outline-none transition placeholder:opacity-80 wdi-accent-border-focus dark:border-white/12 dark:bg-white/6"
             />
 
             {/* Textarea arrotondata con icona dettatura Win+H e contatore interni */}
@@ -660,7 +660,7 @@ export const FeedbackSupportExpandedCard: React.FC<
                 }
                 placeholder={FORM_COPY[formTab].bodyPlaceholder}
                 aria-label="Messaggio"
-                className="min-h-0 w-full flex-1 resize-none bg-transparent text-[11.5px] leading-relaxed outline-none placeholder:opacity-55"
+                className="min-h-0 w-full flex-1 resize-none bg-transparent text-[11.5px] leading-relaxed outline-none placeholder:opacity-80"
               />
 
               <div className="mt-1 flex items-center justify-between gap-2">

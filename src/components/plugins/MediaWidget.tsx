@@ -505,7 +505,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
     setCurArtSrc(activeArtSrc);
     setArtFadeIn(false);
     const raf = window.requestAnimationFrame(() => setArtFadeIn(true));
-    const timer = window.setTimeout(() => setPrevArtSrc(null), 700);
+    const timer = window.setTimeout(() => setPrevArtSrc(null), 520);
     return () => {
       window.cancelAnimationFrame(raf);
       window.clearTimeout(timer);
@@ -534,9 +534,6 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
         isDarkSurface ? 0.18 : 0.12
       }) 0%, transparent 74%)`
     : undefined;
-  const isAnyPlayingLive = showRadioInPlayer
-    ? radioIsPlaying
-    : Boolean(activeMediaForColumn?.isPlaying);
 
   return (
     <div
@@ -557,12 +554,14 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
               className="absolute inset-0 transition-opacity duration-500"
             />
           )}
+          {/* Sfondo ambient pre-ridotto (156x68 scalato via GPU): blur leggero su ~20x meno pixel, zero animazione infinita e 100% CORS-safe */}
           {prevArtSrc && (
             <img
               src={prevArtSrc}
               alt=""
+              decoding="async"
               referrerPolicy="no-referrer"
-              className={`absolute inset-0 h-full w-full scale-125 object-cover blur-3xl saturate-150 transition-opacity duration-700 ${
+              className={`absolute left-1/2 top-1/2 h-[68px] w-[156px] -translate-x-1/2 -translate-y-1/2 scale-[4.2] object-cover blur-md saturate-125 transition-opacity duration-500 ${
                 artFadeIn ? "opacity-0" : "opacity-50 dark:opacity-45"
               }`}
             />
@@ -571,14 +570,11 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
             <img
               src={curArtSrc}
               alt=""
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={handleAmbientError}
-              className={`absolute inset-0 h-full w-full object-cover blur-3xl saturate-150 transition-opacity duration-700 ${
+              className={`absolute left-1/2 top-1/2 h-[68px] w-[156px] -translate-x-1/2 -translate-y-1/2 scale-[4.2] object-cover blur-md saturate-125 transition-opacity duration-500 ${
                 artFadeIn ? "opacity-55 dark:opacity-50" : "opacity-0"
-              } ${
-                isAnyPlayingLive && animationsEnabled
-                  ? "wdi-cover-breathe"
-                  : "scale-124"
               }`}
             />
           )}

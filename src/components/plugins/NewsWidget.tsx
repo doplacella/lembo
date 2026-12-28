@@ -133,7 +133,7 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cerca notizie..."
               aria-label="Cerca nelle notizie"
-              className="h-7 w-full rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 pl-7 pr-6 text-[11px] outline-none placeholder:opacity-55 dark:bg-white/8"
+              className="h-7 w-full rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 pl-7 pr-6 text-[11px] outline-none placeholder:opacity-80 dark:bg-white/8"
             />
             {query && (
               <button

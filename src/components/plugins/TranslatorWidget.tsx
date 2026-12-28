@@ -283,7 +283,7 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
               }
             }}
             placeholder="Scrivi o incolla il testo da tradurre… (Ctrl+Invio)"
-            className="h-24 w-full resize-none bg-transparent text-[12px] font-medium leading-relaxed text-zinc-950 placeholder:opacity-55 outline-none dark:text-white"
+            className="h-24 w-full resize-none bg-transparent text-[12px] font-medium leading-relaxed text-zinc-950 placeholder:opacity-80 outline-none dark:text-white"
           />
 
           <div className="mt-1.5 flex items-center justify-between gap-2 pt-1">
