@@ -120,6 +120,38 @@ const INTERNAL_HOLD_TOP_PAD: f64 = 4.0;
 const DRAG_HIT_PAD_X: f64 = 0.0;
 const DRAG_HIT_PAD_Y: f64 = 2.0;
 const DRAG_HIT_TOP_PAD: f64 = 1.0;
+const DRAG_EXIT_FALLBACK_MS: u64 = 80;
+const DRAG_RELEASE_FALLBACK_MS: u64 = 180;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DragFallbackAction {
+    None,
+    Exit,
+    Cancel,
+}
+
+fn decide_drag_fallback(
+    has_drag_session: bool,
+    inside: bool,
+    is_left_button_down: bool,
+    exit_elapsed_ms: Option<u64>,
+    release_elapsed_ms: Option<u64>,
+) -> DragFallbackAction {
+    if !has_drag_session {
+        return DragFallbackAction::None;
+    }
+    if !is_left_button_down {
+        if release_elapsed_ms.unwrap_or(0) >= DRAG_RELEASE_FALLBACK_MS {
+            DragFallbackAction::Cancel
+        } else {
+            DragFallbackAction::None
+        }
+    } else if !inside && exit_elapsed_ms.unwrap_or(0) >= DRAG_EXIT_FALLBACK_MS {
+        DragFallbackAction::Exit
+    } else {
+        DragFallbackAction::None
+    }
+}
 
 fn is_valid_rect(rect: LogicalRect) -> bool {
     rect.x.is_finite()
@@ -319,6 +351,8 @@ pub fn spawn_cursor_hit_tester(
         let mut hidden_for_fullscreen = false;
         let mut prev_left_button_down = false;
         let mut drag_started_outside = false;
+        let mut drag_exit_since: Option<Instant> = None;
+        let mut drag_release_since: Option<Instant> = None;
         let mut tracker = TopmostTracker::default();
         let mut last_fs_check = Instant::now();
         let mut sleep_ms = 16u64;
@@ -420,8 +454,47 @@ pub fn spawn_cursor_hit_tester(
                 currently_ignoring = should_ignore;
             }
 
-            // Cadenza adattiva: 16ms vicino alla barra superiore o durante trascinamenti di file
-            sleep_ms = next_sleep_ms;
+            let has_drag_session = crate::has_active_drag_session();
+            let (exit_ms, release_ms) = if !has_drag_session {
+                drag_exit_since = None;
+                drag_release_since = None;
+                (None, None)
+            } else if !is_left_button_down {
+                drag_exit_since = None;
+                let started = drag_release_since.get_or_insert_with(Instant::now);
+                let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+                (None, Some(ms))
+            } else if !inside {
+                drag_release_since = None;
+                let started = drag_exit_since.get_or_insert_with(Instant::now);
+                let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+                (Some(ms), None)
+            } else {
+                drag_exit_since = None;
+                drag_release_since = None;
+                (None, None)
+            };
+
+            match decide_drag_fallback(
+                has_drag_session,
+                inside,
+                is_left_button_down,
+                exit_ms,
+                release_ms,
+            ) {
+                DragFallbackAction::Exit => {
+                    drag_exit_since = None;
+                    crate::trigger_drag_exit_fallback(window.app_handle());
+                }
+                DragFallbackAction::Cancel => {
+                    drag_release_since = None;
+                    crate::trigger_drag_cancel_fallback(window.app_handle());
+                }
+                DragFallbackAction::None => {}
+            }
+
+            // Cadenza adattiva: 16ms vicino alla barra o con drag attivo in corso
+            sleep_ms = if has_drag_session { 16 } else { next_sleep_ms };
         }
     });
 }
@@ -679,5 +752,37 @@ mod tests {
             ..ultra
         };
         assert!(!is_point_in_drag_hit_box(480.0, 10.0, zero_w));
+    }
+
+    #[test]
+    fn triggers_drag_exit_or_cancel_fallback_after_grace_window() {
+        assert_eq!(
+            decide_drag_fallback(false, false, false, Some(500), Some(500)),
+            DragFallbackAction::None
+        );
+        assert_eq!(
+            decide_drag_fallback(true, true, true, Some(500), None),
+            DragFallbackAction::None
+        );
+        assert_eq!(
+            decide_drag_fallback(true, false, true, Some(79), None),
+            DragFallbackAction::None
+        );
+        assert_eq!(
+            decide_drag_fallback(true, false, true, Some(80), None),
+            DragFallbackAction::Exit
+        );
+        assert_eq!(
+            decide_drag_fallback(true, true, false, None, Some(179)),
+            DragFallbackAction::None
+        );
+        assert_eq!(
+            decide_drag_fallback(true, true, false, None, Some(180)),
+            DragFallbackAction::Cancel
+        );
+        assert_eq!(
+            decide_drag_fallback(true, false, false, Some(90), Some(180)),
+            DragFallbackAction::Cancel
+        );
     }
 }

@@ -228,6 +228,7 @@ struct DragSessionState {
     restore_pending: bool,
 }
 
+static DRAG_SESSION_ACTIVE: AtomicBool = AtomicBool::new(false);
 static DRAG_SESSION: Mutex<DragSessionState> = Mutex::new(DragSessionState {
     inside_bar: false,
     woke_from_ultra: false,
@@ -236,12 +237,21 @@ static DRAG_SESSION: Mutex<DragSessionState> = Mutex::new(DragSessionState {
     restore_pending: false,
 });
 const ULTRA_DROP_OPEN_DELAY_MS: u64 = 260;
-const ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS: u64 = 220;
+const ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS: u64 = 180;
 
 fn lock_drag_session() -> std::sync::MutexGuard<'static, DragSessionState> {
     DRAG_SESSION
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn sync_drag_session_active(session: &DragSessionState) {
+    let active = session.inside_bar || session.woke_from_ultra;
+    DRAG_SESSION_ACTIVE.store(active, Ordering::SeqCst);
+}
+
+pub(crate) fn has_active_drag_session() -> bool {
+    DRAG_SESSION_ACTIVE.load(Ordering::Acquire)
 }
 
 fn cancel_pending_restore(session: &mut DragSessionState) {
@@ -265,6 +275,7 @@ fn reset_drag_ultra_restore_state() {
     cancel_pending_restore(&mut session);
     session.woke_from_ultra = false;
     session.wake_ms = 0;
+    sync_drag_session_active(&session);
 }
 
 fn should_restore_ultra_after_drag_exit(
@@ -330,35 +341,93 @@ fn is_drag_position_inside(position: PhysicalPosition<f64>, state: &AppState) ->
     is_point_in_drag_hit_box(position.x / scale, position.y / scale, rect)
 }
 
-fn schedule_drag_ultra_restore(app: &AppHandle, my_gen: u64) {
+fn finish_drag_ultra_restore_on_main(app: &AppHandle, my_gen: u64) {
+    let should_restore = {
+        let mut session = lock_drag_session();
+        if session.restore_pending && session.restore_gen == my_gen {
+            session.restore_pending = false;
+            let can_restore = should_restore_ultra_after_drag_exit(
+                session.inside_bar,
+                session.woke_from_ultra,
+                is_widgets_paused(),
+            );
+            if !session.inside_bar {
+                session.woke_from_ultra = false;
+                session.wake_ms = 0;
+            }
+            sync_drag_session_active(&session);
+            can_restore
+        } else {
+            false
+        }
+    };
+    if should_restore {
+        emit_all_drag_over_false(app);
+        apply_widgets_paused_state(app, true);
+    }
+}
+
+fn schedule_drag_ultra_restore(app: &AppHandle, my_gen: u64, delay_ms: u64) {
+    if delay_ms == 0 {
+        let app_for_main = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            finish_drag_ultra_restore_on_main(&app_for_main, my_gen);
+        });
+        return;
+    }
     let app_clone = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS));
+        std::thread::sleep(Duration::from_millis(delay_ms));
         let app_for_main = app_clone.clone();
         let _ = app_clone.run_on_main_thread(move || {
-            let should_restore = {
-                let mut session = lock_drag_session();
-                if session.restore_pending && session.restore_gen == my_gen {
-                    session.restore_pending = false;
-                    let can_restore = should_restore_ultra_after_drag_exit(
-                        session.inside_bar,
-                        session.woke_from_ultra,
-                        is_widgets_paused(),
-                    );
-                    if !session.inside_bar {
-                        session.woke_from_ultra = false;
-                        session.wake_ms = 0;
-                    }
-                    can_restore
-                } else {
-                    false
-                }
-            };
-            if should_restore {
-                apply_widgets_paused_state(&app_for_main, true);
-            }
+            finish_drag_ultra_restore_on_main(&app_for_main, my_gen);
         });
     });
+}
+
+/// Fallback richiamato dal polling `hit_test.rs` quando OLE/WebView2 non invia
+/// `DragLeave` o `DragOver` fuori dalla barra (es. dopo `WS_EX_TRANSPARENT`).
+pub(crate) fn trigger_drag_exit_fallback(app: &AppHandle) {
+    let (was_inside, restore_gen) = {
+        let mut session = lock_drag_session();
+        let prev_inside = session.inside_bar;
+        session.inside_bar = false;
+        let next_gen = begin_restore_schedule(&mut session);
+        sync_drag_session_active(&session);
+        (prev_inside, next_gen)
+    };
+    if was_inside {
+        emit_all_drag_over_false(app);
+    }
+    if let Some(my_gen) = restore_gen {
+        schedule_drag_ultra_restore(app, my_gen, ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS);
+    }
+}
+
+/// Fallback richiamato dal polling `hit_test.rs` se il tasto sinistro viene rilasciato
+/// (o il drag annullato con Esc) senza un successivo evento `Drop`/`Leave`.
+pub(crate) fn trigger_drag_cancel_fallback(app: &AppHandle) {
+    let (had_drag_state, restore_gen) = {
+        let mut session = lock_drag_session();
+        let had = session.inside_bar || session.woke_from_ultra;
+        session.inside_bar = false;
+        let next_gen = if session.woke_from_ultra {
+            session.restore_gen = session.restore_gen.wrapping_add(1);
+            session.restore_pending = true;
+            Some(session.restore_gen)
+        } else {
+            cancel_pending_restore(&mut session);
+            None
+        };
+        sync_drag_session_active(&session);
+        (had, next_gen)
+    };
+    if had_drag_state {
+        emit_all_drag_over_false(app);
+    }
+    if let Some(my_gen) = restore_gen {
+        schedule_drag_ultra_restore(app, my_gen, 0);
+    }
 }
 
 fn emit_dropshelf_open_respecting_wake(app: &AppHandle, woke_from_ultra: bool, woke_at: u64) {
@@ -1782,11 +1851,17 @@ pub fn run() {
                             let restore_gen = {
                                 let mut session = lock_drag_session();
                                 session.inside_bar = false;
-                                begin_restore_schedule(&mut session)
+                                let next_gen = begin_restore_schedule(&mut session);
+                                sync_drag_session_active(&session);
+                                next_gen
                             };
                             emit_all_drag_over_false(app);
                             if let Some(my_gen) = restore_gen {
-                                schedule_drag_ultra_restore(app, my_gen);
+                                schedule_drag_ultra_restore(
+                                    app,
+                                    my_gen,
+                                    ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS,
+                                );
                             }
                         } else {
                             let was_paused = is_widgets_paused();
@@ -1802,6 +1877,7 @@ pub fn run() {
                                     session.woke_from_ultra = false;
                                     session.wake_ms = 0;
                                 }
+                                sync_drag_session_active(&session);
                                 session.woke_from_ultra
                             };
                             if was_paused {
@@ -1822,13 +1898,14 @@ pub fn run() {
                             let mut session = lock_drag_session();
                             let prev_inside = session.inside_bar;
                             session.inside_bar = inside;
-                            if inside {
+                            let next_gen = if inside {
                                 cancel_pending_restore(&mut session);
-                                (prev_inside, session.woke_from_ultra, None)
+                                None
                             } else {
-                                let next_gen = begin_restore_schedule(&mut session);
-                                (prev_inside, session.woke_from_ultra, next_gen)
-                            }
+                                begin_restore_schedule(&mut session)
+                            };
+                            sync_drag_session_active(&session);
+                            (prev_inside, session.woke_from_ultra, next_gen)
                         };
                         if inside && !was_inside {
                             let was_paused = is_widgets_paused();
@@ -1836,6 +1913,7 @@ pub fn run() {
                                 let mut session = lock_drag_session();
                                 session.woke_from_ultra = true;
                                 session.wake_ms = now_epoch_ms();
+                                sync_drag_session_active(&session);
                                 true
                             } else {
                                 woke_from_ultra
@@ -1855,7 +1933,11 @@ pub fn run() {
                                 emit_all_drag_over_false(app);
                             }
                             if let Some(my_gen) = restore_gen {
-                                schedule_drag_ultra_restore(app, my_gen);
+                                schedule_drag_ultra_restore(
+                                    app,
+                                    my_gen,
+                                    ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS,
+                                );
                             }
                         }
                     }
@@ -1869,6 +1951,7 @@ pub fn run() {
                             session.inside_bar = false;
                             session.woke_from_ultra = false;
                             session.wake_ms = 0;
+                            sync_drag_session_active(&session);
                             prev
                         };
                         emit_all_drag_over_false(app);
@@ -1930,11 +2013,17 @@ pub fn run() {
                         let restore_gen = {
                             let mut session = lock_drag_session();
                             session.inside_bar = false;
-                            begin_restore_schedule(&mut session)
+                            let next_gen = begin_restore_schedule(&mut session);
+                            sync_drag_session_active(&session);
+                            next_gen
                         };
                         emit_all_drag_over_false(app);
                         if let Some(my_gen) = restore_gen {
-                            schedule_drag_ultra_restore(app, my_gen);
+                            schedule_drag_ultra_restore(
+                                app,
+                                my_gen,
+                                ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS,
+                            );
                         }
                     }
                     _ => {}
