@@ -60,7 +60,7 @@ test("manages deduplicated color history and copy format safely", () => {
     "#111111",
   ]);
   assert.deepEqual(
-    sanitizeColorHistory(["#abc", "bad", 42, "#AABBCC", "#001122"], 4),
+    sanitizeColorHistory(["#abc", "invalid", 42, "#AABBCC", "#001122"], 4),
     ["#AABBCC", "#001122"]
   );
   assert.equal(normalizeColorCopyFormat("hsl"), "hsl");
