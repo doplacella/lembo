@@ -1,3 +1,5 @@
+[[file:docs/media/Social_preview.jpeg]]
+
 # Lembo (Tauri v2 + Rust + Win32)
 
 Barra superiore fluttuante (**ex Win Dynamic Island**) stile *Notch* integrata nella cornice alta del monitor per Windows 10/11, realizzata con backend **Rust / Win32 / WinRT** e frontend **React 19 + TypeScript + Tailwind CSS**.
