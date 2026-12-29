@@ -25,6 +25,8 @@ export interface CalendarEventFormProps {
   setNewStartTime: React.Dispatch<React.SetStateAction<string>>;
   newDuration: number;
   setNewDuration: React.Dispatch<React.SetStateAction<number>>;
+  newLocation: string;
+  setNewLocation: React.Dispatch<React.SetStateAction<string>>;
   newAddMeet: boolean;
   setNewAddMeet: React.Dispatch<React.SetStateAction<boolean>>;
   creatingEvent: boolean;
@@ -53,6 +55,8 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
   setNewStartTime,
   newDuration,
   setNewDuration,
+  newLocation,
+  setNewLocation,
   newAddMeet,
   setNewAddMeet,
   creatingEvent,
@@ -73,7 +77,7 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
               }}
               className={`${
                 displayedEvents.length > 0 ? "mb-2" : "mb-0"
-              } flex min-h-48 flex-1 flex-col gap-2.5 rounded-xl border wdi-accent-border-strong bg-white/85 p-3 pb-3.5 shadow-2xs dark:bg-zinc-900/90`}
+              } flex min-h-48 flex-1 flex-col gap-2 rounded-xl border wdi-accent-border-strong bg-white/85 p-3 pb-3.5 shadow-2xs dark:bg-zinc-900/90`}
             >
               <input
                 type="text"
@@ -88,7 +92,7 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                 <div className="space-y-0.5">
                   {editingEventId && (
                     <div className="px-0.5 text-[10px] font-semibold opacity-65">
-                      Calendario (sposta se cambiato)
+                      {t("calendar.form.moveCalendarHint")}
                     </div>
                   )}
                   <GlassSelect
@@ -164,6 +168,43 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                   </div>
                 </div>
               )}
+
+
+              <div className="relative">
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 opacity-50"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"
+                  />
+                  <circle cx="12" cy="11" r="2" />
+                </svg>
+                <input
+                  type="text"
+                  value={newLocation}
+                  onChange={(e) => setNewLocation(e.target.value)}
+                  placeholder={t("calendar.form.locationPh")}
+                  aria-label={t("calendar.form.locationAria")}
+                  className="w-full rounded-lg border border-black/10 bg-black/3 py-1.5 pl-7 pr-6 text-[10px] font-medium outline-none transition placeholder:opacity-75 focus:bg-white wdi-accent-border-focus dark:border-white/15 dark:bg-white/5 dark:focus:bg-zinc-950"
+                />
+                {newLocation && (
+                  <button
+                    type="button"
+                    onClick={() => setNewLocation("")}
+                    aria-label={t("calendar.form.clearLocationAria")}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded px-1 text-[10px] font-bold opacity-55 transition hover:opacity-100 cursor-pointer"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
 
               <div className="mt-auto space-y-1.5 pt-1">
                 <div className="flex items-center justify-between gap-2">

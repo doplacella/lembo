@@ -150,6 +150,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
   const [newCalendarId, setNewCalendarId] = useState<string>("primary");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
+  const [newLocation, setNewLocation] = useState("");
   const [newDateIso, setNewDateIso] = useState<string>(() =>
     toLocalIsoDate(new Date())
   );
@@ -389,6 +390,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
       const next = !prev;
       if (next) {
         setNewTitle("");
+        setNewLocation("");
         setNewAllDay(false);
         setNewAddMeet(false);
         const defaultTarget =
@@ -423,6 +425,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
     setEditingCalendarId(canonicalSrc);
     setNewCalendarId(canonicalSrc);
     setNewTitle(ev.title);
+    setNewLocation(ev.location?.trim() ?? "");
     setNewDateIso(ev.dateIso);
     setNewAllDay(ev.isAllDay);
     setNewAddMeet(false);
@@ -458,6 +461,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
     try {
       setCreatingEvent(true);
       setCreateError(null);
+      const cleanLocation = newLocation.trim();
       if (editingEventId && onUpdateEvent) {
         const moved =
           Boolean(newCalendarId) &&
@@ -471,6 +475,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
           startTime: newAllDay ? null : newStartTime,
           durationMinutes: newDuration,
           isAllDay: newAllDay,
+          location: cleanLocation,
         });
         setCreateSuccess(moved ? t("calendar.updatedMovedOk") : t("calendar.updatedOk"));
       } else if (onCreateEvent) {
@@ -482,6 +487,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
           durationMinutes: newDuration,
           isAllDay: newAllDay,
           addGoogleMeet: newAddMeet,
+          location: cleanLocation || null,
         });
         setCreateSuccess(t("calendar.createdOk"));
       } else {
@@ -489,6 +495,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
       }
       setSelectedIso(newDateIso || selectedIso);
       setNewTitle("");
+      setNewLocation("");
       setNewAddMeet(false);
       setEditingEventId(null);
       setShowCreateForm(false);
@@ -858,7 +865,6 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
           )}
 
           {/* FORM CREAZIONE / MODIFICA RAPIDA EVENTO */}
-          {/* FORM CREAZIONE / MODIFICA RAPIDA EVENTO */}
           {google.authenticated && showCreateForm && (
             <CalendarEventForm
               google={google}
@@ -879,6 +885,8 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
               setNewStartTime={setNewStartTime}
               newDuration={newDuration}
               setNewDuration={setNewDuration}
+              newLocation={newLocation}
+              setNewLocation={setNewLocation}
               newAddMeet={newAddMeet}
               setNewAddMeet={setNewAddMeet}
               creatingEvent={creatingEvent}
@@ -1071,6 +1079,23 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                         <div className="mt-1 flex min-w-0 items-center gap-1 text-[10px] font-medium leading-tight text-zinc-500 dark:text-zinc-400">
                           {ev.meetLink ? (
                             <svg
+                              aria-hidden="true"
+                              className="h-2.5 w-2.5 shrink-0 opacity-75"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              viewBox="0 0 24 24"
+                            >
+                              <rect x="2" y="6" width="14" height="12" rx="2" />
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="m16 10 6-3v10l-6-3"
+                              />
+                            </svg>
+                          ) : ev.location?.trim() ? (
+                            <svg
+                              aria-hidden="true"
                               className="h-2.5 w-2.5 shrink-0 opacity-75"
                               fill="none"
                               stroke="currentColor"
