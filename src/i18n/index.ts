@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { PluginId } from "../types/plugins";
@@ -6,12 +6,12 @@ import {
   DEFAULT_LOCALE_PREFERENCE,
   LOCALE_CHANGE_EVENT,
   LOCALE_PREFS_KEY,
+  interpolate,
   normalizeLocalePreference,
   resolveLocale,
   translateFromDict,
 } from "./i18nCore";
-import { EN_MESSAGES } from "./messages/en";
-import { IT_MESSAGES, type TranslationKey } from "./messages/it";
+import type { TranslationKey } from "./messages/it";
 import type {
   LocalePreference,
   ResolvedLocale,
@@ -26,10 +26,67 @@ export type {
 };
 export { LOCALE_PREFS_KEY, resolveLocale };
 
-const DICTS: Record<ResolvedLocale, Record<TranslationKey, string>> = {
-  it: IT_MESSAGES,
-  en: EN_MESSAGES,
+type MessageDict = Record<TranslationKey, string>;
+
+const LOADERS: Record<ResolvedLocale, () => Promise<MessageDict>> = {
+  it: () => import("./messages/it").then((m) => m.IT_MESSAGES),
+  en: () => import("./messages/en").then((m) => m.EN_MESSAGES),
 };
+
+const loadedDicts: Partial<Record<ResolvedLocale, MessageDict>> = {};
+const inflightLoads: Partial<Record<ResolvedLocale, Promise<MessageDict>>> = {};
+let lastLoadedLocale: ResolvedLocale | null = null;
+let dictVersion = 0;
+const dictListeners = new Set<() => void>();
+
+function notifyDictListeners(): void {
+  dictVersion += 1;
+  for (const listener of dictListeners) {
+    listener();
+  }
+}
+
+function subscribeDict(listener: () => void): () => void {
+  dictListeners.add(listener);
+  return () => {
+    dictListeners.delete(listener);
+  };
+}
+
+function getDictVersion(): number {
+  return dictVersion;
+}
+
+export function isLocaleLoaded(locale: ResolvedLocale): boolean {
+  return Boolean(loadedDicts[locale]);
+}
+
+export function ensureLocaleLoaded(locale: ResolvedLocale): Promise<MessageDict> {
+  const cached = loadedDicts[locale];
+  if (cached) {
+    return Promise.resolve(cached);
+  }
+  const existing = inflightLoads[locale];
+  if (existing) {
+    return existing;
+  }
+  const promise = LOADERS[locale]()
+    .then((dict) => {
+      loadedDicts[locale] = dict;
+      lastLoadedLocale = locale;
+      delete inflightLoads[locale];
+      notifyDictListeners();
+      return dict;
+    })
+    .catch((err) => {
+      // Consente un nuovo tentativo successivo se il caricamento del chunk fallisce
+      delete inflightLoads[locale];
+      console.error(`[i18n] Impossibile caricare il dizionario '${locale}':`, err);
+      throw err;
+    });
+  inflightLoads[locale] = promise;
+  return promise;
+}
 
 function getSystemLanguage(): string {
   if (typeof navigator === "undefined") return "it";
@@ -85,8 +142,10 @@ export function saveLocalePreference(next: LocalePreference): void {
       // Ignora errori storage in contesti protetti
     }
   }
-  applyDocumentLang(resolveLocale(safe, getSystemLanguage()));
+  const resolved = resolveLocale(safe, getSystemLanguage());
+  applyDocumentLang(resolved);
   if (typeof window !== "undefined") {
+    void ensureLocaleLoaded(resolved).catch(() => {});
     window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
   }
   void emit("settings:prefs-updated", { key: LOCALE_PREFS_KEY }).catch(() => {});
@@ -96,13 +155,32 @@ export function getCurrentLocale(): ResolvedLocale {
   return resolveLocale(loadLocalePreference(), getSystemLanguage());
 }
 
+function getActiveAndFallbackDicts(
+  locale: ResolvedLocale
+): { active: MessageDict; fallback: MessageDict } | null {
+  const active =
+    loadedDicts[locale] ??
+    (lastLoadedLocale ? loadedDicts[lastLoadedLocale] : undefined);
+  if (!active) {
+    return null;
+  }
+  return {
+    active,
+    fallback: loadedDicts.it ?? active,
+  };
+}
+
 export function translate(
   key: TranslationKey,
   params?: TranslationParams,
   localeOverride?: ResolvedLocale
 ): string {
   const locale = localeOverride ?? getCurrentLocale();
-  return translateFromDict(DICTS[locale], IT_MESSAGES, key, params);
+  const dicts = getActiveAndFallbackDicts(locale);
+  if (!dicts) {
+    return interpolate(String(key), params);
+  }
+  return translateFromDict(dicts.active, dicts.fallback, key, params);
 }
 
 export type TranslateFn = (
@@ -153,14 +231,25 @@ export function translatePluginLabel(
   return key ? t(key) : fallbackLabel;
 }
 
+// Avvia il preload del solo dizionario attivo gia' al caricamento del modulo
+if (typeof window !== "undefined") {
+  void ensureLocaleLoaded(getCurrentLocale()).catch(() => {});
+}
+
 export function useI18n() {
   const [localePref, setLocalePrefState] = useState<LocalePreference>(
     loadLocalePreference
+  );
+  const loadedVersion = useSyncExternalStore(
+    subscribeDict,
+    getDictVersion,
+    getDictVersion
   );
   const locale = resolveLocale(localePref, getSystemLanguage());
 
   useEffect(() => {
     applyDocumentLang(locale);
+    void ensureLocaleLoaded(locale).catch(() => {});
   }, [locale]);
 
   useEffect(() => {
@@ -205,10 +294,22 @@ export function useI18n() {
     saveLocalePreference(safe);
   }, []);
 
-  const t = useCallback<TranslateFn>(
-    (key, params) => translateFromDict(DICTS[locale], IT_MESSAGES, key, params),
-    [locale]
+  const isReady = Boolean(
+    loadedDicts[locale] ??
+      (lastLoadedLocale ? loadedDicts[lastLoadedLocale] : undefined)
   );
 
-  return { localePref, locale, setLocalePref, t };
+  const t = useCallback<TranslateFn>(
+    (key, params) => {
+      void loadedVersion;
+      const dicts = getActiveAndFallbackDicts(locale);
+      if (!dicts) {
+        return interpolate(String(key), params);
+      }
+      return translateFromDict(dicts.active, dicts.fallback, key, params);
+    },
+    [locale, loadedVersion]
+  );
+
+  return { localePref, locale, setLocalePref, t, isReady };
 }

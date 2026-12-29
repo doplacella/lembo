@@ -45,7 +45,7 @@ import { LemboActiveWorkspace } from "./island/LemboActiveWorkspace";
 export const Lembo: React.FC<{
   effectiveTheme?: "light" | "dark";
 }> = ({ effectiveTheme }) => {
-  const { t } = useI18n();
+  const { t, isReady: i18nReady } = useI18n();
   const resolvedTheme: "light" | "dark" =
     effectiveTheme ??
     (typeof document !== "undefined" &&
@@ -475,6 +475,10 @@ export const Lembo: React.FC<{
     setPendingPluginAfterWake(null);
     setPendingTelemetryTabAfterWake(null);
   }, []);
+
+  if (!i18nReady) {
+    return null;
+  }
 
   if (ultraCompact) {
     return (

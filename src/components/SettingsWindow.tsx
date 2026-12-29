@@ -134,7 +134,7 @@ import { TelemetrySettingsSection } from "./settings/TelemetrySettingsSection";
 import { GoogleAccountModal } from "./settings/GoogleAccountModal";
 
 export const SettingsWindow: React.FC = () => {
-  const { t } = useI18n();
+  const { t, isReady: i18nReady } = useI18n();
   const [activeSection, setActiveSection] = useState<SettingsSection>(
     resolveInitialSettingsSection
   );
@@ -293,8 +293,9 @@ export const SettingsWindow: React.FC = () => {
   }, [google.pictureUrl]);
 
   useEffect(() => {
+    if (!i18nReady) return;
     document.title = t("settings.windowTitle");
-  }, [t]);
+  }, [i18nReady, t]);
   const { shelf: dropShelf, clearShelf: clearDropShelf } = useDropShelf();
   const {
     meetings,
@@ -1023,6 +1024,10 @@ export const SettingsWindow: React.FC = () => {
     updateNewsPrefs,
     handleSelectSection,
   };
+
+  if (!i18nReady) {
+    return <div className="wdi-settings-root h-screen w-screen" />;
+  }
 
   return (
     <div className="wdi-settings-root flex h-screen w-screen overflow-hidden text-zinc-900 dark:text-zinc-100">
