@@ -28,12 +28,12 @@ use models::{
     GmailFetchError, GoogleContactItem, GooglePathsRef, GoogleUserProfile, StoredCalendarFilter,
     StoredDriveFilter, StoredTokens, TasksFetchError, TasksFetchResult,
 };
-use tasks::fetch_google_tasks;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tasks::fetch_google_tasks;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Notify;
 use windows::core::{w, HSTRING};
@@ -82,8 +82,7 @@ fn read_calendar_filter_snapshot(
     cal_filter.lock().unwrap().clone()
 }
 
-fn apply_workspace_update(
-    payload: &Arc<Mutex<GoogleWorkspacePayload>>,
+struct WorkspaceUpdate {
     profile: GoogleUserProfile,
     token_project_number: Option<String>,
     events_res: Option<CalendarFetchResult>,
@@ -92,7 +91,22 @@ fn apply_workspace_update(
     has_gmail_scope: bool,
     tasks_res: Option<TasksFetchResult>,
     has_tasks_scope: bool,
+}
+
+fn apply_workspace_update(
+    payload: &Arc<Mutex<GoogleWorkspacePayload>>,
+    update: WorkspaceUpdate,
 ) -> Option<GoogleWorkspacePayload> {
+    let WorkspaceUpdate {
+        profile,
+        token_project_number,
+        events_res,
+        files_res,
+        gmail_res,
+        has_gmail_scope,
+        tasks_res,
+        has_tasks_scope,
+    } = update;
     let mut guard = payload.lock().unwrap();
     let prev_snapshot = guard.clone();
     guard.authenticated = true;
@@ -582,14 +596,16 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
                             .and_then(extract_project_number_from_client_id);
                         if let Some(updated_payload) = apply_workspace_update(
                             &payload_clone,
-                            active_profile,
-                            token_proj_now,
-                            events_res,
-                            files_res,
-                            gmail_res,
-                            has_gmail_scope,
-                            tasks_res,
-                            has_tasks_scope,
+                            WorkspaceUpdate {
+                                profile: active_profile,
+                                token_project_number: token_proj_now,
+                                events_res,
+                                files_res,
+                                gmail_res,
+                                has_gmail_scope,
+                                tasks_res,
+                                has_tasks_scope,
+                            },
                         ) {
                             let _ = app_handle.emit("google:update", &updated_payload);
                         }

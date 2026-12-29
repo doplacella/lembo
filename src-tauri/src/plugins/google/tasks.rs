@@ -285,12 +285,7 @@ pub(super) async fn create_google_task(
     {
         body["notes"] = serde_json::Value::String(notes);
     }
-    if let Some(due_raw) = input
-        .due_iso
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
+    if let Some(due_raw) = input.due_iso.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         body["due"] = serde_json::Value::String(format_due_rfc3339(due_raw)?);
     }
 
