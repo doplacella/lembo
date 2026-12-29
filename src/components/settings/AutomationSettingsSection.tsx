@@ -132,6 +132,38 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
               </div>
             </section>
 
+            {/* Card Monitoraggio Download (opzionale, opt-in) */}
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-xs font-bold uppercase tracking-wider opacity-75">
+                    {t("settings.automation.downloadsHeading")}
+                  </h2>
+                  <div className="mt-2 text-xs font-semibold">
+                    {t("settings.automation.chromiumProgressTitle")}
+                  </div>
+                  <p className="mt-0.5 text-[11px] opacity-60">
+                    {t("settings.automation.chromiumProgressDesc")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateLiveActivityPrefs({
+                      chromiumDownloadProgress: !(
+                        liveActivityPrefs.chromiumDownloadProgress ?? false
+                      ),
+                    })
+                  }
+                  className="mt-0.5 shrink-0 cursor-pointer"
+                >
+                  <ToggleSwitch
+                    checked={Boolean(liveActivityPrefs.chromiumDownloadProgress)}
+                  />
+                </button>
+              </div>
+            </section>
+
             {/* Card Scorciatoie Globali */}
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm space-y-3 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center justify-between">

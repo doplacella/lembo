@@ -1532,4 +1532,7 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "settings.pills.downloadsDesc": "Shown only while a download is active (.crdownload / .part).",
   "settings.pills.downloadsTitle": "Active downloads",
   "settings.pills.previewDownload": "↓ 1",
+  "settings.automation.chromiumProgressDesc": "Optional (off by default): reads only total_bytes in read-only mode from a temporary local copy of the History database (Chrome, Edge, Brave, Opera, Opera GX, Vivaldi) via winsqlite3.dll. No URLs or browsing history are read or sent; Firefox and unknown sizes keep the indeterminate bar.",
+  "settings.automation.chromiumProgressTitle": "Exact download percentage (Chromium browsers)",
+  "settings.automation.downloadsHeading": "Download monitor",
 };

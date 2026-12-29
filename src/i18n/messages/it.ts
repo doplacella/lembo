@@ -1530,6 +1530,9 @@ export const IT_MESSAGES = {
   "settings.pills.downloadsDesc": "Visibile solo durante un download attivo (.crdownload / .part).",
   "settings.pills.downloadsTitle": "Download attivi",
   "settings.pills.previewDownload": "↓ 1",
+  "settings.automation.chromiumProgressDesc": "Opzionale (disattivato di default): legge in sola lettura solo total_bytes da una copia temporanea locale del file History (Chrome, Edge, Brave, Opera, Opera GX, Vivaldi) tramite winsqlite3.dll. Nessun URL o cronologia letta o inviata; su Firefox o senza Content-Length resta la barra indeterminata.",
+  "settings.automation.chromiumProgressTitle": "Percentuale reale download (browser Chromium)",
+  "settings.automation.downloadsHeading": "Monitoraggio download",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

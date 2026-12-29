@@ -110,6 +110,7 @@ export interface LiveActivityPreferences {
   mediaTrackChange: boolean;
   batteryLow: boolean;
   downloadAlert?: boolean;
+  chromiumDownloadProgress?: boolean;
   autoCloseSeconds: number;
 }
 
@@ -596,6 +597,7 @@ export interface ActiveDownloadItem {
   displayName: string;
   tempPath: string;
   bytesDownloaded: number;
+  totalBytes?: number | null;
   bytesPerSec: number;
   startedAtUnix: number;
   isStalled: boolean;
@@ -613,6 +615,7 @@ export interface DownloadsStatePayload {
   folderPath: string;
   active: ActiveDownloadItem[];
   recentCompleted: CompletedDownloadItem[];
+  chromiumProgressEnabled?: boolean;
 }
 
 export interface CreateCalendarEventInput {

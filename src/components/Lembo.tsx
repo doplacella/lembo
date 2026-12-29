@@ -319,7 +319,14 @@ export const Lembo: React.FC<{
     };
   }, [triggerSystemHud, t]);
 
-  // Comunica al backend quali listener ultra-leggeri mantenere attivi in modalità Ultra-compatta
+  // Sincronizza lettura opzionale di total_bytes dai browser Chromium (default OFF)
+  useEffect(() => {
+    invoke("set_downloads_chromium_progress", {
+      enabled: Boolean(liveActivityPrefs.chromiumDownloadProgress),
+    }).catch(() => {});
+  }, [liveActivityPrefs.chromiumDownloadProgress]);
+
+    // Comunica al backend quali listener ultra-leggeri mantenere attivi in modalità Ultra-compatta
   useEffect(() => {
     invoke("set_ultra_compact_live_pills", {
       config: {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   cleanDownloadDisplayName,
+  computeDownloadPercent,
   filterDownloadsByQuery,
   formatDownloadBytes,
   formatDownloadSpeed,
@@ -37,6 +38,8 @@ test("summarizes active downloads and detects all-stalled state", () => {
   assert.deepEqual(summarizeActiveDownloads([]), {
     count: 0,
     totalBytes: 0,
+    expectedTotalBytes: null,
+    percent: null,
     totalSpeedBps: 0,
     allStalled: false,
   });
@@ -46,14 +49,28 @@ test("summarizes active downloads and detects all-stalled state", () => {
       { bytesDownloaded: 1024, bytesPerSec: 500, isStalled: false },
       { bytesDownloaded: 2048, bytesPerSec: 999, isStalled: true },
     ]),
-    { count: 2, totalBytes: 3072, totalSpeedBps: 500, allStalled: false }
+    {
+      count: 2,
+      totalBytes: 3072,
+      expectedTotalBytes: null,
+      percent: null,
+      totalSpeedBps: 500,
+      allStalled: false,
+    }
   );
 
   assert.deepEqual(
     summarizeActiveDownloads([
       { bytesDownloaded: 4096, bytesPerSec: 0, isStalled: true },
     ]),
-    { count: 1, totalBytes: 4096, totalSpeedBps: 0, allStalled: true }
+    {
+      count: 1,
+      totalBytes: 4096,
+      expectedTotalBytes: null,
+      percent: null,
+      totalSpeedBps: 0,
+      allStalled: true,
+    }
   );
 });
 
@@ -69,4 +86,36 @@ test("filters active and completed downloads by search query", () => {
   assert.deepEqual(filterDownloadsByQuery(items, "invoice"), [
     { name: "Invoice_2026.pdf" },
   ]);
+});
+
+test("computes clamped percentages only for valid totalBytes", () => {
+  assert.equal(computeDownloadPercent(50, null), null);
+  assert.equal(computeDownloadPercent(50, 0), null);
+  assert.equal(computeDownloadPercent(250, 1000), 25);
+  assert.equal(computeDownloadPercent(1200, 1000), null);
+  assert.equal(computeDownloadPercent(-5, 1000), 0);
+});
+
+test("computes weighted summary percent only when every active download has totalBytes", () => {
+  assert.deepEqual(
+    summarizeActiveDownloads([
+      { bytesDownloaded: 250, totalBytes: 1000, bytesPerSec: 100, isStalled: false },
+      { bytesDownloaded: 750, totalBytes: 1000, bytesPerSec: 200, isStalled: false },
+    ]),
+    {
+      count: 2,
+      totalBytes: 1000,
+      expectedTotalBytes: 2000,
+      percent: 50,
+      totalSpeedBps: 300,
+      allStalled: false,
+    }
+  );
+
+  const partial = summarizeActiveDownloads([
+    { bytesDownloaded: 500, totalBytes: 1000, bytesPerSec: 100, isStalled: false },
+    { bytesDownloaded: 300, totalBytes: null, bytesPerSec: 50, isStalled: false },
+  ]);
+  assert.equal(partial.expectedTotalBytes, null);
+  assert.equal(partial.percent, null);
 });

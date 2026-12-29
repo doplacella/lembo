@@ -111,6 +111,7 @@ export const DEFAULT_LIVE_ACTIVITY_PREFS: LiveActivityPreferences = {
   mediaTrackChange: true,
   batteryLow: true,
   downloadAlert: true,
+  chromiumDownloadProgress: false,
   autoCloseSeconds: 6,
 };
 

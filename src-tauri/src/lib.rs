@@ -36,7 +36,8 @@ use plugins::clipboard::{
 use plugins::color_picker::{cancel_active_color_picker, copy_color_text, pick_screen_color};
 use plugins::downloads::{
     clear_completed_downloads, get_downloads_state, init_downloads, open_downloaded_file,
-    refresh_downloads, reveal_downloaded_file, set_downloads_live_in_ultra,
+    refresh_downloads, reveal_downloaded_file, set_downloads_chromium_progress,
+    set_downloads_live_in_ultra,
 };
 use plugins::dropshelf::{
     add_files_to_drop_shelf, append_paths_internal, clear_drop_shelf, clear_dropshelf_on_exit,
@@ -1657,6 +1658,7 @@ pub fn run() {
             open_downloaded_file,
             reveal_downloaded_file,
             clear_completed_downloads,
+            set_downloads_chromium_progress,
             get_volume_state,
             get_volume_spectrum,
             set_volume_spectrum_active,

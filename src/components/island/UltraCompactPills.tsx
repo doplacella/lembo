@@ -519,17 +519,26 @@ export const UltraDownloadsPill: React.FC<{
 
   const summary = summarizeActiveDownloads(downloads.active);
   const metricLabel =
-    summary.totalSpeedBps > 0
+    summary.percent !== null
+      ? `${summary.percent}%`
+      : summary.totalSpeedBps > 0
       ? formatDownloadSpeed(summary.totalSpeedBps)
       : formatDownloadBytes(summary.totalBytes);
+  const titleDetail =
+    summary.percent !== null && summary.totalSpeedBps > 0
+      ? `${summary.percent}% · ${formatDownloadSpeed(summary.totalSpeedBps)}`
+      : metricLabel;
   const titleText = summary.allStalled
     ? t("pills.downloads.stalledTitle", {
         count: summary.count,
-        size: formatDownloadBytes(summary.totalBytes),
+        size:
+          summary.percent !== null
+            ? `${summary.percent}% · ${formatDownloadBytes(summary.totalBytes)}`
+            : formatDownloadBytes(summary.totalBytes),
       })
     : t("pills.downloads.activeTitle", {
         count: summary.count,
-        metric: metricLabel,
+        metric: titleDetail,
       });
 
   return (

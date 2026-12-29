@@ -39,8 +39,25 @@ export function formatDownloadSpeed(bytesPerSec: number): string {
   return `${formatDownloadBytes(bytesPerSec)}/s`;
 }
 
+export function computeDownloadPercent(
+  bytesDownloaded: number,
+  totalBytes?: number | null
+): number | null {
+  if (typeof totalBytes !== "number" || !Number.isFinite(totalBytes) || totalBytes <= 0) {
+    return null;
+  }
+  if (!Number.isFinite(bytesDownloaded) || bytesDownloaded < 0) {
+    return 0;
+  }
+  if (bytesDownloaded > totalBytes) {
+    return null;
+  }
+  return Math.max(0, Math.min(100, Math.round((bytesDownloaded / totalBytes) * 100)));
+}
+
 export interface ActiveDownloadLike {
   bytesDownloaded: number;
+  totalBytes?: number | null;
   bytesPerSec: number;
   isStalled: boolean;
 }
@@ -48,25 +65,47 @@ export interface ActiveDownloadLike {
 export function summarizeActiveDownloads(items: readonly ActiveDownloadLike[]): {
   count: number;
   totalBytes: number;
+  expectedTotalBytes: number | null;
+  percent: number | null;
   totalSpeedBps: number;
   allStalled: boolean;
 } {
   if (items.length === 0) {
-    return { count: 0, totalBytes: 0, totalSpeedBps: 0, allStalled: false };
+    return {
+      count: 0,
+      totalBytes: 0,
+      expectedTotalBytes: null,
+      percent: null,
+      totalSpeedBps: 0,
+      allStalled: false,
+    };
   }
   let totalBytes = 0;
+  let expectedSum = 0;
+  let allHaveValidTotal = true;
   let totalSpeedBps = 0;
   let activeCount = 0;
   for (const item of items) {
-    totalBytes += Math.max(0, Number.isFinite(item.bytesDownloaded) ? item.bytesDownloaded : 0);
+    const down = Math.max(0, Number.isFinite(item.bytesDownloaded) ? item.bytesDownloaded : 0);
+    totalBytes += down;
+    const itemPct = computeDownloadPercent(down, item.totalBytes);
+    if (itemPct === null || typeof item.totalBytes !== "number") {
+      allHaveValidTotal = false;
+    } else {
+      expectedSum += item.totalBytes;
+    }
     if (!item.isStalled) {
       activeCount += 1;
       totalSpeedBps += Math.max(0, Number.isFinite(item.bytesPerSec) ? item.bytesPerSec : 0);
     }
   }
+  const expectedTotalBytes = allHaveValidTotal && expectedSum > 0 ? expectedSum : null;
+  const percent = computeDownloadPercent(totalBytes, expectedTotalBytes);
   return {
     count: items.length,
     totalBytes,
+    expectedTotalBytes,
+    percent,
     totalSpeedBps,
     allStalled: activeCount === 0,
   };

@@ -12,6 +12,7 @@ import {
   RecentLocalFileItem,
 } from "../../types/plugins";
 import {
+  computeDownloadPercent,
   filterDownloadsByQuery,
   formatDownloadBytes,
   formatDownloadSpeed,
@@ -335,9 +336,19 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
 
           <div className="max-h-22 space-y-1 overflow-y-auto pr-0.5">
             {visibleActiveDownloads.map((item) => {
+              const pct = computeDownloadPercent(item.bytesDownloaded, item.totalBytes);
+              const totalKnown = typeof item.totalBytes === "number" ? item.totalBytes : null;
+              const isDeterminate = pct !== null && totalKnown !== null;
+              const sizeText =
+                totalKnown !== null && pct !== null
+                  ? `${formatDownloadBytes(item.bytesDownloaded)} / ${formatDownloadBytes(totalKnown)}`
+                  : formatDownloadBytes(item.bytesDownloaded);
               const speedLabel = item.isStalled
                 ? t("downloads.stalled")
                 : formatDownloadSpeed(item.bytesPerSec);
+              const secondaryLabel = isDeterminate
+                ? [sizeText, speedLabel].filter(Boolean).join(" · ")
+                : speedLabel;
               return (
                 <div
                   key={item.id}
@@ -351,9 +362,19 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                     <div
                       role="progressbar"
                       aria-label={item.displayName}
+                      aria-valuenow={pct !== null ? pct : undefined}
+                      aria-valuemin={pct !== null ? 0 : undefined}
+                      aria-valuemax={pct !== null ? 100 : undefined}
                       className="relative mt-0.5 h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12"
                     >
-                      {item.isStalled ? (
+                      {pct !== null ? (
+                        <div
+                          style={{ width: `${pct}%` }}
+                          className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                            item.isStalled ? "bg-amber-500/75" : "wdi-accent-bg"
+                          }`}
+                        />
+                      ) : item.isStalled ? (
                         <div className="h-full w-full rounded-full bg-amber-500/45" />
                       ) : prefersReducedMotion ? (
                         <div className="h-full w-full rounded-full wdi-accent-bg opacity-65" />
@@ -374,9 +395,9 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                   </div>
                   <div className="shrink-0 text-right leading-tight tabular-nums">
                     <div className="text-[10px] font-bold">
-                      {formatDownloadBytes(item.bytesDownloaded)}
+                      {isDeterminate ? `${pct}%` : sizeText}
                     </div>
-                    {speedLabel && (
+                    {secondaryLabel && (
                       <div
                         className={`text-[9px] font-semibold ${
                           item.isStalled
@@ -384,7 +405,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                             : "opacity-65"
                         }`}
                       >
-                        {speedLabel}
+                        {secondaryLabel}
                       </div>
                     )}
                   </div>
