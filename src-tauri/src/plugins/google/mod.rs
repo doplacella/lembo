@@ -8,8 +8,7 @@ mod tasks;
 
 pub use models::{
     CalendarEventItem, CreateCalendarEventInput, CreateGoogleTaskInput, GoogleContactsPayload,
-    GoogleTaskItem, GoogleTaskListItem, GoogleWorkspacePayload, UpdateCalendarEventInput,
-    UpdateGoogleTaskInput,
+    GoogleTaskItem, GoogleWorkspacePayload, UpdateCalendarEventInput, UpdateGoogleTaskInput,
 };
 
 use auth::{
@@ -29,12 +28,12 @@ use models::{
     GmailFetchError, GoogleContactItem, GooglePathsRef, GoogleUserProfile, StoredCalendarFilter,
     StoredDriveFilter, StoredTokens, TasksFetchError, TasksFetchResult,
 };
+use tasks::fetch_google_tasks;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tasks::fetch_google_tasks;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Notify;
 use windows::core::{w, HSTRING};
