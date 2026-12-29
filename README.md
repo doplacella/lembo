@@ -1,4 +1,6 @@
-[[file:docs/media/Social_preview.jpeg]]
+<p align="center">
+   <img src="./docs/media/Social_preview.jpeg" width="400">
+</p>
 
 # Lembo (Tauri v2 + Rust + Win32)
 
