@@ -25,6 +25,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
   const isWhatsAppEnabled = Boolean(compactPrefs.showWhatsApp);
   const isCalendarEnabled = Boolean(compactPrefs.showCalendarEvent);
   const isBatteryEnabled = Boolean(compactPrefs.showBattery);
+  const isDownloadsEnabled = compactPrefs.showDownloads ?? true;
 
   const primaryItems = [
     {
@@ -77,6 +78,12 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
       checked: isBatteryEnabled,
       title: t("settings.pills.batteryTitle"),
       desc: t("settings.pills.batteryDesc"),
+    },
+    {
+      key: "showDownloads" as const,
+      checked: isDownloadsEnabled,
+      title: t("settings.pills.downloadsTitle"),
+      desc: t("settings.pills.downloadsDesc"),
     },
   ];
 
@@ -151,6 +158,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
             if (isCalendarEnabled) activePreviewIds.push("calendar");
             if (isWhatsAppEnabled) activePreviewIds.push("whatsapp");
             if (isBatteryEnabled) activePreviewIds.push("battery");
+            if (isDownloadsEnabled) activePreviewIds.push("downloads");
 
             const renderPreviewBadge = (id: UltraSidePillId) => {
               switch (id) {
@@ -194,6 +202,12 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
                   return (
                     <span key={id} className="shrink-0 rounded-full wdi-accent-chip px-1.5 py-0.5">
                       82%
+                    </span>
+                  );
+                case "downloads":
+                  return (
+                    <span key={id} className="shrink-0 rounded-full wdi-accent-chip px-1.5 py-0.5">
+                      {t("settings.pills.previewDownload")}
                     </span>
                   );
               }

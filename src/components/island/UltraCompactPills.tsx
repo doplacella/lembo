@@ -1,9 +1,15 @@
 import React, { useCallback, useState } from "react";
 import type {
   AppearancePreferences,
+  DownloadsStatePayload,
   PomodoroState,
   WeatherPreferences,
 } from "../../types/plugins";
+import {
+  formatDownloadBytes,
+  formatDownloadSpeed,
+  summarizeActiveDownloads,
+} from "../../utils/downloadsCore";
 import { WeatherConditionGraphic } from "../WeatherConditionGraphic";
 import { useSmtcMedia } from "../../hooks/useSmtcMedia";
 import { useWeather } from "../../hooks/useWeather";
@@ -496,6 +502,68 @@ export const UltraBatteryPill: React.FC<{
       </svg>
       <span className="leading-none">
         {battery.percent}%{battery.isCharging ? "⚡" : ""}
+      </span>
+    </button>
+  );
+};
+
+
+export const UltraDownloadsPill: React.FC<{
+  downloads: DownloadsStatePayload;
+  slotRef?: UltraSlotRefFn;
+  slotStyle?: React.CSSProperties;
+  onWakeToDownloads: () => void;
+}> = ({ downloads, slotRef, slotStyle, onWakeToDownloads }) => {
+  const { t } = useI18n();
+  if (downloads.active.length === 0) return null;
+
+  const summary = summarizeActiveDownloads(downloads.active);
+  const metricLabel =
+    summary.totalSpeedBps > 0
+      ? formatDownloadSpeed(summary.totalSpeedBps)
+      : formatDownloadBytes(summary.totalBytes);
+  const titleText = summary.allStalled
+    ? t("pills.downloads.stalledTitle", {
+        count: summary.count,
+        size: formatDownloadBytes(summary.totalBytes),
+      })
+    : t("pills.downloads.activeTitle", {
+        count: summary.count,
+        metric: metricLabel,
+      });
+
+  return (
+    <button
+      ref={slotRef}
+      style={slotStyle}
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onWakeToDownloads();
+      }}
+      title={titleText}
+      className={`mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full px-1.5 text-[10px] font-bold tabular-nums transition hover:opacity-85 cursor-pointer ${
+        summary.allStalled
+          ? "bg-amber-500/20 text-amber-800 dark:text-amber-200"
+          : "wdi-accent-chip"
+      }`}
+    >
+      <svg
+        className={`h-2.5 w-2.5 shrink-0 ${
+          summary.allStalled ? "" : "animate-pulse"
+        }`}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        viewBox="0 0 24 24"
+      >
+        <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+      </svg>
+      <span className="leading-none">
+        {summary.count > 1 ? `${summary.count} · ` : ""}
+        {metricLabel}
       </span>
     </button>
   );

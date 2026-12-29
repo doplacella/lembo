@@ -78,25 +78,32 @@ export const AutomationSettingsSection: React.FC<{ ctx: SettingsSectionsContext 
                     key: "batteryLow" as const,
                     label: t("settings.automation.batteryLow"),
                   },
-                ].map((item) => (
-                  <div
-                    key={item.key}
-                    className="flex items-center justify-between"
-                  >
-                    <span className="text-xs">{item.label}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateLiveActivityPrefs({
-                          [item.key]: !liveActivityPrefs[item.key],
-                        })
-                      }
-                      className="cursor-pointer"
+                  {
+                    key: "downloadAlert" as const,
+                    label: t("settings.automation.downloadAlert"),
+                  },
+                ].map((item) => {
+                  const isChecked = liveActivityPrefs[item.key] ?? true;
+                  return (
+                    <div
+                      key={item.key}
+                      className="flex items-center justify-between"
                     >
-                      <ToggleSwitch checked={liveActivityPrefs[item.key]} />
-                    </button>
-                  </div>
-                ))}
+                      <span className="text-xs">{item.label}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateLiveActivityPrefs({
+                            [item.key]: !isChecked,
+                          })
+                        }
+                        className="cursor-pointer"
+                      >
+                        <ToggleSwitch checked={isChecked} />
+                      </button>
+                    </div>
+                  );
+                })}
 
                 <EtchedDivider />
                 <div className="flex items-center justify-between pt-2.5">

@@ -100,6 +100,7 @@ export const DEFAULT_COMPACT_INDICATORS_PREFS: CompactIndicatorsPreferences = {
   showWhatsApp: false,
   showCalendarEvent: false,
   showBattery: false,
+  showDownloads: true,
 };
 
 export const DEFAULT_LIVE_ACTIVITY_PREFS: LiveActivityPreferences = {
@@ -109,6 +110,7 @@ export const DEFAULT_LIVE_ACTIVITY_PREFS: LiveActivityPreferences = {
   pomodoroComplete: true,
   mediaTrackChange: true,
   batteryLow: true,
+  downloadAlert: true,
   autoCloseSeconds: 6,
 };
 

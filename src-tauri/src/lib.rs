@@ -34,6 +34,10 @@ use plugins::clipboard::{
     set_clipboard_tracking, toggle_pin_clipboard_item,
 };
 use plugins::color_picker::{cancel_active_color_picker, copy_color_text, pick_screen_color};
+use plugins::downloads::{
+    clear_completed_downloads, get_downloads_state, init_downloads, open_downloaded_file,
+    refresh_downloads, reveal_downloaded_file, set_downloads_live_in_ultra,
+};
 use plugins::dropshelf::{
     add_files_to_drop_shelf, append_paths_internal, clear_drop_shelf, clear_dropshelf_on_exit,
     copy_drop_shelf_to_clipboard, get_drop_shelf_state, init_dropshelf, open_drop_shelf_item,
@@ -760,6 +764,8 @@ struct UltraCompactLivePillsConfig {
     battery: bool,
     #[serde(default = "default_true")]
     volume: bool,
+    #[serde(default = "default_true")]
+    downloads: bool,
 }
 
 #[tauri::command]
@@ -770,6 +776,7 @@ fn set_ultra_compact_live_pills(config: UltraCompactLivePillsConfig) {
     set_whatsapp_live_in_ultra(config.whatsapp);
     set_battery_live_in_ultra(config.battery);
     set_volume_live_in_ultra(config.volume);
+    set_downloads_live_in_ultra(config.downloads);
 }
 
 pub fn is_widgets_paused() -> bool {
@@ -1645,6 +1652,11 @@ pub fn run() {
             open_recent_file,
             open_recent_file_location,
             open_windows_recent_folder,
+            get_downloads_state,
+            refresh_downloads,
+            open_downloaded_file,
+            reveal_downloaded_file,
+            clear_completed_downloads,
             get_volume_state,
             get_volume_spectrum,
             set_volume_spectrum_active,
@@ -1802,6 +1814,9 @@ pub fn run() {
 
             let recent_files_state = init_recent_files(app.handle().clone());
             app.manage(recent_files_state);
+
+            let downloads_state = init_downloads(app.handle());
+            app.manage(downloads_state);
 
             let volume_state = init_volume(app.handle().clone());
             app.manage(volume_state);

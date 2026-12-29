@@ -11,6 +11,7 @@ import {
 import { useWebRadio } from "../../hooks/useWebRadio";
 import { useLocalMedia } from "../../hooks/useLocalMedia";
 import { useVolume } from "../../hooks/useVolume";
+import { useDownloads } from "../../hooks/useDownloads";
 import type { TelemetryTab } from "../plugins/SystemTelemetryWidget";
 import { UltraMorphGeometry } from "./constants";
 import type { SystemHudEvent } from "./SystemHudStrip";
@@ -42,6 +43,7 @@ export interface ActiveWorkspaceProps {
   onSelectMediaSource: (source: "local" | "radio" | "smtc") => void;
   onPauseForRadio: () => void;
   volumeState: ReturnType<typeof useVolume>;
+  downloadsState: ReturnType<typeof useDownloads>;
   systemHud: SystemHudEvent | null;
   triggerSystemHud: (
     payload: Omit<SystemHudEvent, "id">,

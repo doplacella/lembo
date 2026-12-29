@@ -12,7 +12,8 @@ export type SystemHudKind =
   | "power"
   | "btBattery"
   | "ocr"
-  | "lanShare";
+  | "lanShare"
+  | "download";
 
 export interface SystemHudEvent {
   id: number;
@@ -68,6 +69,12 @@ const HudGlyph: React.FC<{ hud: SystemHudEvent }> = ({ hud }) => {
         <svg className={`${cls} text-emerald-500`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
           <rect x="6" y="2" width="12" height="20" rx="2.5" />
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M9.5 8.5a3.5 3.5 0 0 1 5 0M11 11a1.5 1.5 0 0 1 2 0" />
+        </svg>
+      );
+    case "download":
+      return (
+        <svg className={`${cls} text-emerald-500`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
         </svg>
       );
     case "ocr":

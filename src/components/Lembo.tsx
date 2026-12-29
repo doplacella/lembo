@@ -5,6 +5,7 @@ import {
   AppearancePreferences,
   BarBehaviorPreferences,
   CompactIndicatorsPreferences,
+  LiveActivityPreferences,
   MediaPreferences,
   PluginId,
   PomodoroPreferences,
@@ -17,7 +18,9 @@ import {
   COMPACT_INDICATORS_PREFS_KEY,
   DEFAULT_APPEARANCE_PREFS,
   DEFAULT_COMPACT_INDICATORS_PREFS,
+  DEFAULT_LIVE_ACTIVITY_PREFS,
   DEFAULT_MEDIA_PREFS,
+  LIVE_ACTIVITY_PREFS_KEY,
   DEFAULT_POMODORO_PREFS,
   DEFAULT_WEATHER_PREFS,
   loadSavedJson,
@@ -30,6 +33,7 @@ import { useWebRadio } from "../hooks/useWebRadio";
 import { useLocalMedia } from "../hooks/useLocalMedia";
 import { useVolume } from "../hooks/useVolume";
 import { usePomodoro } from "../hooks/usePomodoro";
+import { useDownloads } from "../hooks/useDownloads";
 import { SystemSettingsPayload } from "../hooks/useSystemSettings";
 import type { TelemetryTab } from "./plugins/SystemTelemetryWidget";
 import {
@@ -95,6 +99,14 @@ export const Lembo: React.FC<{
   const [pomodoroPrefs, setPomodoroPrefs] = useState<PomodoroPreferences>(() =>
     loadSavedJson(POMODORO_PREFS_KEY, DEFAULT_POMODORO_PREFS)
   );
+  const [liveActivityPrefs, setLiveActivityPrefs] =
+    useState<LiveActivityPreferences>(() =>
+      loadSavedJson(LIVE_ACTIVITY_PREFS_KEY, DEFAULT_LIVE_ACTIVITY_PREFS)
+    );
+  const liveActivityPrefsRef = useRef(liveActivityPrefs);
+  liveActivityPrefsRef.current = liveActivityPrefs;
+  const tRef = useRef(t);
+  tRef.current = t;
 
   // Timer Pomodoro, Web Radio, Volume e HUD sollevati qui così restano attivi anche in modalità Ultra-compatta
   const {
@@ -234,6 +246,23 @@ export const Lembo: React.FC<{
     []
   );
 
+  const handleDownloadCompleted = useCallback(
+    (item: { name: string }) => {
+      const prefs = liveActivityPrefsRef.current;
+      if (!prefs.enabled || !(prefs.downloadAlert ?? true)) return;
+      triggerSystemHud(
+        {
+          kind: "download",
+          label: tRef.current("hud.downloadDone", { name: item.name }),
+        },
+        2600
+      );
+    },
+    [triggerSystemHud]
+  );
+
+  const downloadsState = useDownloads({ onCompleted: handleDownloadCompleted });
+
   // HUD volume, mute e cambio dispositivo audio (attivo anche in modalità Ultra-compatta)
   const prevVolumeHudRef = useRef<{
     percent: number;
@@ -301,6 +330,7 @@ export const Lembo: React.FC<{
         whatsapp: Boolean(compactPrefs.enabled && compactPrefs.showWhatsApp),
         battery: Boolean(compactPrefs.enabled && compactPrefs.showBattery),
         volume: true,
+        downloads: Boolean(compactPrefs.enabled && (compactPrefs.showDownloads ?? true)),
       },
     }).catch(() => {});
   }, [
@@ -311,6 +341,7 @@ export const Lembo: React.FC<{
     compactPrefs.showCalendarEvent,
     compactPrefs.showWhatsApp,
     compactPrefs.showBattery,
+    compactPrefs.showDownloads,
   ]);
 
   // Sincronizza stato Ultra-compatta con backend Rust (avvio in Ultra-compatta e toggle dal menu)
@@ -420,6 +451,9 @@ export const Lembo: React.FC<{
       );
       setRootBarBehaviorPrefs(
         loadSavedJson(BAR_BEHAVIOR_PREFS_KEY, DEFAULT_BAR_BEHAVIOR_PREFS)
+      );
+      setLiveActivityPrefs(
+        loadSavedJson(LIVE_ACTIVITY_PREFS_KEY, DEFAULT_LIVE_ACTIVITY_PREFS)
       );
     };
     let unlisten: (() => void) | undefined;
@@ -580,6 +614,7 @@ export const Lembo: React.FC<{
         radioPositionMs={webRadio.finitePositionMs}
         radioDurationMs={webRadio.finiteDurationMs}
         showMediaEdgeProgress={Boolean(mediaPrefs.showEdgeProgressBar)}
+        downloads={downloadsState.downloads}
         systemHud={systemHud}
         morphFromBar={morphFromBarRef.current}
         expandTargetWidth={lastBarWidthRef.current}
@@ -620,6 +655,7 @@ export const Lembo: React.FC<{
       onSelectMediaSource={handleSelectMediaSource}
       onPauseForRadio={pauseOtherSourcesForRadio}
       volumeState={volumeState}
+      downloadsState={downloadsState}
       systemHud={systemHud}
       triggerSystemHud={triggerSystemHud}
       volumeHudSuppressedRef={volumeHudSuppressedRef}

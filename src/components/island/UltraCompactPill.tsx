@@ -5,6 +5,7 @@ import type {
   AppearancePreferences,
   BarBehaviorPreferences,
   CompactIndicatorsPreferences,
+  DownloadsStatePayload,
   PluginId,
   PomodoroState,
   WeatherPreferences,
@@ -23,7 +24,7 @@ import {
 } from "../../utils/themeSkins";
 import { WDI_NOISE_DATA_URI } from "../../utils/noiseTexture";
 import {
-  ULTRA_SIDE_ORDER,
+  ULTRA_EXTENDED_SIDE_ORDER,
   UltraSidePillId,
   UltraSlotId,
   getDefaultUltraSideOrder,
@@ -46,6 +47,7 @@ import { NotchBottomProgress } from "./NotchBottomProgress";
 import { useI18n } from "../../i18n";
 import {
   UltraBatteryPill,
+  UltraDownloadsPill,
   UltraGooglePills,
   UltraMediaPill,
   UltraPomodoroPill,
@@ -74,6 +76,7 @@ export const UltraCompactPill: React.FC<{
   radioPositionMs?: number;
   radioDurationMs?: number;
   showMediaEdgeProgress?: boolean;
+  downloads?: DownloadsStatePayload;
   systemHud?: SystemHudEvent | null;
   morphFromBar: UltraMorphGeometry | null;
   expandTargetWidth: number;
@@ -104,6 +107,7 @@ export const UltraCompactPill: React.FC<{
   radioPositionMs = 0,
   radioDurationMs = 0,
   showMediaEdgeProgress = false,
+  downloads,
   systemHud = null,
   morphFromBar,
   expandTargetWidth,
@@ -457,7 +461,7 @@ export const UltraCompactPill: React.FC<{
     const hasCenter = Boolean(privacyEl && privacyEl.offsetWidth > 0);
     const centerW = hasCenter ? privacyEl!.offsetWidth + ULTRA_PILL_GAP_PX : 0;
 
-    const activeSideIds = ULTRA_SIDE_ORDER.filter((id) => {
+    const activeSideIds = ULTRA_EXTENDED_SIDE_ORDER.filter((id) => {
       const el = els[id];
       return Boolean(el && el.offsetWidth > 0);
     });
@@ -553,7 +557,7 @@ export const UltraCompactPill: React.FC<{
 
   const getSideSlotStyle = (id: UltraSidePillId): React.CSSProperties => {
     if (!ultraLayout.hasCenter) {
-      return { order: 10 + ULTRA_SIDE_ORDER.indexOf(id) };
+      return { order: 10 + ULTRA_EXTENDED_SIDE_ORDER.indexOf(id) };
     }
     const leftIdx = ultraLayout.left.indexOf(id);
     if (leftIdx !== -1) {
@@ -1309,6 +1313,17 @@ export const UltraCompactPill: React.FC<{
                 onWakeToBattery={() => beginSmoothExpandToNormal("sysmon", "battery")}
               />
             )}
+            {compactPrefs.enabled &&
+              (compactPrefs.showDownloads ?? true) &&
+              downloads &&
+              downloads.active.length > 0 && (
+                <UltraDownloadsPill
+                  downloads={downloads}
+                  slotRef={getSlotRef("downloads")}
+                  slotStyle={getSideSlotStyle("downloads")}
+                  onWakeToDownloads={() => beginSmoothExpandToNormal("drive")}
+                />
+              )}
 
             <div
               ref={getSlotRef("expand")}

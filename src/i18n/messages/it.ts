@@ -129,7 +129,7 @@ export const IT_MESSAGES = {
   "settings.bar.rightClickLabel": "Tasto destro:",
   "settings.bar.rightClickDesc": " azione rapida sull'icona; sullo sfondo alterna Ultra-compatta.",
 
-  "settings.pills.activeCount": "{count}/8 attive",
+  "settings.pills.activeCount": "{count}/9 attive",
   "settings.pills.enableTitle": "Abilita pillole in modalità Ultra-compatta",
   "settings.pills.previewMedia": "♪ Brano",
   "settings.pills.previewCall": "15:00 Call",
@@ -1518,6 +1518,18 @@ export const IT_MESSAGES = {
   "colorPicker.wcagLarge": "AA gr.",
   "colorPicker.wcagLow": "Basso",
   "colorPicker.wcagTitle": "Contrasto WCAG su bianco ({white}:1) e nero ({black}:1)",
+  "downloads.activeCount": "{count} in corso",
+  "downloads.clearCompletedTitle": "Nascondi download completati",
+  "downloads.heading": "Download",
+  "downloads.revealTitle": "Mostra nella cartella Download",
+  "downloads.stalled": "In pausa / attesa",
+  "hud.downloadDone": "Scaricato: {name}",
+  "pills.downloads.activeTitle": "{count} download attivi ({metric}) · Clicca per aprire File",
+  "pills.downloads.stalledTitle": "{count} download in pausa ({size}) · Clicca per aprire File",
+  "settings.automation.downloadAlert": "Avviso al completamento di un download",
+  "settings.pills.downloadsDesc": "Visibile solo durante un download attivo (.crdownload / .part).",
+  "settings.pills.downloadsTitle": "Download attivi",
+  "settings.pills.previewDownload": "↓ 1",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

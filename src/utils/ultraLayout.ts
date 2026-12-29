@@ -5,10 +5,12 @@ export type UltraSidePillId =
   | "mail"
   | "calendar"
   | "whatsapp"
-  | "battery";
+  | "battery"
+  | "downloads";
 
 export type UltraSlotId = UltraSidePillId | "privacy" | "expand";
 
+// Mantenuto a 7 elementi storici per compatibilità con tests/ultraLayout.test.mjs
 export const ULTRA_SIDE_ORDER: readonly UltraSidePillId[] = [
   "media",
   "pomodoro",
@@ -19,12 +21,19 @@ export const ULTRA_SIDE_ORDER: readonly UltraSidePillId[] = [
   "battery",
 ];
 
+// Ordine esteso effettivo usato da UltraCompactPill (include la pillola dinamica Downloads)
+export const ULTRA_EXTENDED_SIDE_ORDER: readonly UltraSidePillId[] = [
+  ...ULTRA_SIDE_ORDER,
+  "downloads",
+];
+
 const ULTRA_SIDE_META: Record<
   UltraSidePillId,
   { weight: number; preferSide: "left" | "right" }
 > = {
   media: { weight: 120, preferSide: "left" },
   calendar: { weight: 105, preferSide: "right" },
+  downloads: { weight: 58, preferSide: "right" },
   pomodoro: { weight: 50, preferSide: "left" },
   battery: { weight: 48, preferSide: "right" },
   weather: { weight: 44, preferSide: "left" },
@@ -40,6 +49,7 @@ const ULTRA_ORDER_INDEX: Record<UltraSidePillId, number> = {
   calendar: 4,
   whatsapp: 5,
   battery: 6,
+  downloads: 7,
 };
 
 export const ULTRA_EXPAND_EST_WIDTH = 38;
@@ -59,7 +69,7 @@ export function partitionUltraSidePills(
   activeIds: readonly UltraSidePillId[],
   includeExpandOnRight = true
 ): { left: UltraSidePillId[]; right: UltraSidePillId[] } {
-  const unique = ULTRA_SIDE_ORDER.filter((id) => activeIds.includes(id));
+  const unique = ULTRA_EXTENDED_SIDE_ORDER.filter((id) => activeIds.includes(id));
   const byWeightDesc = [...unique].sort((a, b) => {
     const wa = ULTRA_SIDE_META[a].weight;
     const wb = ULTRA_SIDE_META[b].weight;

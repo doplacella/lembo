@@ -33,6 +33,7 @@
     "src/utils/supportCore.ts",
     "src/components/plugins/media/mediaUtils.ts",
     "src/i18n/i18nCore.ts",
-    "src/utils/colorPickerCore.ts"
+    "src/utils/colorPickerCore.ts",
+    "src/utils/downloadsCore.ts"
   ]
 }

@@ -170,6 +170,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   onSelectMediaSource,
   onPauseForRadio,
   volumeState,
+  downloadsState,
   systemHud,
   triggerSystemHud,
   volumeHudSuppressedRef,
@@ -2931,6 +2932,12 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onRefreshGoogle: refreshGoogle,
                 onOpenUrl: openUrl,
                 onOpenDriveSettings: () => openSettings("drive:google"),
+                downloads: downloadsState.downloads,
+                isRefreshingDownloads: downloadsState.isRefreshing,
+                onRefreshDownloads: downloadsState.refreshDownloads,
+                onOpenDownloadedFile: downloadsState.openDownloadedFile,
+                onRevealDownloadedFile: downloadsState.revealDownloadedFile,
+                onClearCompletedDownloads: downloadsState.clearCompletedDownloads,
               }}
               screenshotProps={{
                 screenshots,

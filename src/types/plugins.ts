@@ -99,6 +99,7 @@ export interface CompactIndicatorsPreferences {
   showWhatsApp?: boolean;
   showCalendarEvent?: boolean;
   showBattery?: boolean;
+  showDownloads?: boolean;
 }
 
 export interface LiveActivityPreferences {
@@ -108,6 +109,7 @@ export interface LiveActivityPreferences {
   pomodoroComplete: boolean;
   mediaTrackChange: boolean;
   batteryLow: boolean;
+  downloadAlert?: boolean;
   autoCloseSeconds: number;
 }
 
@@ -586,6 +588,31 @@ export interface RecentFilesStatePayload {
 
 export interface RecentFilesPreferences {
   maxItems: number;
+}
+
+export interface ActiveDownloadItem {
+  id: string;
+  fileName: string;
+  displayName: string;
+  tempPath: string;
+  bytesDownloaded: number;
+  bytesPerSec: number;
+  startedAtUnix: number;
+  isStalled: boolean;
+}
+
+export interface CompletedDownloadItem {
+  id: string;
+  name: string;
+  filePath: string;
+  sizeBytes: number;
+  completedAtUnix: number;
+}
+
+export interface DownloadsStatePayload {
+  folderPath: string;
+  active: ActiveDownloadItem[];
+  recentCompleted: CompletedDownloadItem[];
 }
 
 export interface CreateCalendarEventInput {

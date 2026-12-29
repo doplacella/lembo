@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import {
+  DownloadsStatePayload,
   DriveFileItem,
   DrivePreferences,
   GoogleWorkspacePayload,
@@ -9,6 +10,12 @@ import {
   RecentFilesStatePayload,
   RecentLocalFileItem,
 } from "../../types/plugins";
+import {
+  filterDownloadsByQuery,
+  formatDownloadBytes,
+  formatDownloadSpeed,
+  summarizeActiveDownloads,
+} from "../../utils/downloadsCore";
 
 export function isDriveFileAllowed(
   file: DriveFileItem,
@@ -137,6 +144,12 @@ interface DriveExpandedCardProps {
   onRefreshGoogle: () => void;
   onOpenUrl: (url: string | null) => void;
   onOpenDriveSettings: () => void;
+  downloads?: DownloadsStatePayload;
+  isRefreshingDownloads?: boolean;
+  onRefreshDownloads?: () => void;
+  onOpenDownloadedFile?: (filePath: string) => void;
+  onRevealDownloadedFile?: (filePath: string) => void;
+  onClearCompletedDownloads?: () => void;
 }
 
 export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
@@ -154,6 +167,12 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
   onRefreshGoogle,
   onOpenUrl,
   onOpenDriveSettings,
+  downloads,
+  isRefreshingDownloads = false,
+  onRefreshDownloads,
+  onOpenDownloadedFile,
+  onRevealDownloadedFile,
+  onClearCompletedDownloads,
 }) => {
   const { t } = useI18n();
   const [searchFilter, setSearchFilter] = useState("");
@@ -176,10 +195,22 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
   );
   const visibleDriveFiles = filteredDriveSource.slice(0, drivePrefs.maxItems);
 
-  const isAnyRefreshing = isRefreshingRecent || isSyncingGoogle;
+  const visibleActiveDownloads = downloads
+    ? filterDownloadsByQuery(downloads.active, q)
+    : [];
+  const visibleCompletedDownloads = downloads
+    ? filterDownloadsByQuery(downloads.recentCompleted, q).slice(0, 3)
+    : [];
+  const hasDownloadRows =
+    visibleActiveDownloads.length > 0 || visibleCompletedDownloads.length > 0;
+  const activeSummary = summarizeActiveDownloads(visibleActiveDownloads);
+
+  const isAnyRefreshing =
+    isRefreshingRecent || isSyncingGoogle || isRefreshingDownloads;
 
   const handleRefreshAll = () => {
     onRefreshRecent();
+    onRefreshDownloads?.();
     if (google.authenticated) {
       onRefreshGoogle();
     }
@@ -245,6 +276,169 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
           </svg>
         </button>
       </div>
+
+      {hasDownloadRows && (
+        <div className="rounded-xl bg-black/3 px-2 py-1.5 space-y-1 dark:bg-white/4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <svg
+                aria-hidden="true"
+                className={`h-3 w-3 shrink-0 ${
+                  visibleActiveDownloads.length > 0
+                    ? activeSummary.allStalled
+                      ? "text-amber-500"
+                      : "wdi-accent-icon animate-pulse"
+                    : "text-emerald-500"
+                }`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+              </svg>
+              <span className="text-[10px] font-bold uppercase tracking-wider opacity-75">
+                {t("downloads.heading")}
+              </span>
+              {visibleActiveDownloads.length > 0 && (
+                <span className="rounded-full wdi-accent-chip px-1.5 text-[9.5px] font-bold tabular-nums leading-tight">
+                  {t("downloads.activeCount", {
+                    count: visibleActiveDownloads.length,
+                  })}
+                </span>
+              )}
+              {visibleActiveDownloads.length > 0 &&
+                !activeSummary.allStalled &&
+                activeSummary.totalSpeedBps > 0 && (
+                  <span className="text-[9.5px] font-semibold tabular-nums opacity-65">
+                    {formatDownloadSpeed(activeSummary.totalSpeedBps)}
+                  </span>
+                )}
+            </div>
+
+            {visibleCompletedDownloads.length > 0 && onClearCompletedDownloads && (
+              <button
+                type="button"
+                onClick={onClearCompletedDownloads}
+                title={t("downloads.clearCompletedTitle")}
+                aria-label={t("downloads.clearCompletedTitle")}
+                className="rounded px-1 text-[10px] font-semibold opacity-60 transition hover:bg-black/8 hover:opacity-100 dark:hover:bg-white/12 cursor-pointer"
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-22 space-y-1 overflow-y-auto pr-0.5">
+            {visibleActiveDownloads.map((item) => {
+              const speedLabel = item.isStalled
+                ? t("downloads.stalled")
+                : formatDownloadSpeed(item.bytesPerSec);
+              return (
+                <div
+                  key={item.id}
+                  title={item.tempPath}
+                  className="flex items-center justify-between gap-2 rounded-lg bg-black/4 px-1.5 py-1 dark:bg-white/5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[10.5px] font-medium leading-tight">
+                      {item.displayName}
+                    </div>
+                    <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
+                      <div
+                        className={`h-full rounded-full ${
+                          item.isStalled
+                            ? "w-1/3 bg-amber-500/75"
+                            : "w-2/5 wdi-accent-bg animate-pulse"
+                        }`}
+                      />
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right leading-tight tabular-nums">
+                    <div className="text-[10px] font-bold">
+                      {formatDownloadBytes(item.bytesDownloaded)}
+                    </div>
+                    {speedLabel && (
+                      <div
+                        className={`text-[9px] font-semibold ${
+                          item.isStalled
+                            ? "text-amber-600 dark:text-amber-300"
+                            : "opacity-65"
+                        }`}
+                      >
+                        {speedLabel}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {visibleCompletedDownloads.map((done) => (
+              <div
+                key={done.id}
+                onClick={() => onOpenDownloadedFile?.(done.filePath)}
+                title={t("drive.openFileTitle", { path: done.filePath })}
+                className="group flex items-center justify-between gap-1.5 rounded-lg bg-black/4 px-1.5 py-1 transition wdi-accent-row-hover dark:bg-white/5 cursor-pointer"
+              >
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="shrink-0 rounded bg-emerald-500/20 px-1 py-px text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                    ✓
+                  </span>
+                  <span className="truncate text-[10.5px] font-medium wdi-group-hover-accent-text">
+                    {done.name}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <span className="text-[9.5px] tabular-nums opacity-65">
+                    {formatDownloadBytes(done.sizeBytes)}
+                  </span>
+                  {onAddToShelf && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onAddToShelf(done.filePath);
+                      }}
+                      title={t("drive.sendToShelfTitle")}
+                      className="rounded px-1 py-0.5 text-[10px] font-bold wdi-accent-text wdi-accent-soft-hover opacity-0 transition group-hover:opacity-90 hover:opacity-100! cursor-pointer"
+                    >
+                      +
+                    </button>
+                  )}
+                  {onRevealDownloadedFile && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRevealDownloadedFile(done.filePath);
+                      }}
+                      title={t("downloads.revealTitle")}
+                      className="rounded p-0.5 opacity-0 transition hover:bg-black/10 group-hover:opacity-80 hover:opacity-100! dark:hover:bg-white/15 cursor-pointer"
+                    >
+                      <svg
+                        className="h-2.5 w-2.5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
+                        />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] items-stretch gap-3">
       {/* SEZIONE DI SINISTRA: File recenti aperti sul dispositivo */}
