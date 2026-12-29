@@ -1,5 +1,6 @@
 import React from "react";
 import { EtchedDivider } from "../../ui/EtchedDivider";
+import { useI18n } from "../../../i18n";
 import { GlassSlider } from "../../ui/GlassSlider";
 import {
   BatchRenameOptions,
@@ -106,6 +107,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
   onRunCreateZipArchive,
   onRunExtractArchives,
 }) => {
+  const { t } = useI18n();
   return (
     <>
       {activeTool === "resize" && (
@@ -138,7 +140,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                           presets: resizePresets.filter((x) => x.id !== p.id),
                         })
                       }
-                      title="Elimina preset"
+                      title={t("filetools.resize.deletePreset")}
                       className="px-1 py-0.5 text-rose-500 hover:bg-rose-500/20 cursor-pointer"
                     >
                       ×
@@ -172,7 +174,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                     type="text"
                     value={presetDraftName}
                     onChange={(e) => setPresetDraftName(e.target.value)}
-                    placeholder="Nuovo preset..."
+                    placeholder={t("filetools.resize.newPresetPlaceholder")}
                     className="w-20 rounded border border-black/10 bg-white/80 px-1.5 py-0.5 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-900"
                   />
                   <button
@@ -180,7 +182,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                     disabled={!presetDraftName.trim()}
                     className="rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-35 dark:bg-white/15 cursor-pointer"
                   >
-                    +Salva
+                    {t("filetools.resize.savePresetBtn")}
                   </button>
                 </form>
               )}
@@ -191,7 +193,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
 
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[10px] font-bold">
-              <span>Ridimensionamento</span>
+              <span>{t("filetools.resize.scaleLabel")}</span>
               <span className="tabular-nums opacity-80">{scalePct}%</span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -203,7 +205,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                 onChange={setScalePct}
                 size="sm"
                 formatValue={(v) => `${v}%`}
-                ariaLabel="Percentuale ridimensionamento"
+                ariaLabel={t("filetools.resize.scaleAria")}
                 className="flex-1"
               />
               {[25, 50, 75, 100].map((v) => (
@@ -225,7 +227,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
 
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[10px] font-bold">
-              <span>Qualità / Compressione (JPEG)</span>
+              <span>{t("filetools.resize.qualityLabel")}</span>
               <span className="tabular-nums opacity-80">{qualityPct}%</span>
             </div>
             <GlassSlider
@@ -236,7 +238,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
               onChange={setQualityPct}
               size="sm"
               formatValue={(v) => `${v}%`}
-              ariaLabel="Qualità compressione JPEG"
+              ariaLabel={t("filetools.resize.qualityAria")}
             />
           </div>
 
@@ -247,7 +249,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
               onChange={(e) => setConvertToJpeg(e.target.checked)}
               className="cursor-pointer"
             />
-            <span>Converti anche PNG/BMP/WebP in JPEG per comprimere di più</span>
+            <span>{t("filetools.resize.convertJpegLabel")}</span>
           </label>
 
           <button
@@ -257,8 +259,8 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
             className="wdi-accent-solid w-full rounded-xl py-1.5 text-[10px] font-bold shadow-xs transition disabled:opacity-40 cursor-pointer"
           >
             {isBusy
-              ? "Elaborazione in corso..."
-              : `Ridimensiona e salva (${count})`}
+              ? t("filetools.resize.busy")
+              : t("filetools.resize.runBtn", { count })}
           </button>
         </div>
       )}
@@ -284,7 +286,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
           {targetFormat === "jpg" && (
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] font-bold">
-                <span>Qualità JPEG</span>
+                <span>{t("filetools.convert.qualityLabel")}</span>
                 <span className="tabular-nums opacity-80">{convertQuality}%</span>
               </div>
               <GlassSlider
@@ -295,7 +297,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                 onChange={setConvertQuality}
                 size="sm"
                 formatValue={(v) => `${v}%`}
-                ariaLabel="Qualità JPEG conversione"
+                ariaLabel={t("filetools.convert.qualityAria")}
               />
             </div>
           )}
@@ -306,8 +308,8 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
             className="wdi-accent-solid w-full rounded-xl py-1.5 text-[10px] font-bold shadow-xs transition disabled:opacity-40 cursor-pointer"
           >
             {isBusy
-              ? "Conversione..."
-              : `Converti in ${targetFormat.toUpperCase()} (${count})`}
+              ? t("filetools.convert.busy")
+              : t("filetools.convert.runBtn", { fmt: targetFormat.toUpperCase(), count })}
           </button>
         </div>
       )}
@@ -324,7 +326,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   : "bg-black/6 opacity-75 dark:bg-white/10"
               }`}
             >
-              Foglio A4 (auto ruota)
+              {t("filetools.img2pdf.a4Btn")}
             </button>
             <button
               type="button"
@@ -335,12 +337,12 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   : "bg-black/6 opacity-75 dark:bg-white/10"
               }`}
             >
-              Adatta all'immagine
+              {t("filetools.img2pdf.fitBtn")}
             </button>
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[10px] font-bold">
-              <span>Qualità immagini nel PDF</span>
+              <span>{t("filetools.img2pdf.qualityLabel")}</span>
               <span className="tabular-nums opacity-80">{imgPdfQuality}%</span>
             </div>
             <GlassSlider
@@ -351,7 +353,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
               onChange={setImgPdfQuality}
               size="sm"
               formatValue={(v) => `${v}%`}
-              ariaLabel="Qualità immagini nel PDF"
+              ariaLabel={t("filetools.img2pdf.qualityLabel")}
             />
           </div>
           <button
@@ -361,8 +363,8 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
             className="wdi-accent-solid w-full rounded-xl py-1.5 text-[10px] font-bold shadow-xs transition disabled:opacity-40 cursor-pointer"
           >
             {isBusy
-              ? "Creazione PDF..."
-              : `Crea PDF da ${count} ${count === 1 ? "immagine" : "immagini"}`}
+              ? t("filetools.img2pdf.busy")
+              : t(count === 1 ? "filetools.img2pdf.runOne" : "filetools.img2pdf.runMany", { count })}
           </button>
         </div>
       )}
@@ -372,7 +374,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
           <div className="grid grid-cols-2 gap-1.5">
             <input
               type="text"
-              placeholder="Prefisso (es. Fattura_)"
+              placeholder={t("filetools.rename.prefixPh")}
               value={renameOpts.prefix}
               onChange={(e) =>
                 setRenameOpts((o) => ({ ...o, prefix: e.target.value }))
@@ -381,7 +383,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
             />
             <input
               type="text"
-              placeholder="Suffisso (es. _final)"
+              placeholder={t("filetools.rename.suffixPh")}
               value={renameOpts.suffix}
               onChange={(e) =>
                 setRenameOpts((o) => ({ ...o, suffix: e.target.value }))
@@ -390,7 +392,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
             />
             <input
               type="text"
-              placeholder="Trova testo..."
+              placeholder={t("filetools.rename.findPh")}
               value={renameOpts.findText}
               onChange={(e) =>
                 setRenameOpts((o) => ({ ...o, findText: e.target.value }))
@@ -399,7 +401,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
             />
             <input
               type="text"
-              placeholder="Sostituisci con..."
+              placeholder={t("filetools.rename.replacePh")}
               value={renameOpts.replaceText}
               onChange={(e) =>
                 setRenameOpts((o) => ({ ...o, replaceText: e.target.value }))
@@ -417,7 +419,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   setRenameOpts((o) => ({ ...o, addDatePrefix: e.target.checked }))
                 }
               />
-              <span>Data (AAAA-MM-GG)</span>
+              <span>{t("filetools.rename.dateLabel")}</span>
             </label>
             <label className="flex items-center gap-1 cursor-pointer">
               <input
@@ -427,7 +429,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   setRenameOpts((o) => ({ ...o, useNumbering: e.target.checked }))
                 }
               />
-              <span>Numera da</span>
+              <span>{t("filetools.rename.numberFromLabel")}</span>
             </label>
             {renameOpts.useNumbering && (
               <input
@@ -454,7 +456,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   }))
                 }
               />
-              <span>Mantieni nome</span>
+              <span>{t("filetools.rename.keepNameLabel")}</span>
             </label>
           </div>
 
@@ -478,7 +480,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
             onClick={() => onRunBatchRename(renameOpts)}
             className="wdi-accent-solid w-full rounded-xl py-1.5 text-[10px] font-bold shadow-xs transition disabled:opacity-40 cursor-pointer"
           >
-            {isBusy ? "Rinomina..." : `Rinomina ${count} file`}
+            {isBusy ? t("filetools.rename.busy") : t("filetools.rename.runBtn", { count })}
           </button>
         </div>
       )}
@@ -495,7 +497,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   : "bg-black/6 opacity-75 dark:bg-white/10"
               }`}
             >
-              Unisci PDF
+              {t("filetools.pdf.mergeTab")}
             </button>
             <button
               type="button"
@@ -506,7 +508,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   : "bg-black/6 opacity-75 dark:bg-white/10"
               }`}
             >
-              Estrai pagine
+              {t("filetools.pdf.extractTab")}
             </button>
           </div>
 
@@ -518,20 +520,20 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
               className="wdi-accent-solid w-full rounded-xl py-1.5 text-[10px] font-bold shadow-xs transition disabled:opacity-40 cursor-pointer"
             >
               {isBusy
-                ? "Unione PDF..."
+                ? t("filetools.pdf.mergeBusy")
                 : count < 2
-                ? "Aggiungi almeno 2 PDF"
-                : `Unisci ${count} PDF`}
+                ? t("filetools.pdf.mergeNeedTwo")
+                : t("filetools.pdf.mergeRunBtn", { count })}
             </button>
           ) : (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[10px]">
                 <span className="font-semibold">
-                  Pagine da estrarre (es. 1-3, 5)
+                  {t("filetools.pdf.rangeLabel")}
                 </span>
                 {pdfPageCount !== null && (
                   <span className="opacity-65 tabular-nums">
-                    Totale: {pdfPageCount} pag.
+                    {t("filetools.pdf.totalPages", { count: pdfPageCount })}
                   </span>
                 )}
               </div>
@@ -539,7 +541,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                 type="text"
                 value={pageRange}
                 onChange={(e) => setPageRange(e.target.value)}
-                placeholder="es. 1-3, 5, 7-9"
+                placeholder={t("filetools.pdf.rangePh")}
                 className="w-full rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-900"
               />
               <button
@@ -548,7 +550,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                 onClick={() => onRunExtractPdfPages(pageRange)}
                 className="wdi-accent-solid w-full rounded-xl py-1.5 text-[10px] font-bold shadow-xs transition disabled:opacity-40 cursor-pointer"
               >
-                {isBusy ? "Estrazione..." : "Estrai pagine e salva"}
+                {isBusy ? t("filetools.extractBusy") : t("filetools.pdf.extractRunBtn")}
               </button>
             </div>
           )}
@@ -567,7 +569,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   : "bg-black/6 opacity-75 hover:opacity-100 dark:bg-white/10"
               }`}
             >
-              Comprimi ZIP
+              {t("filetools.archive.compressTab")}
             </button>
             <button
               type="button"
@@ -578,7 +580,7 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   : "bg-black/6 opacity-75 hover:opacity-100 dark:bg-white/10"
               }`}
             >
-              Estrai
+              {t("filetools.archive.extractTab")}
             </button>
           </div>
 
@@ -589,8 +591,8 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                   type="text"
                   value={archiveName}
                   onChange={(e) => setArchiveName(e.target.value)}
-                  placeholder="Nome archivio (opzionale, es. backup)"
-                  aria-label="Nome archivio ZIP"
+                  placeholder={t("filetools.archive.namePh")}
+                  aria-label={t("filetools.archive.nameAria")}
                   className="min-w-0 flex-1 bg-transparent text-[10px] outline-none placeholder:opacity-80"
                 />
                 <span className="shrink-0 text-[10px] font-bold opacity-50">
@@ -604,18 +606,18 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                 className="wdi-accent-solid w-full rounded-xl py-1.5 text-[10px] font-bold shadow-xs transition disabled:opacity-40 cursor-pointer"
               >
                 {isBusy
-                  ? "Compressione ZIP..."
+                  ? t("filetools.archive.compressBusy")
                   : count === 0
-                  ? "Aggiungi file o cartelle"
-                  : `Crea archivio ZIP (${count})`}
+                  ? t("filetools.archive.needFiles")
+                  : t("filetools.archive.compressRunBtn", { count })}
               </button>
             </div>
           ) : (
             <div className="space-y-1.5">
               <div className="text-[10px] leading-snug opacity-70">
                 {count > 0 && archiveFilesCount < count
-                  ? `${archiveFilesCount} di ${count} file sono archivi supportati (ZIP, TAR, TGZ, TAR.GZ).`
-                  : "Ogni archivio viene estratto in una sottocartella dedicata tramite tar.exe nativo."}
+                  ? t("filetools.archive.mixedHint", { valid: archiveFilesCount, total: count })
+                  : t("filetools.archive.extractHint")}
               </div>
               <button
                 type="button"
@@ -624,12 +626,10 @@ export const FileToolsPanels: React.FC<FileToolsPanelsProps> = ({
                 className="wdi-accent-solid w-full rounded-xl py-1.5 text-[10px] font-bold shadow-xs transition disabled:opacity-40 cursor-pointer"
               >
                 {isBusy
-                  ? "Estrazione..."
+                  ? t("filetools.extractBusy")
                   : archiveFilesCount === 0
-                  ? "Aggiungi un archivio supportato"
-                  : `Estrai ${archiveFilesCount} ${
-                      archiveFilesCount === 1 ? "archivio" : "archivi"
-                    }`}
+                  ? t("filetools.archive.needArchive")
+                  : t(archiveFilesCount === 1 ? "filetools.archive.extractOne" : "filetools.archive.extractMany", { count: archiveFilesCount })}
               </button>
             </div>
           )}

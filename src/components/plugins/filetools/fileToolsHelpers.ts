@@ -4,9 +4,12 @@ export function baseName(filePath: string): string {
   return filePath.split(/[/\\]/).pop() || filePath;
 }
 
-export function parentFolderName(filePath: string): string {
+export function parentFolderName(
+  filePath: string,
+  fallback = "Origine"
+): string {
   const parts = filePath.split(/[/\\]/).filter(Boolean);
-  return parts.length >= 2 ? parts[parts.length - 2] : "Origine";
+  return parts.length >= 2 ? parts[parts.length - 2] : fallback;
 }
 
 function splitNameExt(fileName: string): { stem: string; ext: string } {

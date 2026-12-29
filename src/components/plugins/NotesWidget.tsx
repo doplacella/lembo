@@ -1,5 +1,12 @@
 import React, { useState } from "react";
+import { type TranslationKey, useI18n } from "../../i18n";
 import { NoteTag, NotesPreferences, NotesStatePayload } from "../../types/plugins";
+
+const TAG_LABEL_KEYS: Record<Exclude<NoteTag, "none">, TranslationKey> = {
+  lavoro: "notes.tag.work",
+  personale: "notes.tag.personal",
+  urgente: "notes.tag.urgent",
+};
 
 const TAG_META: Record<NoteTag, { label: string; dot: string; badge: string }> = {
   none: { label: "—", dot: "bg-zinc-400/50", badge: "" },
@@ -43,6 +50,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
   onDeleteItem,
   onClearCompleted,
 }) => {
+  const { t } = useI18n();
   const [draft, setDraft] = useState("");
   const [isTodo, setIsTodo] = useState<boolean>(prefs.defaultIsTodo);
   const [newTag, setNewTag] = useState<NoteTag>("none");
@@ -73,7 +81,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
     const text = visibleItems
       .map((i) => {
         const prefix = i.isTodo ? (i.done ? "[x] " : "[ ] ") : "- ";
-        const tagPart = i.tag && i.tag !== "none" ? ` [${TAG_META[i.tag].label}]` : "";
+        const tagPart = i.tag && i.tag !== "none" ? ` [${t(TAG_LABEL_KEYS[i.tag])}]` : "";
         return `${prefix}${i.text}${tagPart}`;
       })
       .join("\n");
@@ -97,7 +105,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
           <div className="flex items-center gap-1.5 min-w-0">
             {pendingTodosCount > 0 && (
               <span
-                title={`${pendingTodosCount} attività da completare`}
+                title={t("notes.pendingTodosTitle", { count: pendingTodosCount })}
                 className="shrink-0 rounded wdi-accent-chip px-1.5 py-0.2 text-[10px] font-bold tabular-nums"
               >
                 {pendingTodosCount}
@@ -110,10 +118,10 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
               <button
                 type="button"
                 onClick={handleCopyList}
-                title="Copia elenco negli appunti"
+                title={t("notes.copyListTitle")}
                 className="rounded-lg bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold opacity-80 transition hover:opacity-100 dark:bg-white/10 cursor-pointer"
               >
-                {copiedList ? "Copiato!" : "Copia"}
+                {copiedList ? t("notes.copied") : t("notes.copy")}
               </button>
             )}
             {completedCount > 0 && (
@@ -122,7 +130,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
                 onClick={onClearCompleted}
                 className="rounded-lg px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 opacity-80 transition hover:bg-rose-500/15 hover:opacity-100 dark:text-rose-400 cursor-pointer"
               >
-                Pulisci ({completedCount})
+                {t("notes.clearCompletedCount", { count: completedCount })}
               </button>
             )}
           </div>
@@ -142,8 +150,8 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
           onClick={() => setIsTodo((v) => !v)}
           title={
             isTodo
-              ? "Modalità To-Do (clicca per Nota semplice)"
-              : "Modalità Nota semplice (clicca per To-Do)"
+              ? t("notes.modeTodoTitle")
+              : t("notes.modeNoteTitle")
           }
           className="wdi-accent-chip wdi-accent-chip-hover flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold transition cursor-pointer"
         >
@@ -151,8 +159,8 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => setNewTag((t) => cycleTag(t))}
-          title={`Tag: ${newTag === "none" ? "Nessuno" : TAG_META[newTag].label} (clicca per cambiare)`}
+          onClick={() => setNewTag((cur) => cycleTag(cur))}
+          title={t("notes.tagCycleTitle", { tag: newTag === "none" ? t("notes.tag.none") : t(TAG_LABEL_KEYS[newTag]) })}
           className="flex h-6 w-5 shrink-0 items-center justify-center rounded-lg bg-black/5 transition hover:bg-black/10 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
         >
           <span className={`h-2 w-2 rounded-full ${TAG_META[newTag].dot}`} />
@@ -161,7 +169,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder={isTodo ? "Nuova attività..." : "Nota veloce..."}
+          placeholder={isTodo ? t("notes.newTodoPlaceholder") : t("notes.newNotePlaceholder")}
           className="w-full min-w-0 rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 px-2 py-1 text-[11px] outline-none placeholder:opacity-80 dark:bg-white/8"
         />
         <button
@@ -188,7 +196,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
                     : "bg-black/5 opacity-75 hover:opacity-100 dark:bg-white/10"
                 }`}
               >
-                {tf === "all" ? "Tutte" : TAG_META[tf].label}
+                {tf === "all" ? t("notes.filterAll") : t(TAG_LABEL_KEYS[tf])}
               </button>
             );
           })}
@@ -198,10 +206,10 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
       {visibleItems.length === 0 ? (
         <div className="my-2 flex flex-1 flex-col items-center justify-center rounded-xl bg-black/3 px-3 py-3.5 text-center dark:bg-white/4">
           <div className="text-[11px] font-semibold opacity-80">
-            {tagFilter === "all" ? "Nessuna nota o attività" : "Nessuna voce con questo tag"}
+            {tagFilter === "all" ? t("notes.emptyAll") : t("notes.emptyFiltered")}
           </div>
           <div className="mt-0.5 text-[10px] opacity-75">
-            Scrivi sopra e premi Invio per salvare al volo.
+            {t("notes.emptyHint")}
           </div>
         </div>
       ) : (
@@ -250,12 +258,12 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
                     <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] opacity-75">
                       {item.pinned && (
                         <span className="font-bold wdi-accent-text">
-                          Fissata
+                          {t("notes.pinnedBadge")}
                         </span>
                       )}
                       {itemTag !== "none" && (
                         <span className={`rounded px-1 font-bold ${TAG_META[itemTag].badge}`}>
-                          {TAG_META[itemTag].label}
+                          {t(TAG_LABEL_KEYS[itemTag])}
                         </span>
                       )}
                       <span>{item.timeLabel}</span>
@@ -268,7 +276,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
                     <button
                       type="button"
                       onClick={() => onSetItemTag(item.id, cycleTag(itemTag))}
-                      title="Cambia tag"
+                      title={t("notes.changeTagTitle")}
                       className="rounded p-1 opacity-70 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10 cursor-pointer"
                     >
                       <span className={`block h-2 w-2 rounded-full ${TAG_META[itemTag].dot}`} />
@@ -277,7 +285,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onTogglePin(item.id)}
-                    title={item.pinned ? "Rimuovi evidenza" : "Fissa in alto"}
+                    title={item.pinned ? t("notes.unpinTitle") : t("notes.pinTitle")}
                     className={`rounded p-1 transition cursor-pointer ${
                       item.pinned
                         ? "wdi-accent-text opacity-100"
@@ -302,7 +310,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteItem(item.id)}
-                    title="Elimina"
+                    title={t("notes.deleteTitle")}
                     className="rounded p-1 text-rose-500 opacity-65 transition hover:bg-rose-500/15 hover:opacity-100 cursor-pointer"
                   >
                     <svg

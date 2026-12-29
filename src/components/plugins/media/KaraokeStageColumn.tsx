@@ -9,6 +9,7 @@ import {
   RadioNowPlayingPayload,
   WebRadioStation,
 } from "../../../types/plugins";
+import { useI18n } from "../../../i18n";
 import { formatOffsetLabel, formatTime } from "./mediaUtils";
 
 const ActiveKaraokeLineContent: React.FC<{
@@ -135,6 +136,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
   onSeekRadioLyricsMs,
   activeRetryHandler,
 }) => {
+  const { t } = useI18n();
   const [showManualSearch, setShowManualSearch] = useState(false);
   const [queryTitle, setQueryTitle] = useState("");
   const [queryArtist, setQueryArtist] = useState("");
@@ -247,16 +249,16 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
         >
           {activeLyrics.status === "plain" && (
             <span
-              title="Testo non temporizzato"
+              title={t("karaoke.plainBadgeTitle")}
               className="rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 backdrop-blur-xs dark:text-amber-300"
             >
-              TESTO
+              {t("karaoke.plainBadge")}
             </span>
           )}
 
           {canSyncControl && showingRadioInLeftCard && onSeekRadioLyricsMs && (
             <div
-              title="Sincronizza testo radio (±1s)"
+              title={t("karaoke.radioSyncGroupTitle")}
               className="flex items-center rounded-md bg-black/8 px-0.5 py-0.5 text-[9.5px] font-bold tabular-nums backdrop-blur-xs dark:bg-white/10"
             >
               <button
@@ -264,7 +266,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                 onClick={() =>
                   onSeekRadioLyricsMs(Math.max(0, radioLivePositionMs - 1000))
                 }
-                title="Indietro di 1s"
+                title={t("karaoke.radioBack1s")}
                 className="px-1 opacity-75 hover:opacity-100 cursor-pointer"
               >
                 −
@@ -275,7 +277,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
               <button
                 type="button"
                 onClick={() => onSeekRadioLyricsMs(radioLivePositionMs + 1000)}
-                title="Avanti di 1s"
+                title={t("karaoke.radioFwd1s")}
                 className="px-1 opacity-75 hover:opacity-100 cursor-pointer"
               >
                 +
@@ -285,7 +287,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
 
           {canSyncControl && !showingRadioInLeftCard && onChangeOffsetMs && (
             <div
-              title="Sincronia testo (±0.25s)"
+              title={t("karaoke.offsetGroupTitle")}
               className="flex items-center rounded-md bg-black/8 px-0.5 py-0.5 text-[9.5px] font-bold tabular-nums backdrop-blur-xs dark:bg-white/10"
             >
               <button
@@ -293,7 +295,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                 onClick={() =>
                   onChangeOffsetMs(Math.max(-3000, lyricsOffsetMs - 250))
                 }
-                title="Ritarda testo (-0.25s)"
+                title={t("karaoke.offsetDelay")}
                 className="px-1 opacity-75 hover:opacity-100 cursor-pointer"
               >
                 −
@@ -301,7 +303,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeOffsetMs(0)}
-                title="Azzera sincronia"
+                title={t("karaoke.offsetReset")}
                 className={`px-0.5 cursor-pointer ${
                   lyricsOffsetMs !== 0
                     ? "text-emerald-600 dark:text-emerald-300"
@@ -315,7 +317,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                 onClick={() =>
                   onChangeOffsetMs(Math.min(3000, lyricsOffsetMs + 250))
                 }
-                title="Anticipa testo (+0.25s)"
+                title={t("karaoke.offsetAdvance")}
                 className="px-1 opacity-75 hover:opacity-100 cursor-pointer"
               >
                 +
@@ -327,8 +329,8 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
             <button
               type="button"
               onClick={handleOpenManualSearch}
-              title="Cerca testo"
-              aria-label="Cerca testo manualmente"
+              title={t("karaoke.searchBtnTitle")}
+              aria-label={t("karaoke.searchBtnAria")}
               className={`flex h-5.5 w-5.5 items-center justify-center rounded-md backdrop-blur-xs transition cursor-pointer ${
                 showManualSearch
                   ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
@@ -359,20 +361,20 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
           className="relative z-10 my-auto space-y-1.5 rounded-xl border border-black/10 bg-white/85 p-2.5 backdrop-blur-sm dark:border-white/15 dark:bg-zinc-900/90"
         >
           <div className="text-[10px] font-bold opacity-70">
-            Cerca testo su LRCLIB
+            {t("karaoke.searchHeading")}
           </div>
           <input
             type="text"
             value={queryTitle}
             onChange={(e) => setQueryTitle(e.target.value)}
-            placeholder="Titolo brano..."
+            placeholder={t("karaoke.trackTitlePlaceholder")}
             className="w-full rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-950"
           />
           <input
             type="text"
             value={queryArtist}
             onChange={(e) => setQueryArtist(e.target.value)}
-            placeholder="Artista..."
+            placeholder={t("karaoke.artistPlaceholder")}
             className="w-full rounded-lg border border-black/15 bg-white px-2 py-1 text-[10px] outline-none placeholder:opacity-80 dark:border-white/15 dark:bg-zinc-950"
           />
           <div className="flex justify-end gap-1">
@@ -381,13 +383,13 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
               onClick={() => setShowManualSearch(false)}
               className="rounded-md px-2 py-0.5 text-[10px] opacity-70 hover:opacity-100 cursor-pointer"
             >
-              Chiudi
+              {t("common.close")}
             </button>
             <button
               type="submit"
               className="wdi-accent-solid rounded-md px-2.5 py-0.5 text-[10px] font-bold cursor-pointer"
             >
-              Cerca
+              {t("common.search")}
             </button>
           </div>
         </form>
@@ -403,7 +405,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
         >
           {!hasKaraokeTarget ? (
             <span className="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
-              Avvia un brano per il Karaoke
+              {t("karaoke.idlePrompt")}
             </span>
           ) : activeLyrics.status === "loading" ||
             (showingRadioInLeftCard &&
@@ -423,7 +425,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                 ))}
               </div>
               <span className="text-[10.5px] font-medium opacity-75">
-                Sincronizzazione testo...
+                {t("karaoke.syncing")}
               </span>
             </div>
           ) : activeLyrics.lines.length === 0 ? (
@@ -435,17 +437,17 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                   </span>
                   <span className="text-[10.5px] font-medium text-zinc-600 dark:text-zinc-300">
                     {radioIsBuffering
-                      ? "Connessione allo stream..."
+                      ? t("karaoke.radioConnecting")
                       : radioNowPlaying && !radioNowPlaying.supportsIcy
-                      ? "Emittente senza metadati brano (ICY)"
+                      ? t("karaoke.radioNoIcy")
                       : radioIsPlaying
-                      ? "In attesa del prossimo titolo…"
-                      : "Radio in pausa"}
+                      ? t("karaoke.radioWaitingTitle")
+                      : t("karaoke.radioPaused")}
                   </span>
                 </>
               ) : (
                 <span className="text-[10.5px] font-medium text-zinc-600 dark:text-zinc-300">
-                  Testo non trovato
+                  {t("karaoke.notFound")}
                 </span>
               )}
               {activeRetryHandler && (
@@ -458,7 +460,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                   }}
                   className="rounded-lg px-2.5 py-1 text-[10px] font-bold transition hover:opacity-85 cursor-pointer"
                 >
-                  Cerca manualmente
+                  {t("karaoke.searchManually")}
                 </button>
               )}
             </div>
@@ -478,7 +480,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                   return (
                     <div
                       key="instrumental-wave"
-                      aria-label="Pausa strumentale"
+                      aria-label={t("karaoke.instrumentalAria")}
                       className="flex h-12 w-full flex-col items-center justify-center gap-2"
                     >
                       <span
@@ -489,7 +491,7 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                         className="wdi-karaoke-wave block h-[2.5px] w-28 rounded-full"
                       />
                       <span className="text-[10px] font-semibold tracking-wider uppercase opacity-55">
-                        Strumentale
+                        {t("karaoke.instrumentalLabel")}
                       </span>
                     </div>
                   );

@@ -13,6 +13,7 @@ import { useGoogleWorkspace } from "../../hooks/useGoogleWorkspace";
 import { useBattery } from "../../hooks/useBattery";
 import { useCoverAccent, useIsDarkSurface } from "../../hooks/useCoverAccent";
 import type { UltraSlotRefFn } from "./constants";
+import { useI18n } from "../../i18n";
 import { CompactMiniWaveform } from "./CompactMiniWaveform";
 
 // Sotto-pillole modulari in modalità Ultra-compatta: ogni hook si attiva SOLO se la relativa pillola è abilitata
@@ -21,6 +22,7 @@ export const UltraPrivacyPill: React.FC<{
   slotStyle?: React.CSSProperties;
   onWakeToMeetings: () => void;
 }> = ({ slotRef, slotStyle, onWakeToMeetings }) => {
+  const { t } = useI18n();
   const { meetings, toggleMicMute } = useMeetings();
   if (!meetings.micInUse && !meetings.cameraInUse) return null;
 
@@ -39,13 +41,18 @@ export const UltraPrivacyPill: React.FC<{
       }}
       title={`${
         meetings.cameraInUse
-          ? `Fotocamera attiva (${meetings.cameraApps.join(", ")}) · `
+          ? t("pills.privacy.cameraActive", { apps: meetings.cameraApps.join(", ") })
           : ""
       }${
         meetings.micInUse
-          ? `Microfono ${meetings.micMuted ? "muto" : "attivo"} (${meetings.micApps.join(", ")})`
+          ? t(
+              meetings.micMuted
+                ? "pills.privacy.micMuted"
+                : "pills.privacy.micActive",
+              { apps: meetings.micApps.join(", ") }
+            )
           : ""
-      } · Clicca per aprire Riunioni (Shift+Clic per mute)`}
+      }${t("pills.privacy.clickHint")}`}
       className="mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full bg-black/8 px-1.5 transition hover:bg-black/15 dark:bg-white/10 dark:hover:bg-white/20 cursor-pointer"
     >
       {meetings.micInUse && (
@@ -85,6 +92,7 @@ export const UltraMediaPill: React.FC<{
   slotStyle,
   onWakeToMedia,
 }) => {
+  const { t } = useI18n();
   const { media } = useSmtcMedia({
     positionTickMs: 0,
     skipApps: true,
@@ -121,7 +129,7 @@ export const UltraMediaPill: React.FC<{
           e.stopPropagation();
           onWakeToMedia();
         }}
-        title={`${localTitle}${localArtist ? ` · ${localArtist}` : ""} · Clicca per aprire Media Player`}
+        title={t("pills.media.openTrack", { title: localTitle, artist: localArtist ? ` · ${localArtist}` : "" })}
         className="mx-[3px] flex h-4.5 max-w-36 shrink-0 items-center gap-1 rounded-full bg-black/6 px-1.5 text-[10px] transition hover:bg-black/12 dark:bg-white/9 dark:hover:bg-white/15 cursor-pointer"
       >
         {localCoverUrl ? (
@@ -157,7 +165,7 @@ export const UltraMediaPill: React.FC<{
           e.stopPropagation();
           onWakeToMedia();
         }}
-        title={`${radioName} · In diretta · Clicca per aprire Media Player`}
+        title={t("pills.media.openRadio", { name: radioName })}
         className="mx-[3px] flex h-4.5 max-w-36 shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-1.5 text-[10px] text-rose-700 transition hover:bg-rose-500/25 dark:text-rose-300 cursor-pointer"
       >
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
@@ -193,7 +201,7 @@ export const UltraMediaPill: React.FC<{
         e.stopPropagation();
         onWakeToMedia();
       }}
-      title={`${media.title}${media.artist ? ` · ${media.artist}` : ""} · Clicca per aprire Media Player`}
+      title={t("pills.media.openTrack", { title: media.title, artist: media.artist ? ` · ${media.artist}` : "" })}
       className="mx-[3px] flex h-4.5 max-w-34 shrink-0 items-center gap-1 rounded-full bg-black/6 px-1.5 text-[10px] transition hover:bg-black/12 dark:bg-white/9 dark:hover:bg-white/15 cursor-pointer"
     >
       {media.thumbnail ? (
@@ -225,6 +233,7 @@ export const UltraPomodoroPill: React.FC<{
   slotStyle?: React.CSSProperties;
   onWakeToPomodoro: () => void;
 }> = ({ pomodoro, slotRef, slotStyle, onWakeToPomodoro }) => {
+  const { t } = useI18n();
   if (!pomodoro.isRunning) return null;
 
   const ratio =
@@ -244,7 +253,7 @@ export const UltraPomodoroPill: React.FC<{
         e.stopPropagation();
         onWakeToPomodoro();
       }}
-      title="Timer Pomodoro attivo · Clicca per aprire"
+      title={t("pills.pomodoro.title")}
       className="mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-1.5 text-[10px] font-bold tabular-nums text-rose-600 transition hover:bg-rose-500/25 dark:text-rose-300 cursor-pointer"
     >
       <svg className="h-3 w-3 -rotate-90 shrink-0" viewBox="0 0 12 12">
@@ -284,6 +293,7 @@ export const UltraWeatherPill: React.FC<{
   slotStyle?: React.CSSProperties;
   onWakeToWeather: () => void;
 }> = ({ weatherPrefs, weatherIconStyle, slotRef, slotStyle, onWakeToWeather }) => {
+  const { t } = useI18n();
   const { weather } = useWeather(weatherPrefs.city);
   if (!weather) return null;
 
@@ -300,7 +310,7 @@ export const UltraWeatherPill: React.FC<{
         e.stopPropagation();
         onWakeToWeather();
       }}
-      title={`${weather.city}: ${weather.conditionLabel} · Clicca per aprire Meteo`}
+      title={t("pills.weather.title", { city: weather.city, condition: weather.conditionLabel })}
       className="mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full bg-black/6 px-1.5 text-[10px] font-bold tabular-nums transition hover:bg-black/12 dark:bg-white/9 dark:hover:bg-white/15 cursor-pointer"
     >
       <WeatherConditionGraphic
@@ -332,6 +342,7 @@ export const UltraGooglePills: React.FC<{
   calendarSlotStyle,
   onWakeToCalendar,
 }) => {
+  const { t } = useI18n();
   const { google, openUrl } = useGoogleWorkspace();
   if (!google.authenticated) return null;
 
@@ -359,7 +370,7 @@ export const UltraGooglePills: React.FC<{
             e.stopPropagation();
             openUrl("https://mail.google.com");
           }}
-          title={`${unreadCount} email non lette in Gmail · Clicca per aprire la casella`}
+          title={t("pills.mail.title", { count: unreadCount })}
           className="mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full bg-black/8 px-1.5 text-[10px] font-bold tabular-nums text-zinc-900 transition hover:bg-black/14 dark:bg-white/12 dark:text-zinc-100 dark:hover:bg-white/18 cursor-pointer"
         >
           <svg
@@ -384,7 +395,7 @@ export const UltraGooglePills: React.FC<{
             e.stopPropagation();
             onWakeToCalendar();
           }}
-          title={`${nextEvent.title} (${nextEvent.timeRange}) · Clicca per aprire Calendar`}
+          title={t("pills.calendar.title", { title: nextEvent.title, range: nextEvent.timeRange })}
           className="wdi-accent-chip wdi-accent-chip-hover mx-[3px] flex h-4.5 max-w-35 shrink-0 items-center gap-1 rounded-full px-1.5 text-[10px] font-bold transition cursor-pointer"
         >
           <svg
@@ -411,6 +422,7 @@ export const UltraWhatsAppPill: React.FC<{
   slotStyle?: React.CSSProperties;
   onWakeToWhatsApp: () => void;
 }> = ({ slotRef, slotStyle, onWakeToWhatsApp }) => {
+  const { t } = useI18n();
   const { whatsapp } = useWhatsApp();
   if (whatsapp.unreadCount <= 0) return null;
 
@@ -423,7 +435,7 @@ export const UltraWhatsAppPill: React.FC<{
         e.stopPropagation();
         onWakeToWhatsApp();
       }}
-      title={`${whatsapp.unreadCount} messaggi WhatsApp non letti · Clicca per aprire`}
+      title={t("pills.whatsapp.title", { count: whatsapp.unreadCount })}
       className="mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 text-[10px] font-bold tabular-nums text-emerald-800 transition hover:bg-emerald-500/30 dark:text-emerald-200 cursor-pointer"
     >
       <svg
@@ -449,6 +461,7 @@ export const UltraBatteryPill: React.FC<{
   slotStyle?: React.CSSProperties;
   onWakeToBattery: () => void;
 }> = ({ slotRef, slotStyle, onWakeToBattery }) => {
+  const { t } = useI18n();
   const { battery } = useBattery();
   if (!battery || !battery.hasBattery) return null;
 
@@ -468,7 +481,7 @@ export const UltraBatteryPill: React.FC<{
         e.stopPropagation();
         onWakeToBattery();
       }}
-      title={`Batteria ${battery.percent}%${battery.isCharging ? " (In carica)" : ""} · Clicca per aprire Batteria`}
+      title={t("pills.battery.title", { pct: battery.percent, charging: battery.isCharging ? t("pills.battery.chargingSuffix") : "" })}
       className={`mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full px-1.5 text-[10px] font-bold tabular-nums transition hover:opacity-85 cursor-pointer ${toneClass}`}
     >
       <svg

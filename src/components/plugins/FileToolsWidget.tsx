@@ -17,6 +17,7 @@ import {
 } from "./filetools/fileToolsHelpers";
 import { ToolGlyph } from "./filetools/ToolGlyph";
 import { FileToolsHub } from "./filetools/FileToolsHub";
+import { useI18n } from "../../i18n";
 import { FileToolsPanels } from "./filetools/FileToolsPanels";
 
 interface FileToolsExpandedCardProps {
@@ -78,6 +79,8 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
   onRunCreateZipArchive,
   onRunExtractArchives,
 }) => {
+  const { t } = useI18n();
+
   // Opzioni Ridimensiona & Comprimi
   const [scalePct, setScalePct] = useState<number>(prefs.defaultScalePercent);
   const [qualityPct, setQualityPct] = useState<number>(prefs.defaultQualityPercent);
@@ -164,14 +167,14 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
 
   const dropHint =
     activeTool === "pdf"
-      ? "Trascina qui uno o più PDF"
+      ? t("filetools.dropHint.pdf")
       : activeTool === "rename"
-      ? "Trascina qui i file da rinominare"
+      ? t("filetools.dropHint.rename")
       : activeTool === "archive"
       ? archiveSubMode === "extract"
-        ? "Trascina qui uno o più archivi (ZIP, TAR, TGZ, TAR.GZ)"
-        : "Trascina qui file o cartelle da comprimere in ZIP"
-      : "Trascina qui una o più immagini (JPG, PNG, WebP, BMP)";
+        ? t("filetools.dropHint.archiveExtract")
+        : t("filetools.dropHint.archiveCompress")
+      : t("filetools.dropHint.images");
 
   return (
     <div
@@ -186,7 +189,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
           <button
             type="button"
             onClick={() => onSelectTool(null)}
-            title="Torna agli Strumenti File"
+            title={t("filetools.backTitle")}
             className="flex h-6 items-center gap-1 rounded-lg bg-black/6 px-2 text-[10px] font-bold opacity-80 transition hover:bg-black/12 hover:opacity-100 dark:bg-white/10 dark:hover:bg-white/15 cursor-pointer"
           >
             <span>←</span>
@@ -200,11 +203,11 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
           )}
           <div className="min-w-0">
             <div className="truncate text-[11px] font-bold leading-tight">
-              {activeMeta?.title}
+              {activeMeta ? t(`filetools.tool.${activeMeta.id}.title`) : ""}
             </div>
             {count > 0 && (
               <div className="truncate text-[10px] opacity-60">
-                {count} file in coda
+                {t("filetools.queuedCount", { count })}
               </div>
             )}
           </div>
@@ -226,7 +229,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
               onClick={onClearFiles}
               className="rounded-lg px-1.5 py-1 text-[10px] font-semibold text-rose-600 opacity-80 transition hover:bg-rose-500/15 hover:opacity-100 dark:text-rose-400 cursor-pointer"
             >
-              Svuota
+              {t("common.clear")}
             </button>
           )}
         </div>
@@ -282,10 +285,10 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onSendToShelf(result.outputPaths)}
-                  title="Invia i file elaborati all'Area di Appoggio File"
+                  title={t("filetools.sendToShelfTitle")}
                   className="wdi-accent-solid rounded-md px-2 py-0.5 text-[10px] font-bold transition cursor-pointer"
                 >
-                  → Mensola
+                  {t("filetools.sendToShelfBtn")}
                 </button>
               )}
               {result.outputDir && (
@@ -294,7 +297,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
                   onClick={() => onOpenFolder(result.outputDir!)}
                   className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white transition hover:bg-emerald-500 cursor-pointer"
                 >
-                  Apri cartella
+                  {t("settings.drive.openFolder")}
                 </button>
               )}
             </div>
@@ -318,10 +321,10 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
                     }
                     if (result.outputDir) onOpenFolder(result.outputDir);
                   }}
-                  title={`Trascina tutti i ${result.outputPaths.length} file verso Esplora Risorse, Desktop o altre app`}
+                  title={t("filetools.dragAllTitle", { count: result.outputPaths.length })}
                   className="select-none rounded bg-emerald-600/18 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900 ring-1 ring-emerald-600/30 hover:bg-emerald-600/28 dark:text-emerald-200 dark:ring-emerald-400/35 cursor-grab active:cursor-grabbing"
                 >
-                  ⋮⋮ Tutti ({result.outputPaths.length})
+                  {t("filetools.dragAllBtn", { count: result.outputPaths.length })}
                 </button>
               )}
               {result.outputPaths.slice(0, 6).map((outFp) => (
@@ -342,7 +345,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
                     }
                     if (result.outputDir) onOpenFolder(result.outputDir);
                   }}
-                  title={`${outFp} · Trascina in Esplora Risorse/Desktop (drag nativo OLE) o clicca per aprire la cartella`}
+                  title={t("filetools.dragOneTitle", { path: outFp })}
                   className="max-w-32.5 select-none truncate rounded bg-white/75 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900 ring-1 ring-emerald-600/20 hover:bg-white dark:bg-zinc-900/60 dark:text-emerald-200 dark:ring-emerald-400/25 cursor-grab active:cursor-grabbing"
                 >
                   {baseName(outFp)}
@@ -350,7 +353,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
               ))}
               {result.outputPaths.length > 6 && (
                 <span className="text-[10px] font-semibold opacity-75">
-                  +{result.outputPaths.length - 6} altri
+                  {t("filetools.moreFiles", { count: result.outputPaths.length - 6 })}
                 </span>
               )}
             </div>
@@ -374,10 +377,10 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
             </div>
           )}
           <div className="text-[10px] font-bold">
-            {isDragOver ? "Rilascia ora!" : dropHint}
+            {isDragOver ? t("filetools.dropNow") : dropHint}
           </div>
           <div className="text-[10px] opacity-60">
-            oppure clicca qui per selezionarli dal PC
+            {t("filetools.clickToPickHint")}
           </div>
         </div>
       ) : (
@@ -390,7 +393,7 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
               <div className="min-w-0 flex-1 truncate">
                 <span className="font-semibold">{baseName(fp)}</span>
                 <span className="ml-1.5 text-[10px] opacity-70">
-                  ({parentFolderName(fp)})
+                  ({parentFolderName(fp, t("filetools.sourceFolder"))})
                 </span>
               </div>
               <div className="flex items-center gap-0.5 shrink-0">

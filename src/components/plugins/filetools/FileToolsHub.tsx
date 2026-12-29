@@ -1,6 +1,7 @@
 import React from "react";
 import { FileToolId } from "../../../types/plugins";
 import { ToolGlyph } from "./ToolGlyph";
+import { useI18n } from "../../../i18n";
 import { TOOL_CARDS } from "./fileToolsHelpers";
 
 interface FileToolsHubProps {
@@ -12,7 +13,8 @@ export const FileToolsHub: React.FC<FileToolsHubProps> = ({
   isDragOver,
   onSelectTool,
 }) => {
-    return (
+  const { t } = useI18n();
+  return (
       <div
         onClick={(e) => e.stopPropagation()}
         className={`flex flex-col px-0.5 transition-colors ${
@@ -21,7 +23,7 @@ export const FileToolsHub: React.FC<FileToolsHubProps> = ({
       >
         {isDragOver && (
           <div className="mb-2 flex items-center justify-center rounded-lg wdi-accent-soft py-1 text-[10px] font-bold wdi-accent-text">
-            Rilascia qui i file!
+            {t("filetools.dropFilesHere")}
           </div>
         )}
 
@@ -40,10 +42,10 @@ export const FileToolsHub: React.FC<FileToolsHubProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] font-bold leading-tight">
-                  {card.title}
+                  {t(`filetools.tool.${card.id}.title`)}
                 </div>
                 <div className="mt-0.5 text-[10px] leading-tight opacity-75">
-                  {card.subtitle}
+                  {t(`filetools.tool.${card.id}.subtitle`)}
                 </div>
               </div>
             </button>
