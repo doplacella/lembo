@@ -1,6 +1,7 @@
 import React from "react";
 import { RadioNowPlayingPayload, WebRadioStation } from "../../../types/plugins";
 import { StationIcon } from "../../StationIcon";
+import { useI18n } from "../../../i18n";
 import { isHlsStreamUrl, isLegacyPlaylistUrl } from "./mediaUtils";
 
 interface WebRadioColumnProps {
@@ -24,6 +25,7 @@ export const WebRadioColumn: React.FC<WebRadioColumnProps> = ({
   onSelectRadioStation,
   onStopRadio,
 }) => {
+  const { t } = useI18n();
   const nowPlayingText = radioNowPlaying?.title
     ? [radioNowPlaying.title, radioNowPlaying.artist]
         .map((s) => (s ?? "").trim())
@@ -34,7 +36,7 @@ export const WebRadioColumn: React.FC<WebRadioColumnProps> = ({
   if (radioStations.length === 0) {
     return (
       <div className="m-1 flex h-full items-center justify-center rounded-xl bg-black/3 px-3 py-5 text-center text-[11px] opacity-70 dark:bg-white/4">
-        Nessuna stazione abilitata. Configurale da Impostazioni → Radio.
+        {t("webradio.empty")}
       </div>
     );
   }
@@ -51,14 +53,14 @@ export const WebRadioColumn: React.FC<WebRadioColumnProps> = ({
           const isLegacyPl = isLegacyPlaylistUrl(st.streamUrl);
 
           const tooltip = isWait
-            ? `${st.name} · Connessione… (clicca per fermare)`
+            ? t("webradio.connectingTitle", { name: st.name })
             : isLive
-            ? `${st.name}${nowPlayingText ? ` · ${nowPlayingText}` : " · In diretta"} (clicca per fermare)`
+            ? t("webradio.liveTitle", { name: st.name, info: nowPlayingText ?? t("webradio.liveLabel") })
             : isLegacyPl
-            ? `Ascolta ${st.name} · Playlist legacy (.pls/.asx)`
+            ? t("webradio.listenLegacy", { name: st.name })
             : isHls
-            ? `Ascolta ${st.name} · Flusso HLS (.m3u8)`
-            : `Ascolta ${st.name}`;
+            ? t("webradio.listenHls", { name: st.name })
+            : t("webradio.listen", { name: st.name });
 
           return (
             <button

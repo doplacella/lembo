@@ -140,6 +140,7 @@ import { IslandOverflowDrawer } from "./IslandOverflowDrawer";
 import { IslandExpandedPanel } from "./IslandExpandedPanel";
 import { SystemHudStrip } from "./SystemHudStrip";
 import { NotchBottomProgress } from "./NotchBottomProgress";
+import { translatePluginLabel, useI18n } from "../../i18n";
 import type { ActiveWorkspaceProps } from "./lemboTypes";
 
 export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
@@ -183,6 +184,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   onFinishCollapseToUltra,
   onNotifyWheelToggleAttempt,
 }) => {
+  const { t } = useI18n();
   const [plugins, setPlugins] = useState<PluginConfig[]>(loadSavedPlugins);
   const [hoveredPlugin, setHoveredPlugin] = useState<PluginId | null>(null);
   const [pinnedPlugin, setPinnedPlugin] = useState<PluginId | null>(
@@ -648,7 +650,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   }, []);
 
   handleLanFileReceivedRef.current = (fileName: string) => {
-    triggerSystemHud({ kind: "lanShare", label: `Ricevuto: ${fileName}` }, 2600);
+    triggerSystemHud({ kind: "lanShare", label: t("hud.lanReceived", { file: fileName }) }, 2600);
   };
 
   // Mantiene sincronizzati i flag di soppressione HUD letti dal componente radice
@@ -681,7 +683,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       triggerSystemHud(
         {
           kind: "power",
-          label: plugged ? "Rete elettrica" : "Su batteria",
+          label: plugged ? t("hud.powerAc") : t("hud.powerBattery"),
           valuePercent: battery.percent,
           active: plugged,
         },
@@ -689,11 +691,11 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       );
     } else if (bright !== null && prev.brightness !== null && prev.brightness !== bright) {
       triggerSystemHud(
-        { kind: "brightness", label: "Luminosità", valuePercent: bright },
+        { kind: "brightness", label: t("hud.brightness"), valuePercent: bright },
         1550
       );
     }
-  }, [battery, activePlugin, telemetryTab, triggerSystemHud]);
+  }, [battery, activePlugin, telemetryTab, triggerSystemHud, t]);
 
   // HUD batteria periferiche Bluetooth (nuova connessione o soglia <= 20%, solo dopo il primo load)
   const prevBtMapRef = useRef<Map<string, number> | null>(null);
@@ -716,13 +718,13 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       }
       if (prevPct > 20 && dev.percent <= 20) {
         triggerSystemHud(
-          { kind: "btBattery", label: `${dev.name} scarico`, valuePercent: dev.percent },
+          { kind: "btBattery", label: t("hud.btLow", { name: dev.name }), valuePercent: dev.percent },
           2600
         );
         break;
       }
     }
-  }, [btDevices, btLoaded, activePlugin, telemetryTab, triggerSystemHud]);
+  }, [btDevices, btLoaded, activePlugin, telemetryTab, triggerSystemHud, t]);
 
   // Auto-rimozione opzionale delle voci sensibili (OTP, chiavi, password) dagli Appunti
   useEffect(() => {
@@ -2273,13 +2275,11 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                   title={
                     plugin.id === "sysmon" && battery
                       ? battery.hasBattery
-                        ? `${plugin.label} · Bat ${battery.percent}%${
-                            battery.isCharging ? "⚡" : ""
-                          }`
-                        : `${plugin.label} · CA`
-                      : plugin.label
+                        ? `${translatePluginLabel(plugin.id, plugin.label, t)} · ${t("bar.batteryShort", { pct: battery.percent, charging: battery.isCharging ? "⚡" : "" })}`
+                        : `${translatePluginLabel(plugin.id, plugin.label, t)} · ${t("bar.acPowerShort")}`
+                      : translatePluginLabel(plugin.id, plugin.label, t)
                   }
-                  aria-label={plugin.label}
+                  aria-label={translatePluginLabel(plugin.id, plugin.label, t)}
                   onPointerDown={(e) => {
                     if (e.button !== 0) return;
                     beginDragPointerDown(plugin.id, e.clientX);
@@ -2375,8 +2375,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           {hasOverflowIcons && (
             <button
               type="button"
-              title={`Altri ${overflowBarPlugins.length} widget`}
-              aria-label="Altri widget"
+              title={t("bar.overflowTitle", { count: overflowBarPlugins.length })}
+              aria-label={t("bar.overflowAria")}
               onMouseEnter={() => {
                 clearCloseTimer();
                 setHoveredPlugin(null);
@@ -2405,8 +2405,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           {/* Icona Modalità riposo Ultra-compatta (spegne i widget per risparmiare memoria) */}
           <button
             type="button"
-            title="Modalità Ultra-compatta"
-            aria-label="Modalità Ultra-compatta"
+            title={t("bar.ultraCompact")}
+            aria-label={t("bar.ultraCompact")}
             onMouseEnter={() => {
               clearCloseTimer();
               setHoveredPlugin(null);
@@ -2439,17 +2439,17 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             type="button"
             title={
               !google.authenticated
-                ? "Collega Google per leggere Gmail"
+                ? t("bar.gmail.connect")
                 : !google.hasGmailAccess
-                ? "Permesso Gmail non attivo · Apri Impostazioni"
+                ? t("bar.gmail.missingScope")
                 : gmailUnreadCount > 0
-                ? `${gmailUnreadCount} email non lette in Gmail · Clicca per aprire la posta`
-                : "Apri Gmail"
+                ? t("bar.gmail.unreadTitle", { count: gmailUnreadCount })
+                : t("bar.gmail.open")
             }
             aria-label={
               gmailUnreadCount > 0
-                ? `Gmail (${gmailUnreadCount} non lette)`
-                : "Apri Gmail"
+                ? t("bar.gmail.unreadAria", { count: gmailUnreadCount })
+                : t("bar.gmail.open")
             }
             onMouseEnter={() => {
               clearCloseTimer();
@@ -2491,8 +2491,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           {/* Icona ingranaggio Impostazioni */}
           <button
             type="button"
-            title="Impostazioni"
-            aria-label="Impostazioni"
+            title={t("settings.subtitle")}
+            aria-label={t("settings.subtitle")}
             onMouseEnter={() => {
               clearCloseTimer();
               setHoveredPlugin(null);
@@ -2775,8 +2775,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                         {
                           kind: "ocr",
                           label: res.text.trim()
-                            ? `OCR: ${res.lineCount} ${res.lineCount === 1 ? "riga" : "righe"} copiate`
-                            : "OCR: nessun testo trovato",
+                            ? t(res.lineCount === 1 ? "hud.ocrOne" : "hud.ocrMany", { count: res.lineCount })
+                            : t("hud.ocrEmpty"),
                           active: Boolean(res.text.trim()),
                         },
                         2400

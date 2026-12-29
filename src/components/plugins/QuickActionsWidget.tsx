@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useI18n } from "../../i18n";
 import { QuickActionTileId, QuickActionsPayload } from "../../types/plugins";
 
 const DEFAULT_ENABLED_TILES: QuickActionTileId[] = [
@@ -36,6 +37,7 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
   onEmptyRecycleBin,
   onRunSystemAction,
 }) => {
+  const { t } = useI18n();
   const [confirmAction, setConfirmAction] = useState<
     "sleep" | "restart" | "recycle" | null
   >(null);
@@ -90,10 +92,10 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               <div className="text-[10px] font-bold leading-tight">Bluetooth</div>
               <div className="text-[10px] opacity-65">
                 {!quickActions.bluetoothAvailable
-                  ? "Non presente"
+                  ? t("quickactions.missing")
                   : quickActions.bluetoothEnabled
-                  ? "Attivo"
-                  : "Spento"}
+                  ? t("settings.quickactions.on")
+                  : t("quickactions.off")}
               </div>
             </div>
           </button>
@@ -133,10 +135,10 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               <div className="text-[10px] font-bold leading-tight">Wi-Fi</div>
               <div className="text-[10px] opacity-65">
                 {!quickActions.wifiAvailable
-                  ? "Non presente"
+                  ? t("quickactions.missing")
                   : quickActions.wifiEnabled
-                  ? "Attivo"
-                  : "Spento"}
+                  ? t("settings.quickactions.on")
+                  : t("quickactions.off")}
               </div>
             </div>
           </button>
@@ -153,8 +155,8 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
             onClick={() => onToggleAirplaneMode?.()}
             title={
               quickActions.airplaneModeActive
-                ? quickActions.airplaneRestoreHint || "Disattiva Modalità Aereo"
-                : "Disattiva temporaneamente le radio attive"
+                ? quickActions.airplaneRestoreHint || t("quickactions.airplaneDisable")
+                : t("quickactions.airplaneEnable")
             }
             className={`flex flex-col items-start justify-between rounded-xl p-2 text-left transition cursor-pointer disabled:opacity-40 ${
               quickActions.airplaneModeActive
@@ -185,7 +187,7 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               />
             </div>
             <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Aereo</div>
+              <div className="text-[10px] font-bold leading-tight">{t("quickactions.airplaneShort")}</div>
               <div className="truncate text-[10px] opacity-65">
                 {quickActions.airplaneModeActive
                   ? quickActions.airplaneRestoreHint
@@ -214,8 +216,8 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               <path strokeLinecap="round" d="M8 21h8M12 17v4M4 5l16 10" />
             </svg>
             <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Spegni Display</div>
-              <div className="text-[10px] opacity-65">Standby monitor</div>
+              <div className="text-[10px] font-bold leading-tight">{t("settings.quickactions.tile.display_off")}</div>
+              <div className="text-[10px] opacity-65">{t("quickactions.displaySub")}</div>
             </div>
           </button>
         )}
@@ -241,7 +243,7 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               />
             </svg>
             <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Blocca PC</div>
+              <div className="text-[10px] font-bold leading-tight">{t("settings.quickactions.tile.lock")}</div>
               <div className="text-[10px] opacity-65">Win + L</div>
             </div>
           </button>
@@ -268,11 +270,11 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               />
             </svg>
             <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Svuota Cestino</div>
+              <div className="text-[10px] font-bold leading-tight">{t("settings.quickactions.tile.recycle")}</div>
               <div className="text-[10px] tabular-nums opacity-65">
                 {quickActions.recycleBinItems === 0
-                  ? "Vuoto"
-                  : `${quickActions.recycleBinItems} elem · ${quickActions.recycleBinSizeMb.toFixed(0)} MB`}
+                  ? t("quickactions.empty")
+                  : t("quickactions.binStats", { count: quickActions.recycleBinItems, size: quickActions.recycleBinSizeMb.toFixed(0) })}
               </div>
             </div>
           </button>
@@ -298,8 +300,8 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               />
             </svg>
             <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Sospendi</div>
-              <div className="text-[10px] opacity-65">Ibernazione / Sleep</div>
+              <div className="text-[10px] font-bold leading-tight">{t("settings.quickactions.tile.sleep")}</div>
+              <div className="text-[10px] opacity-65">{t("quickactions.sleepSub")}</div>
             </div>
           </button>
         )}
@@ -324,8 +326,8 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               />
             </svg>
             <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Riavvia</div>
-              <div className="text-[10px] opacity-65">Riavvio Windows</div>
+              <div className="text-[10px] font-bold leading-tight">{t("settings.quickactions.tile.restart")}</div>
+              <div className="text-[10px] opacity-65">{t("quickactions.restartSub")}</div>
             </div>
           </button>
         )}
@@ -334,7 +336,7 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
           <button
             type="button"
             onClick={() => onRunSystemAction("terminal")}
-            title="Apri Windows Terminal (fallback PowerShell)"
+            title={t("quickactions.terminalTitle")}
             className="flex flex-col items-start justify-between rounded-xl bg-black/4 p-2 text-left transition wdi-accent-row-hover dark:bg-white/5 cursor-pointer"
           >
             <svg
@@ -352,7 +354,7 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               />
             </svg>
             <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Terminale</div>
+              <div className="text-[10px] font-bold leading-tight">{t("settings.quickactions.tile.terminal")}</div>
               <div className="text-[10px] opacity-65">Windows Terminal</div>
             </div>
           </button>
@@ -378,8 +380,8 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               />
             </svg>
             <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Audio PC</div>
-              <div className="text-[10px] opacity-65">Impostazioni suono</div>
+              <div className="text-[10px] font-bold leading-tight">{t("settings.quickactions.tile.settings_sound")}</div>
+              <div className="text-[10px] opacity-65">{t("quickactions.soundSub")}</div>
             </div>
           </button>
         )}
@@ -404,8 +406,8 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               />
             </svg>
             <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Non disturbare</div>
-              <div className="text-[10px] opacity-65">Apri Focus ↗</div>
+              <div className="text-[10px] font-bold leading-tight">{t("settings.quickactions.tile.settings_focus")}</div>
+              <div className="text-[10px] opacity-65">{t("quickactions.focusSub")}</div>
             </div>
           </button>
         )}
@@ -415,10 +417,10 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
         <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-amber-500/15 px-2.5 py-1.5 text-[10px]">
           <span className="font-semibold">
             {confirmAction === "sleep"
-              ? "Confermi la sospensione del PC?"
+              ? t("quickactions.confirmSleep")
               : confirmAction === "restart"
-              ? "Confermi il riavvio di Windows?"
-              : "Svuotare definitivamente il Cestino?"}
+              ? t("quickactions.confirmRestart")
+              : t("quickactions.confirmRecycle")}
           </span>
           <div className="flex items-center gap-1 shrink-0">
             <button
@@ -434,14 +436,14 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
               }}
               className="rounded-lg bg-amber-600 px-2 py-0.5 font-bold text-white hover:bg-amber-500 cursor-pointer"
             >
-              Conferma
+              {t("quickactions.confirmBtn")}
             </button>
             <button
               type="button"
               onClick={() => setConfirmAction(null)}
               className="rounded-lg bg-black/10 px-2 py-0.5 font-semibold dark:bg-white/15 cursor-pointer"
             >
-              Annulla
+              {t("common.cancel")}
             </button>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
+import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   DropShelfItem,
@@ -109,6 +110,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
   onStartLanShare,
   onStopLanShare,
 }) => {
+  const { t } = useI18n();
   const count = shelf.items.length;
   const suppressClickRef = useRef(false);
   const [showQrView, setShowQrView] = useState(false);
@@ -176,7 +178,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                 {qrData ? (
                   <svg
                     role="img"
-                    aria-label="Codice QR condivisione Wi-Fi"
+                    aria-label={t("dropshelf.qrAria")}
                     viewBox={`0 0 ${qrData.size} ${qrData.size}`}
                     shapeRendering="crispEdges"
                     className="h-24 w-24"
@@ -186,7 +188,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                   </svg>
                 ) : (
                   <div className="flex h-24 w-24 items-center justify-center text-[10px] text-zinc-500">
-                    QR non disp.
+                    {t("dropshelf.qrUnavailable")}
                   </div>
                 )}
               </div>
@@ -195,7 +197,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                 <div className="flex items-center justify-between gap-1">
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/18 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                    Wi-Fi attiva
+                    {t("dropshelf.wifiActive")}
                   </span>
                   <span className="text-[10px] font-bold tabular-nums opacity-75">
                     {formatCountdown(lanShareRemainingSec)}
@@ -214,7 +216,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                     onClick={handleCopyLanUrl}
                     className="shrink-0 rounded bg-black/8 px-1.5 py-0.5 text-[10px] font-bold hover:bg-black/15 dark:bg-white/12 dark:hover:bg-white/20 cursor-pointer"
                   >
-                    {urlCopied ? "OK" : "Copia"}
+                    {urlCopied ? "OK" : t("notes.copy")}
                   </button>
                 </div>
 
@@ -238,17 +240,17 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                   onClick={() => onStopLanShare?.()}
                   className="w-full rounded-lg bg-rose-500/15 py-1 text-[10px] font-bold text-rose-600 transition hover:bg-rose-500/25 disabled:opacity-45 dark:text-rose-300 cursor-pointer"
                 >
-                  {lanShareBusy ? "Chiusura..." : "Termina sessione"}
+                  {lanShareBusy ? t("dropshelf.closing") : t("dropshelf.stopSession")}
                 </button>
               </div>
             </div>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 py-1 text-center">
               <div className="text-[11px] font-bold">
-                Scambio file Telefono ↔ PC
+                {t("dropshelf.lanHeading")}
               </div>
               <div className="max-w-60 text-[10px] leading-snug opacity-70">
-                Apre un link locale temporaneo con QR sulla tua rete Wi-Fi per inviare file alla mensola o scaricarli sul telefono.
+                {t("dropshelf.lanDesc")}
               </div>
               <div className="flex items-center gap-1">
                 {([5, 10, 30] as const).map((m) => (
@@ -272,10 +274,10 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                 onClick={() => onStartLanShare(durationMins)}
                 className="wdi-accent-solid mt-0.5 rounded-xl px-3.5 py-1.5 text-[10px] font-bold shadow-xs transition disabled:opacity-45 cursor-pointer"
               >
-                {lanShareBusy ? "Avvio server..." : "Avvia & genera QR"}
+                {lanShareBusy ? t("dropshelf.starting") : t("dropshelf.startQr")}
               </button>
               <div className="text-[10px] opacity-55">
-                Solo LAN · scadenza automatica · senza cloud
+                {t("dropshelf.lanPrivacyNote")}
               </div>
             </div>
           )}
@@ -304,11 +306,11 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
           </svg>
           <div className="mt-1 text-[11px] font-bold">
             {isDragOverBar
-              ? "Rilascia qui per parcheggiare i file!"
-              : "Trascina qui file o cartelle da qualsiasi finestra"}
+              ? t("dropshelf.dropHere")
+              : t("dropshelf.dragPrompt")}
           </div>
           <div className="mt-0.5 text-[10px] opacity-65">
-            Raccogli file da cartelle diverse, copiali insieme (Ctrl+V) o comprimili in .zip
+            {t("dropshelf.emptyHint")}
           </div>
         </div>
       ) : (
@@ -343,7 +345,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                     }
                     onOpenItem(item.filePath);
                   }}
-                  title={`${item.filePath}\nTrascina verso Esplora Risorse/Desktop (OLE) o clicca per aprire`}
+                  title={t("dropshelf.itemTitle", { path: item.filePath })}
                   className="wdi-accent-row-hover group flex select-none items-center justify-between gap-1.5 rounded-xl bg-black/3 px-2 py-1 transition dark:bg-white/4 cursor-grab active:cursor-grabbing"
                 >
                   <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -387,10 +389,10 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                         e.stopPropagation();
                         onCopyFilesToClipboard([item.filePath]);
                       }}
-                      title="Copia questo file negli appunti (Ctrl+V)"
+                      title={t("dropshelf.copyItemTitle")}
                       className="rounded p-1 text-[10px] font-semibold opacity-0 transition hover:bg-black/10 group-hover:opacity-80 hover:opacity-100! dark:hover:bg-white/15 cursor-pointer"
                     >
-                      Copia
+                      {t("notes.copy")}
                     </button>
                     <button
                       type="button"
@@ -398,7 +400,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                         e.stopPropagation();
                         onRevealItem(item.filePath);
                       }}
-                      title="Mostra in Esplora Risorse"
+                      title={t("dropshelf.revealTitle")}
                       className="rounded p-1 opacity-0 transition hover:bg-black/10 group-hover:opacity-80 hover:opacity-100! dark:hover:bg-white/15 cursor-pointer"
                     >
                       <svg
@@ -421,7 +423,7 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                         e.stopPropagation();
                         onRemoveItem(item.id);
                       }}
-                      title="Rimuovi dalla mensola"
+                      title={t("dropshelf.removeTitle")}
                       className="rounded px-1.5 py-0.5 text-[10px] font-bold text-rose-500 opacity-65 transition hover:bg-rose-500/15 hover:opacity-100 cursor-pointer"
                     >
                       ×
@@ -447,17 +449,17 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
             <button
               type="button"
               onClick={() => onCopyFilesToClipboard(null)}
-              title="Copia tutti i file negli appunti"
+              title={t("dropshelf.copyAllTitle")}
               className="wdi-accent-solid flex h-7 min-w-0 flex-1 items-center justify-center truncate rounded-lg px-2 text-[10px] font-bold shadow-xs transition cursor-pointer"
             >
-              <span className="truncate">Copia ({count})</span>
+              <span className="truncate">{t("dropshelf.copyCount", { count })}</span>
             </button>
 
             <button
               type="button"
               disabled={isBusy}
               onClick={onCreateZipArchive}
-              title="Crea archivio .zip sul Desktop"
+              title={t("dropshelf.zipTitle")}
               className="wdi-accent-chip wdi-accent-chip-hover flex h-7 shrink-0 items-center justify-center rounded-lg px-2 text-[10px] font-bold transition disabled:opacity-40 cursor-pointer"
             >
               <span>{isBusy ? "ZIP..." : ".zip"}</span>
@@ -472,8 +474,8 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
                   shelf.items.map((it) => it.filePath)
                 );
               }}
-              title={`${count} file · ${shelf.totalSizeLabel} — Trascina fuori tutti i file verso Esplora Risorse o il Desktop`}
-              aria-label={`Trascina tutti i ${count} file parcheggiati`}
+              title={t("dropshelf.dragAllTitle", { count, size: shelf.totalSizeLabel })}
+              aria-label={t("dropshelf.dragAllAria", { count })}
               className="wdi-accent-chip wdi-accent-chip-hover flex h-7 max-w-22 shrink-0 select-none items-center justify-center truncate rounded-lg px-1.5 text-[10px] font-bold tabular-nums cursor-grab active:cursor-grabbing"
             >
               <span className="truncate">
@@ -490,15 +492,15 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
             aria-pressed={showQrView}
             aria-label={
               showQrView
-                ? "Torna alla lista file della mensola"
-                : "Condividi o ricevi file via Wi-Fi QR"
+                ? t("dropshelf.backToFilesAria")
+                : t("dropshelf.shareQrAria")
             }
             title={
               showQrView
-                ? "Torna ai file"
+                ? t("dropshelf.backToFiles")
                 : lanActive
-                ? "Condivisione Wi-Fi attiva · mostra il QR"
-                : "Condividi o ricevi file dal telefono via Wi-Fi / QR"
+                ? t("dropshelf.wifiActiveShowQr")
+                : t("dropshelf.shareQrTitle")
             }
             className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition cursor-pointer ${
               showQrView
@@ -547,8 +549,8 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
             type="button"
             disabled={isBusy}
             onClick={onPickFiles}
-            title="Aggiungi file alla mensola"
-            aria-label="Aggiungi file alla mensola"
+            title={t("dropshelf.addFiles")}
+            aria-label={t("dropshelf.addFiles")}
             className="wdi-accent-chip wdi-accent-chip-hover flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition disabled:opacity-40 cursor-pointer"
           >
             <svg
@@ -569,8 +571,8 @@ export const DropShelfExpandedCard: React.FC<DropShelfExpandedCardProps> = ({
           <button
             type="button"
             onClick={onClearShelf}
-            title="Svuota area di appoggio"
-            aria-label="Svuota area di appoggio"
+            title={t("dropshelf.clearShelf")}
+            aria-label={t("dropshelf.clearShelf")}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-rose-600 opacity-80 transition hover:bg-rose-500/15 hover:opacity-100 dark:text-rose-400 cursor-pointer"
           >
             <svg

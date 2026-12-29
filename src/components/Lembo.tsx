@@ -45,7 +45,7 @@ import { LemboActiveWorkspace } from "./island/LemboActiveWorkspace";
 export const Lembo: React.FC<{
   effectiveTheme?: "light" | "dark";
 }> = ({ effectiveTheme }) => {
-  useI18n();
+  const { t } = useI18n();
   const resolvedTheme: "light" | "dark" =
     effectiveTheme ??
     (typeof document !== "undefined" &&
@@ -247,26 +247,26 @@ export const Lembo: React.FC<{
     if (volumeHudSuppressedRef.current) return;
 
     if (prev.deviceId && volume.activeDeviceId && prev.deviceId !== volume.activeDeviceId) {
-      const devName = volume.activeDeviceName?.trim() || "Uscita audio";
+      const devName = volume.activeDeviceName?.trim() || t("hud.audioOutput");
       triggerSystemHud({ kind: "audioDevice", label: devName }, 2200);
     } else if (prev.muted !== volume.isMuted) {
       triggerSystemHud(
         volume.isMuted
-          ? { kind: "mute", label: "Audio", valuePercent: 0 }
-          : { kind: "volume", label: "Audio", valuePercent: volume.volumePercent },
+          ? { kind: "mute", label: t("hud.audio"), valuePercent: 0 }
+          : { kind: "volume", label: t("hud.audio"), valuePercent: volume.volumePercent },
         1650
       );
     } else if (prev.percent !== volume.volumePercent) {
       triggerSystemHud(
         {
           kind: volume.isMuted || volume.volumePercent === 0 ? "mute" : "volume",
-          label: "Volume",
+          label: t("hud.volume"),
           valuePercent: volume.volumePercent,
         },
         1550
       );
     }
-  }, [volume, triggerSystemHud]);
+  }, [volume, triggerSystemHud, t]);
 
   // HUD stato Bloc Maiusc (evento emesso dal thread hotkeys.rs, attivo anche in Ultra-compatta)
   useEffect(() => {
@@ -274,7 +274,7 @@ export const Lembo: React.FC<{
     listen<boolean>("system:caps-lock", (event) => {
       const capsOn = Boolean(event.payload);
       triggerSystemHud(
-        { kind: "capslock", label: "Bloc Maiusc", active: capsOn },
+        { kind: "capslock", label: t("hud.capsLock"), active: capsOn },
         1400
       );
     }).then((fn) => {
@@ -283,7 +283,7 @@ export const Lembo: React.FC<{
     return () => {
       if (unlisten) unlisten();
     };
-  }, [triggerSystemHud]);
+  }, [triggerSystemHud, t]);
 
   // Comunica al backend quali listener ultra-leggeri mantenere attivi in modalità Ultra-compatta
   useEffect(() => {

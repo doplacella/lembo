@@ -6,6 +6,7 @@ import {
   SysMonPayload,
   SysMonPreferences,
 } from "../../types/plugins";
+import { useI18n } from "../../i18n";
 import { formatSpeed } from "./NetworkWidget";
 
 function loadColor(pct: number): string {
@@ -83,6 +84,7 @@ export const SysMonExpandedCard: React.FC<{
   battery = null,
   onSelectTab,
 }) => {
+  const { t } = useI18n();
   const [procSort, setProcSort] = useState<"cpu" | "ram">("cpu");
   const [confirmPid, setConfirmPid] = useState<number | null>(null);
 
@@ -141,7 +143,7 @@ export const SysMonExpandedCard: React.FC<{
             />
           ) : (
             <div className="mt-1 text-[10px] opacity-55">
-              Carico di sistema
+              {t("sysmon.systemLoad")}
             </div>
           )}
         </div>
@@ -153,7 +155,7 @@ export const SysMonExpandedCard: React.FC<{
               <rect x="3" y="7" width="18" height="10" rx="2" />
               <path strokeLinecap="round" d="M7 11v2M11 11v2M15 11v2M17 7v-2M7 7v-2M12 17v2" />
             </svg>
-            <span className="truncate">Memoria</span>
+            <span className="truncate">{t("sysmon.memory")}</span>
           </div>
           <div className="mt-0.5 text-[15px] font-extrabold leading-tight tracking-tight tabular-nums text-zinc-950 dark:text-white">
             {sysmon ? `${sysmon.ramPercent}%` : "--%"}
@@ -175,7 +177,7 @@ export const SysMonExpandedCard: React.FC<{
             <div className="mt-1 truncate text-[10px] tabular-nums opacity-55">
               {sysmon
                 ? `${sysmon.ramUsedGb.toFixed(1)} / ${sysmon.ramTotalGb.toFixed(0)} GB`
-                : "Rilevamento..."}
+                : t("sysmon.detecting")}
             </div>
           )}
         </div>
@@ -188,7 +190,7 @@ export const SysMonExpandedCard: React.FC<{
               <path strokeLinecap="round" d="M3 13h18M7 16h.01" />
             </svg>
             <span className="truncate">
-              {primaryDisk ? `Disco ${primaryDisk.drive}` : "Archiviazione"}
+              {primaryDisk ? t("sysmon.diskDrive", { drive: primaryDisk.drive }) : t("sysmon.storage")}
             </span>
           </div>
           <div className="mt-0.5 text-[15px] font-extrabold leading-tight tracking-tight tabular-nums text-zinc-950 dark:text-white">
@@ -204,8 +206,8 @@ export const SysMonExpandedCard: React.FC<{
           </div>
           <div className="mt-1.5 truncate text-[10px] tabular-nums opacity-60">
             {primaryDisk
-              ? `${primaryDisk.freeGb.toFixed(0)} GB liberi di ${primaryDisk.totalGb.toFixed(0)}`
-              : "Nessun volume rilevato"}
+              ? t("sysmon.diskFree", { free: primaryDisk.freeGb.toFixed(0), total: primaryDisk.totalGb.toFixed(0) })
+              : t("sysmon.noVolume")}
           </div>
         </div>
 
@@ -213,7 +215,7 @@ export const SysMonExpandedCard: React.FC<{
         <button
           type="button"
           onClick={() => onSelectTab?.("network")}
-          title="Apri dettagli Rete"
+          title={t("sysmon.openNetwork")}
           className="group min-w-0 rounded-lg text-left transition hover:opacity-100 cursor-pointer"
         >
           <div className="flex items-center gap-1 text-[10px] font-medium opacity-60 group-hover:opacity-85">
@@ -221,7 +223,7 @@ export const SysMonExpandedCard: React.FC<{
               <circle cx="12" cy="12" r="9" />
               <path strokeLinecap="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" />
             </svg>
-            <span className="truncate">Rete</span>
+            <span className="truncate">{t("telemetry.tab.network")}</span>
           </div>
           <div className="mt-0.5 truncate text-[14px] font-extrabold leading-tight tracking-tight tabular-nums text-zinc-950 dark:text-white">
             {network
@@ -242,8 +244,8 @@ export const SysMonExpandedCard: React.FC<{
             {network
               ? netConnected
                 ? `↑ ${formatSpeed(network.uploadBytesPerSec)}`
-                : "Non connesso"
-              : "Rilevamento..."}
+                : t("sysmon.disconnected")
+              : t("sysmon.detecting")}
           </div>
         </button>
 
@@ -251,14 +253,14 @@ export const SysMonExpandedCard: React.FC<{
         <button
           type="button"
           onClick={() => onSelectTab?.("network")}
-          title="Apri dettagli connessione"
+          title={t("sysmon.openConn")}
           className="group min-w-0 rounded-lg text-left transition hover:opacity-100 cursor-pointer"
         >
           <div className="flex items-center gap-1 text-[10px] font-medium opacity-60 group-hover:opacity-85">
             <svg className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M2 12h4l3-7 4 14 3-7h6" />
             </svg>
-            <span className="truncate">Latenza</span>
+            <span className="truncate">{t("sysmon.latency")}</span>
           </div>
           <div className="mt-0.5 text-[14px] font-extrabold leading-tight tracking-tight tabular-nums text-zinc-950 dark:text-white">
             {network?.pingMs !== null && network?.pingMs !== undefined
@@ -285,7 +287,7 @@ export const SysMonExpandedCard: React.FC<{
             />
           </div>
           <div className="mt-1 truncate text-[10px] opacity-60">
-            {network?.connectionType || "Stato sconosciuto"}
+            {network?.connectionType || t("sysmon.unknownState")}
           </div>
         </button>
 
@@ -293,7 +295,7 @@ export const SysMonExpandedCard: React.FC<{
         <button
           type="button"
           onClick={() => onSelectTab?.("battery")}
-          title="Apri dettagli Batteria e Luminosità"
+          title={t("sysmon.openBattery")}
           className="group min-w-0 rounded-lg text-left transition hover:opacity-100 cursor-pointer"
         >
           <div className="flex items-center gap-1 text-[10px] font-medium opacity-60 group-hover:opacity-85">
@@ -301,10 +303,10 @@ export const SysMonExpandedCard: React.FC<{
               <rect x="2" y="7" width="18" height="10" rx="2" />
               <path strokeLinecap="round" d="M22 10.5v3" />
             </svg>
-            <span className="truncate">Batteria</span>
+            <span className="truncate">{t("telemetry.tab.battery")}</span>
           </div>
           <div className="mt-0.5 text-[14px] font-extrabold leading-tight tracking-tight tabular-nums text-zinc-950 dark:text-white">
-            {battery ? (battery.hasBattery ? `${battery.percent}%` : "CA") : "--"}
+            {battery ? (battery.hasBattery ? `${battery.percent}%` : t("telemetry.acShort")) : "--"}
           </div>
           <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
             <div
@@ -314,14 +316,14 @@ export const SysMonExpandedCard: React.FC<{
           </div>
           <div className="mt-1 truncate text-[10px] opacity-60">
             {!battery
-              ? "Rilevamento..."
+              ? t("sysmon.detecting")
               : !battery.hasBattery
-              ? "Rete elettrica"
+              ? t("hud.powerAc")
               : battery.isCharging
-              ? "In carica ⚡"
+              ? t("battery.charging")
               : battery.isPluggedIn
-              ? "Collegato"
-              : "A batteria"}
+              ? t("battery.pluggedIn")
+              : t("battery.onBattery")}
           </div>
         </button>
       </div>
@@ -359,7 +361,7 @@ export const SysMonExpandedCard: React.FC<{
           <EtchedDivider className="mb-2" />
           <div className="mb-1 flex items-center justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
-              Processi principali
+              {t("sysmon.topProcesses")}
             </span>
             <div className="flex items-center rounded-md bg-black/5 p-0.5 text-[10px] font-bold dark:bg-white/10">
               <button
@@ -420,7 +422,7 @@ export const SysMonExpandedCard: React.FC<{
                         }}
                         className="rounded bg-rose-500 px-1.5 py-0.2 text-[10px] font-bold text-white hover:bg-rose-600 cursor-pointer"
                       >
-                        Chiudi
+                        {t("common.close")}
                       </button>
                       <button
                         type="button"
@@ -434,10 +436,10 @@ export const SysMonExpandedCard: React.FC<{
                     <button
                       type="button"
                       onClick={() => setConfirmPid(proc.pid)}
-                      title={`Termina ${proc.name}`}
+                      title={t("sysmon.killTitle", { name: proc.name })}
                       className="shrink-0 rounded px-1 py-0.2 text-[10px] font-bold text-rose-600 opacity-0 transition hover:bg-rose-500/15 group-hover:opacity-85 hover:opacity-100! dark:text-rose-400 cursor-pointer"
                     >
-                      Termina
+                      {t("sysmon.killBtn")}
                     </button>
                   )}
                 </div>

@@ -10,6 +10,7 @@ import {
 } from "../../types/plugins";
 import { SysMonExpandedCard } from "./SysMonWidget";
 import { formatSpeed, NetworkExpandedCard } from "./NetworkWidget";
+import { useI18n } from "../../i18n";
 import { BatteryExpandedCard } from "./BatteryWidget";
 
 export type TelemetryTab = "sysmon" | "network" | "battery";
@@ -63,28 +64,29 @@ export const SystemTelemetryExpandedCard: React.FC<
   isRefreshingBt = false,
   onRefreshBt,
 }) => {
+  const { t } = useI18n();
   const tabs: { id: TelemetryTab; label: string; badge: string }[] = [
     {
       id: "sysmon",
-      label: "Salute PC",
+      label: t("telemetry.tab.sysmon"),
       badge: sysmon ? `${Math.round(sysmon.cpuPercent)}%` : "--",
     },
     {
       id: "network",
-      label: "Rete",
+      label: t("telemetry.tab.network"),
       badge: network
         ? network.isConnected
           ? formatSpeed(network.downloadBytesPerSec)
-          : "Offline"
+          : t("telemetry.offline")
         : "--",
     },
     {
       id: "battery",
-      label: "Batteria",
+      label: t("telemetry.tab.battery"),
       badge: battery
         ? battery.hasBattery
           ? `${battery.percent}%${battery.isCharging ? "⚡" : ""}`
-          : "CA"
+          : t("telemetry.acShort")
         : "--",
     },
   ];

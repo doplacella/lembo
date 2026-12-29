@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   POMODORO_MAX_MINUTES,
@@ -170,6 +171,8 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
   onSwitchPhase,
   onSetCustomMinutes,
 }) => {
+  const { t } = useI18n();
+  const phaseLabel = (p: PomodoroPhase) => p === "focus" ? "Focus" : p === "shortBreak" ? t("pomodoro.shortBreak") : t("pomodoro.longBreak");
   const isFocusPhase = pomodoro.phase === "focus";
   const phaseColor = isFocusPhase ? "var(--wdi-accent)" : "#10b981";
   const canAdjust = Boolean(onSetCustomMinutes) && !pomodoro.isRunning;
@@ -373,7 +376,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
       label: `${prefs.focusMinutes}m`,
       title:
         pomodoro.phase === "focus" && isCustomDuration
-          ? `Ripristina preset Focus (${prefs.focusMinutes}m)`
+          ? t("pomodoro.resetFocusPreset", { mins: prefs.focusMinutes })
           : "Focus",
     },
     {
@@ -381,16 +384,16 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
       label: `${prefs.shortBreakMinutes}m`,
       title:
         pomodoro.phase === "shortBreak" && isCustomDuration
-          ? `Ripristina preset Pausa breve (${prefs.shortBreakMinutes}m)`
-          : "Pausa breve",
+          ? t("pomodoro.resetShortPreset", { mins: prefs.shortBreakMinutes })
+          : t("pomodoro.shortBreak"),
     },
     {
       id: "longBreak",
       label: `${prefs.longBreakMinutes}m`,
       title:
         pomodoro.phase === "longBreak" && isCustomDuration
-          ? `Ripristina preset Pausa lunga (${prefs.longBreakMinutes}m)`
-          : "Pausa lunga",
+          ? t("pomodoro.resetLongPreset", { mins: prefs.longBreakMinutes })
+          : t("pomodoro.longBreak"),
     },
   ];
 
@@ -403,13 +406,13 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
     if (noteItems.length > 0 || todayEvents.length > 0 || focusTarget.kind !== "auto") {
       return resolvePomodoroTargetDisplay(focusTarget, noteItems, todayEvents);
     }
-    const fallbackTitle = activeTaskTitle?.trim() || "Nessun To-Do attivo";
+    const fallbackTitle = activeTaskTitle?.trim() || t("pomodoro.noActiveTodo");
     return {
       mode: "auto" as const,
       title: fallbackTitle,
       subtitle: activeTaskTitle?.trim()
-        ? "Automatico dalle Note · clicca per cambiare"
-        : "Clicca per scegliere un task o evento",
+        ? t("pomodoro.autoTargetHint")
+        : t("pomodoro.pickTargetHint"),
       isEvent: false,
       isFreeFocus: false,
     };
@@ -417,7 +420,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
 
   const targetTitle = resolvedTarget.title;
   const targetSubtitle = isDragging
-    ? `Durata personalizzata · ${dragMinutes}m (Shift: scatti da 5m)`
+    ? t("pomodoro.customDragHint", { mins: dragMinutes })
     : resolvedTarget.subtitle;
 
   const showTargetPicker = Boolean(onSelectFocusTarget);
@@ -439,7 +442,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
 
         <div
           role="tablist"
-          aria-label="Fasi Timer Pomodoro"
+          aria-label={t("pomodoro.phasesAria")}
           className="inline-flex items-center gap-0.5 rounded-full bg-black/6 p-0.5 text-[11px] font-semibold dark:bg-white/10"
         >
           {phaseTabs.map((tab) => {
@@ -473,10 +476,10 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
             aria-pressed={eyeBreakEnabled}
             title={
               eyeBreakEnabled
-                ? "Eye Break 20-20-20 attivo (clicca per disattivare)"
-                : "Attiva promemoria Eye Break (20s ogni 20 min di Focus)"
+                ? t("pomodoro.eyeBreakOnTitle")
+                : t("pomodoro.eyeBreakOffTitle")
             }
-            aria-label="Attiva o disattiva promemoria Eye Break"
+            aria-label={t("pomodoro.eyeBreakAria")}
             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition cursor-pointer ${
               eyeBreakEnabled
                 ? "wdi-accent-chip"
@@ -509,10 +512,10 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           onClick={onReset}
           title={
             isCustomDuration
-              ? `Azzera a ${Math.round(pomodoro.totalSeconds / 60)}m`
-              : "Azzera timer"
+              ? t("pomodoro.resetToMinTitle", { mins: Math.round(pomodoro.totalSeconds / 60) })
+              : t("pomodoro.resetAria")
           }
-          aria-label="Azzera timer"
+          aria-label={t("pomodoro.resetAria")}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:bg-black/12 active:scale-95 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
         >
           <svg
@@ -534,16 +537,16 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           ref={dialRef}
           role="slider"
           tabIndex={canAdjust ? 0 : -1}
-          aria-label="Durata timer Pomodoro in minuti"
+          aria-label={t("pomodoro.dialAria")}
           aria-valuemin={POMODORO_MIN_MINUTES}
           aria-valuemax={POMODORO_MAX_MINUTES}
           aria-valuenow={displayedMinutes}
-          aria-valuetext={`${displayedMinutes} minuti`}
+          aria-valuetext={t("pomodoro.minutesValue", { mins: displayedMinutes })}
           aria-disabled={!canAdjust}
           title={
             canAdjust
-              ? "Trascina il pomello sulla ghiera (5–60 min, Shift per scatti da 5m)"
-              : "Metti in pausa per regolare la durata"
+              ? t("pomodoro.dialDragTitle")
+              : t("pomodoro.dialPausedTitle")
           }
           onPointerDown={handleDialPointerDown}
           onPointerMove={handleDialPointerMove}
@@ -644,11 +647,11 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
             onClick={onToggleRunning}
             title={
               pomodoro.isRunning
-                ? `Metti in pausa ${PHASE_LABELS[pomodoro.phase]}`
-                : `Avvia ${PHASE_LABELS[pomodoro.phase]}`
+                ? t("pomodoro.pausePhaseTitle", { phase: phaseLabel(pomodoro.phase) })
+                : t("pomodoro.startPhaseTitle", { phase: phaseLabel(pomodoro.phase) })
             }
             aria-label={
-              pomodoro.isRunning ? "Metti in pausa timer" : "Avvia timer"
+              pomodoro.isRunning ? t("pomodoro.pauseAria") : t("pomodoro.startAria")
             }
             className="absolute inset-0 z-10 m-auto flex h-[68px] w-[68px] flex-col items-center justify-center gap-1 rounded-full transition hover:opacity-80 active:scale-95 cursor-pointer"
           >
@@ -682,8 +685,8 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
         <button
           type="button"
           onClick={() => onSwitchPhase(nextPhase)}
-          title={`Passa a ${PHASE_LABELS[nextPhase]} (${nextPhaseMinutes}m)`}
-          aria-label={`Passa a ${PHASE_LABELS[nextPhase]}`}
+          title={t("pomodoro.skipPhaseTitle", { phase: phaseLabel(nextPhase), mins: nextPhaseMinutes })}
+          aria-label={t("pomodoro.skipPhaseAria", { phase: phaseLabel(nextPhase) })}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:bg-black/12 active:scale-95 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
         >
           <svg
@@ -720,8 +723,8 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
             </svg>
             <span className="truncate">
               {eyeBreakSecondsLeft !== null
-                ? `Guarda lontano · ${formatEyeBreakRemaining(eyeBreakSecondsLeft)}`
-                : "Pausa occhi · guarda lontano 20s"}
+                ? t("pomodoro.eyeBreakCountdown", { time: formatEyeBreakRemaining(eyeBreakSecondsLeft) })
+                : t("pomodoro.eyeBreakPrompt")}
             </span>
           </div>
 
@@ -739,8 +742,8 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
               <button
                 type="button"
                 onClick={onDismissEyeBreak}
-                aria-label="Chiudi promemoria pausa occhi"
-                title="Chiudi promemoria"
+                aria-label={t("pomodoro.eyeBreakDismissAria")}
+                title={t("pomodoro.eyeBreakDismissTitle")}
                 className="flex h-4 w-4 items-center justify-center rounded text-[11px] font-bold opacity-70 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/15 cursor-pointer"
               >
                 ×
@@ -759,7 +762,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
         {targetMenuOpen && showTargetPicker && (
           <div
             role="listbox"
-            aria-label="Seleziona Target Focus"
+            aria-label={t("pomodoro.selectTargetAria")}
             className="absolute bottom-full left-0 right-0 z-30 mb-1.5 max-h-44 overflow-y-auto rounded-2xl border border-black/12 bg-white p-1.5 shadow-xl dark:border-white/15 dark:bg-zinc-900"
           >
             <button
@@ -773,7 +776,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
                   : "hover:bg-black/5 dark:hover:bg-white/8"
               }`}
             >
-              <span className="truncate">Automatico (primo To-Do)</span>
+              <span className="truncate">{t("pomodoro.targetAuto")}</span>
               {focusTarget.kind === "auto" && (
                 <span className="wdi-accent-text shrink-0 text-[10px] font-bold">
                   ✓
@@ -792,7 +795,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
                   : "hover:bg-black/5 dark:hover:bg-white/8"
               }`}
             >
-              <span className="truncate">Nessun target (Focus libero)</span>
+              <span className="truncate">{t("pomodoro.targetNone")}</span>
               {focusTarget.kind === "none" && (
                 <span className="wdi-accent-text shrink-0 text-[10px] font-bold">
                   ✓
@@ -804,7 +807,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
               <div className="mt-1.5">
                 <EtchedDivider className="mb-1" />
                 <div className="px-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider opacity-50">
-                  To-Do attivi
+                  {t("pomodoro.activeTodosHeading")}
                 </div>
                 {activeTodos.map((todo) => {
                   const selected =
@@ -847,12 +850,12 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
               <div className="mt-1.5">
                 <EtchedDivider className="mb-1" />
                 <div className="px-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider opacity-50">
-                  Eventi di oggi
+                  {t("pomodoro.todayEventsHeading")}
                 </div>
                 {todayEvents.map((ev) => {
                   const selected =
                     focusTarget.kind === "event" && focusTarget.id === ev.id;
-                  const evTime = ev.isAllDay ? "Tutto il giorno" : ev.timeRange;
+                  const evTime = ev.isAllDay ? t("calendar.allDay") : ev.timeRange;
                   return (
                     <button
                       key={ev.id}
@@ -898,7 +901,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
               <div className="mt-1.5">
                 <EtchedDivider className="mb-1.5" />
                 <div className="px-2 text-[10px] opacity-55">
-                Collega Google Calendar per scegliere anche gli eventi di oggi.
+                {t("pomodoro.connectCalHint")}
                 </div>
               </div>
             ) : null}
@@ -916,7 +919,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
             }}
             title={
               showTargetPicker
-                ? `${targetTitle} — clicca per cambiare Target Focus`
+                ? t("pomodoro.changeTargetTitle", { title: targetTitle })
                 : targetTitle
             }
             className={`group flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-0.5 text-left transition ${
@@ -984,10 +987,10 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           </button>
 
           <span
-            title="Cicli di focus completati oggi"
+            title={t("pomodoro.cyclesTitle")}
             className="shrink-0 rounded-full bg-black/6 px-2 py-0.5 text-[10px] font-semibold tabular-nums opacity-80 dark:bg-white/10"
           >
-            {pomodoro.completedSessions} {pomodoro.completedSessions === 1 ? "ciclo" : "cicli"}
+            {t(pomodoro.completedSessions === 1 ? "pomodoro.cycleOne" : "pomodoro.cycleMany", { count: pomodoro.completedSessions })}
           </span>
         </div>
       </div>

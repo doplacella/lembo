@@ -7,6 +7,7 @@ import {
   WeatherPayload,
   WeatherPreferences,
 } from "../../types/plugins";
+import { useI18n } from "../../i18n";
 import { WeatherConditionGraphic } from "../WeatherConditionGraphic";
 import { WeatherShaderCanvas } from "./weather/WeatherShaderCanvas";
 
@@ -32,8 +33,8 @@ function formatShortDate(dateIso: string): string {
   return dateIso;
 }
 
-function formatHourShort(hourLabel: string, idx: number): string {
-  if (idx === 0) return "Ora";
+function formatHourShort(hourLabel: string, idx: number, nowLabel = "Ora"): string {
+  if (idx === 0) return nowLabel;
   const hh = hourLabel.split(":")[0];
   return hh || hourLabel;
 }
@@ -350,6 +351,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
   onRefresh,
   onSelectCity,
 }) => {
+  const { t } = useI18n();
   const [viewMode, setViewMode] = useState<"today" | "7days">("today");
   const savedCities = (prefs.savedCities ?? []).slice(0, 3);
   const hourlyList = (weather?.hourly ?? []).slice(0, 12);
@@ -363,10 +365,22 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
   const sunsetMins = weather?.sunsetMinutes ?? 18 * 60 + 30;
   const nowMins = weather?.cityTimeMinutes ?? 12 * 60;
 
-  const dayPhaseLabel = useMemo(
+  const dayPhaseLabelRaw = useMemo(
     () => resolveDayPhaseLabel(nowMins, sunriseMins, sunsetMins),
     [nowMins, sunriseMins, sunsetMins]
   );
+  const dayPhaseLabel =
+    dayPhaseLabelRaw === "Alba"
+      ? t("weather.phase.dawn")
+      : dayPhaseLabelRaw === "Mattina"
+      ? t("weather.phase.morning")
+      : dayPhaseLabelRaw === "Pomeriggio"
+      ? t("weather.phase.afternoon")
+      : dayPhaseLabelRaw === "Tramonto"
+      ? t("weather.phase.sunset")
+      : dayPhaseLabelRaw === "Crepuscolo"
+      ? t("weather.phase.dusk")
+      : t("weather.phase.night");
 
   const currentPrecipProb = useMemo(() => {
     if (hourlyList.length === 0) return null;
@@ -455,7 +469,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
       {/* Sinistra: città, fase giorno (es. ALBA) + pulsanti 7 giorni e Aggiorna subito accanto */}
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="truncate text-[12px] font-bold tracking-tight">
-          {weather ? weather.city : "Meteo..."}
+          {weather ? weather.city : t("weather.loadingTitle")}
         </span>
         <span
           className={`shrink-0 rounded-full px-1.5 py-0.2 text-[10px] font-bold uppercase tracking-wide ${
@@ -464,7 +478,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
               : "bg-black/10 text-zinc-700 dark:bg-white/14 dark:text-zinc-200"
           }`}
         >
-          {isSevenDays ? "7 giorni" : dayPhaseLabel}
+          {isSevenDays ? t("weather.sevenDays") : dayPhaseLabel}
         </span>
 
         <button
@@ -472,13 +486,13 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
           onClick={() => setViewMode(isSevenDays ? "today" : "7days")}
           title={
             isSevenDays
-              ? "Meteo di oggi e prossime 12 ore"
-              : "Mostra previsioni a 7 giorni"
+              ? t("weather.today12hTitle")
+              : t("weather.show7DaysTitle")
           }
           aria-label={
             isSevenDays
-              ? "Torna al meteo di oggi"
-              : "Mostra previsioni a 7 giorni"
+              ? t("weather.backTodayAria")
+              : t("weather.show7DaysTitle")
           }
           className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition cursor-pointer ${subtleBtnClass}`}
         >
@@ -497,7 +511,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                   d="M15 19l-7-7 7-7"
                 />
               </svg>
-              <span>Oggi</span>
+              <span>{t("calendar.today")}</span>
             </>
           ) : (
             <>
@@ -511,7 +525,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                 <rect x="3" y="4" width="18" height="18" rx="2" />
                 <path strokeLinecap="round" d="M16 2v4M8 2v4M3 10h18" />
               </svg>
-              <span>7 giorni</span>
+              <span>{t("weather.sevenDays")}</span>
             </>
           )}
         </button>
@@ -519,8 +533,8 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
         <button
           type="button"
           onClick={onRefresh}
-          title="Aggiorna meteo"
-          aria-label="Aggiorna meteo"
+          title={t("dashboard.refreshWeather")}
+          aria-label={t("dashboard.refreshWeather")}
           className={`shrink-0 rounded-full p-1 opacity-80 transition hover:opacity-100 cursor-pointer ${
             isNightClear
               ? "hover:bg-white/15"
@@ -545,7 +559,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
 
       {/* Destra: riepilogo luce diurna compatto (orari Alba e Tramonto integrati sotto l'arco solare) */}
       <div
-        title={`Alba ${weather?.sunrise ?? "06:30"} · Tramonto ${weather?.sunset ?? "18:30"} (${sunArcGeometry.daylightText} di luce)`}
+        title={t("weather.sunTitle", { rise: weather?.sunrise ?? "06:30", set: weather?.sunset ?? "18:30", daylight: sunArcGeometry.daylightText })}
         className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold tabular-nums ${
           isNightClear
             ? "bg-white/14 text-white"
@@ -556,7 +570,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
         <span>
           {isSevenDays
             ? `${weather?.sunrise ?? "06:30"} – ${weather?.sunset ?? "18:30"}`
-            : `${sunArcGeometry.daylightText} di luce`}
+            : t("weather.daylightText", { daylight: sunArcGeometry.daylightText })}
         </span>
       </div>
     </div>
@@ -580,7 +594,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
 
           {dailyList.length === 0 ? (
             <div className="relative z-10 my-4 rounded-xl border border-dashed border-current/20 px-3 py-4 text-center text-[10px] font-medium opacity-80">
-              Previsioni a 7 giorni non ancora disponibili. Premi Aggiorna.
+              {t("weather.no7Days")}
             </div>
           ) : (
             <div className="wdi-weather-etched relative z-10 mt-2.5">
@@ -719,7 +733,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
           <div className="flex shrink-0 items-center gap-3">
             {/* Arco solare ad alta definizione 184×48 (rapporto 1:1, clipPath esatto, luna con mask SVG) */}
             <div
-              title={`Alba ${weather?.sunrise ?? "06:30"} · Tramonto ${weather?.sunset ?? "18:30"} (${sunArcGeometry.daylightText} di luce)`}
+              title={t("weather.sunTitle", { rise: weather?.sunrise ?? "06:30", set: weather?.sunset ?? "18:30", daylight: sunArcGeometry.daylightText })}
               className="flex w-[184px] shrink-0 flex-col items-center"
             >
               <div className="relative h-[48px] w-[184px]">
@@ -839,7 +853,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                 </svg>
                 {!sunArcGeometry.isSunAboveHorizon && (
                   <span className="pointer-events-none absolute inset-x-0 bottom-[6px] text-center text-[10px] font-semibold leading-none opacity-75">
-                    Notte
+                    {t("weather.phase.night")}
                   </span>
                 )}
               </div>
@@ -849,7 +863,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                 <div className="flex items-center gap-1">
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
                   <span className="text-[10px] font-medium uppercase tracking-wide opacity-75">
-                    Alba
+                    {t("weather.phase.dawn")}
                   </span>
                   <span className="text-[11px] font-bold tabular-nums">
                     {weather?.sunrise ?? "06:30"}
@@ -860,7 +874,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                     {weather?.sunset ?? "18:30"}
                   </span>
                   <span className="text-[10px] font-medium uppercase tracking-wide opacity-75">
-                    Tram.
+                    {t("weather.sunsetShort")}
                   </span>
                   <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
                 </div>
@@ -872,7 +886,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
               weather && (
                 <div className="flex flex-col items-end gap-0.5 text-[10px] font-bold tabular-nums opacity-90">
                   {prefs.showWind && (
-                    <span className="flex items-center gap-1" title="Vento">
+                    <span className="flex items-center gap-1" title={t("weather.wind")}>
                       <svg
                         className="h-2.5 w-2.5 opacity-75"
                         fill="none"
@@ -891,7 +905,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                   {currentPrecipProb !== null && (
                     <span
                       className="flex items-center gap-1"
-                      title="Probabilità di precipitazioni nell'ora corrente"
+                      title={t("weather.precipProb")}
                     >
                       <svg
                         className="h-2.5 w-2.5 text-sky-600 dark:text-sky-300"
@@ -904,7 +918,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                     </span>
                   )}
                   {prefs.showHumidity && (
-                    <span className="flex items-center gap-1" title="Umidità relativa">
+                    <span className="flex items-center gap-1" title={t("weather.humidity")}>
                       <svg
                         className="h-2.5 w-2.5 opacity-75"
                         fill="none"
@@ -930,7 +944,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
           <EtchedDivider className="mb-2" />
           {hourlyList.length === 0 ? (
             <div className="py-1.5 text-center text-[10px] font-medium opacity-70">
-              Previsioni orarie in aggiornamento...
+              {t("weather.hourlyUpdating")}
             </div>
           ) : (
             <div className="grid grid-cols-12 gap-0.5 text-center">
@@ -940,7 +954,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                   <div
                     key={item.timeIso}
                     title={`${item.hourLabel} · ${item.conditionLabel} · ${formatTemp(item.tempC, prefs.unit)}°${prefs.unit}${
-                      showRain ? ` · Pioggia ${item.precipitationProb}%` : ""
+                      showRain ? ` · ${t("weather.rainPct", { pct: item.precipitationProb })}` : ""
                     }`}
                     className={`flex min-w-0 flex-col items-center gap-0.5 rounded-lg py-1 ${
                       idx === 0
@@ -955,7 +969,7 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                         idx === 0 ? "font-extrabold" : "font-semibold opacity-65"
                       }`}
                     >
-                      {formatHourShort(item.hourLabel, idx)}
+                      {formatHourShort(item.hourLabel, idx, t("weather.nowShort"))}
                     </span>
                     <WeatherConditionGraphic
                       condition={item.condition}

@@ -1,4 +1,5 @@
 import React from "react";
+import { useI18n } from "../../../i18n";
 import { GlassSelect } from "../../ui/GlassSelect";
 import {
   CalendarEventItem,
@@ -60,6 +61,7 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
   handleCreateSubmit,
   onConnect,
 }) => {
+  const { t } = useI18n();
   return (
             <form
               onSubmit={handleCreateSubmit}
@@ -78,7 +80,7 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                 autoFocus
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Titolo appuntamento..."
+                placeholder={t("calendar.form.titlePh")}
                 className="w-full rounded-lg border wdi-accent-border wdi-accent-border-focus bg-white px-2.5 py-1.5 text-[11px] font-medium outline-none placeholder:opacity-80 dark:bg-zinc-950"
               />
 
@@ -94,12 +96,12 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                     onChange={setNewCalendarId}
                     options={writableCalendars.map((c) => ({
                       value: c.primary ? "primary" : c.id,
-                      label: c.primary ? `${c.summary} (Principale)` : c.summary,
+                      label: c.primary ? `${c.summary} (${t("settings.calendar.primaryBadge")})` : c.summary,
                     }))}
                     ariaLabel={
                       editingEventId
-                        ? "Sposta evento in un altro calendario"
-                        : "Calendario di destinazione"
+                        ? t("calendar.form.moveCalAria")
+                        : t("calendar.form.destCalAria")
                     }
                     size="xs"
                     className="w-full"
@@ -127,7 +129,7 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                       : "bg-black/5 opacity-75 hover:opacity-100 dark:bg-white/10"
                   }`}
                 >
-                  Tutto il giorno
+                  {t("calendar.allDay")}
                 </button>
               </div>
 
@@ -179,7 +181,7 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                     </button>
                   ) : (
                     <span className="text-[10px] font-semibold opacity-65">
-                      Modifica evento
+                      {t("calendar.form.editMode")}
                     </span>
                   )}
 
@@ -189,10 +191,10 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                     className="rounded-lg wdi-accent-solid px-3 py-1.5 text-[10px] font-bold shadow-sm transition disabled:opacity-40 cursor-pointer"
                   >
                     {creatingEvent
-                      ? "Salvataggio..."
+                      ? t("calendar.form.saving")
                       : editingEventId
-                      ? "Salva modifiche"
-                      : "Crea evento"}
+                      ? t("calendar.form.saveChanges")
+                      : t("calendar.form.createBtn")}
                   </button>
                 </div>
 
@@ -205,7 +207,7 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                         onClick={onConnect}
                         className="rounded wdi-accent-solid px-2 py-0.5 text-[10px] font-bold cursor-pointer"
                       >
-                        Riautorizza Google
+                        {t("calendar.form.reauthBtn")}
                       </button>
                     )}
                   </div>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "../../../i18n";
 import { LocalMediaTrack } from "../../../types/plugins";
 import {
   computeDragReorderIds,
@@ -38,6 +39,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
   onRemoveTrack,
   onDismissNotice,
 }) => {
+  const { t } = useI18n();
   const bannerText = errorMsg || noticeMsg;
   const listRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -252,7 +254,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
     >
       {isDragOver && items.length > 0 && (
         <div className="mx-1 mt-1 shrink-0 rounded-lg bg-sky-500/15 px-2 py-1 text-center text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-          Rilascia qui file o cartelle audio
+          {t("queue.dropHere")}
         </div>
       )}
 
@@ -267,11 +269,11 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
         >
           <div className="text-[11px] font-semibold opacity-85">
             {isDragOver
-              ? "Rilascia per aggiungere alla coda"
-              : "Trascina qui file o cartelle audio"}
+              ? t("queue.dropToAdd")
+              : t("queue.dragPrompt")}
           </div>
           <div className="text-[9.5px] leading-snug opacity-55">
-            MP3, WAV, M4A, AAC, OGG, Opus, FLAC, WebM · salvati al riavvio
+            {t("queue.formatsHint")}
           </div>
         </div>
       ) : (
@@ -329,8 +331,8 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
                   }`}
                   title={
                     items.length > 1
-                      ? `Riproduci ${track.title} · Trascina per riordinare`
-                      : `Riproduci ${track.title}`
+                      ? t("queue.playAndDragTitle", { title: track.title })
+                      : t("queue.playTitle", { title: track.title })
                   }
                 >
                   {coverUrl ? (
@@ -363,8 +365,8 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
                     e.stopPropagation();
                     onRemoveTrack(track.id);
                   }}
-                  aria-label="Rimuovi dalla coda"
-                  title="Rimuovi dalla coda"
+                  aria-label={t("queue.removeAria")}
+                  title={t("queue.removeAria")}
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-zinc-500 opacity-60 transition hover:bg-black/8 hover:text-zinc-800 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/12 dark:hover:text-zinc-100 cursor-pointer"
                 >
                   <svg
@@ -401,7 +403,7 @@ export const LocalQueueColumn: React.FC<LocalQueueColumnProps> = ({
           <button
             type="button"
             onClick={onDismissNotice}
-            aria-label="Chiudi avviso"
+            aria-label={t("queue.dismissNoticeAria")}
             className="shrink-0 rounded px-0.5 py-0.5 text-[9.5px] opacity-70 hover:opacity-100 cursor-pointer"
           >
             ×

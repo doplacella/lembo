@@ -1,4 +1,5 @@
 import React from "react";
+import { useI18n } from "../i18n";
 import {
   BatteryPayload,
   MediaPayload,
@@ -60,6 +61,7 @@ export const PluginIcon: React.FC<PluginIconProps> = ({
   radioIsPlaying = false,
   radioIsBuffering = false,
 }) => {
+  const { t } = useI18n();
 
   switch (id) {
     case "dashboard": {
@@ -326,13 +328,13 @@ export const PluginIcon: React.FC<PluginIconProps> = ({
           </svg>
           {cameraInUse && (
             <span
-              title="Fotocamera attiva"
+              title={t("icon.cameraActive")}
               className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-500"
             />
           )}
           {micInUse && (
             <span
-              title={micMuted ? "Microfono muto" : "Microfono attivo"}
+              title={micMuted ? t("icon.micMuted") : t("icon.micActive")}
               className={`absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full ${
                 micMuted ? "bg-rose-500" : "bg-amber-500"
               }`}
@@ -340,7 +342,7 @@ export const PluginIcon: React.FC<PluginIconProps> = ({
           )}
           {!anyActive && micMuted && (
             <span
-              title="Microfono silenziato"
+              title={t("icon.micSilenced")}
               className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-rose-500"
             />
           )}

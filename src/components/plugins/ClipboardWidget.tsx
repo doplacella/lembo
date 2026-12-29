@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useI18n } from "../../i18n";
 import {
   ClipboardPreferences,
   ClipboardStatePayload,
@@ -34,6 +35,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
   onSendToNotes,
   onSendImageToShelf,
 }) => {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
 
@@ -84,15 +86,15 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filtra appunti, link o 'img'..."
-              aria-label="Filtra cronologia appunti"
+              placeholder={t("clipboard.filterPh")}
+              aria-label={t("clipboard.filterAria")}
               className="h-7 w-full rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 pl-7 pr-6 text-[11px] outline-none placeholder:opacity-80 dark:bg-white/8"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Svuota ricerca appunti"
+                aria-label={t("clipboard.clearFilterAria")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold opacity-60 hover:opacity-100 cursor-pointer"
               >
                 ×
@@ -104,8 +106,8 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
             <button
               type="button"
               onClick={onClearHistory}
-              title="Svuota cronologia"
-              aria-label="Svuota cronologia appunti non fissata"
+              title={t("clipboard.clearHistoryTitle")}
+              aria-label={t("clipboard.clearHistoryAria")}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-rose-600 opacity-80 transition hover:bg-rose-500/15 hover:opacity-100 dark:text-rose-400 cursor-pointer"
             >
               <svg
@@ -130,7 +132,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
         <div className="mt-1 flex flex-wrap items-center gap-1">
           {(prefs.autoClearSensitiveMinutes ?? 0) > 0 && (
             <span
-              title={`Rimozione automatica di OTP, chiavi e password dopo ${prefs.autoClearSensitiveMinutes} min`}
+              title={t("clipboard.autoClearTitle", { mins: prefs.autoClearSensitiveMinutes ?? 0 })}
               className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300"
             >
               Auto {prefs.autoClearSensitiveMinutes}m
@@ -138,7 +140,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
           )}
           {!clipboard.trackingEnabled && (
             <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-              In pausa
+              {t("clipboard.paused")}
             </span>
           )}
         </div>
@@ -148,12 +150,12 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
       {filteredItems.length === 0 ? (
         <div className={`${clipboard.items.length > 0 || q.length > 0 || showStatusBadges ? "mt-1.5" : ""} flex flex-1 flex-col items-center justify-center rounded-xl bg-black/3 px-3 py-4 text-center dark:bg-white/4`}>
           <div className="text-[11px] font-semibold opacity-80">
-            {q ? "Nessun risultato" : "Cronologia appunti vuota"}
+            {q ? t("clipboard.noResults") : t("clipboard.empty")}
           </div>
           <div className="mt-0.5 text-[10px] opacity-75">
             {q
-              ? "Prova con un altro termine di ricerca."
-              : "Copia un testo o un'immagine (Ctrl + C) per salvarli qui automaticamente."}
+              ? t("clipboard.noResultsHint")
+              : t("clipboard.emptyHint")}
           </div>
         </div>
       ) : (
@@ -176,9 +178,9 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                 title={
                   prefs.autoPasteOnClick
                     ? isImage
-                      ? "Clicca per incollare l'immagine nella finestra attiva"
-                      : "Clicca per incollare subito nella finestra attiva"
-                    : "Clicca per copiare negli appunti"
+                      ? t("clipboard.clickPasteImg")
+                      : t("clipboard.clickPaste")
+                    : t("clipboard.clickCopy")
                 }
                 className={`group flex items-start justify-between gap-1.5 rounded-xl px-2 py-1.5 transition cursor-pointer ${
                   isFeedback
@@ -205,7 +207,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                         <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] opacity-75">
                           {item.pinned && (
                             <span className="font-bold wdi-accent-text">
-                              Fissato
+                              {t("clipboard.pinnedBadge")}
                             </span>
                           )}
                           <span className="rounded bg-violet-500/20 px-1 font-bold text-violet-700 dark:text-violet-300">
@@ -214,7 +216,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                           <span>{item.timeLabel}</span>
                           {isFeedback && (
                             <span className="font-bold text-emerald-600 dark:text-emerald-300">
-                              {prefs.autoPasteOnClick ? "Incollata!" : "Copiata!"}
+                              {prefs.autoPasteOnClick ? t("clipboard.pastedImg") : t("clipboard.copiedImg")}
                             </span>
                           )}
                         </div>
@@ -232,7 +234,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] opacity-75">
                         {item.pinned && (
                           <span className="font-bold wdi-accent-text">
-                            Fissato
+                            {t("clipboard.pinnedBadge")}
                           </span>
                         )}
                         {sensitiveKind && (
@@ -249,7 +251,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                         <span>· {item.charCount} car.</span>
                         {isFeedback && (
                           <span className="font-bold text-emerald-600 dark:text-emerald-300">
-                            {prefs.autoPasteOnClick ? "Incollato!" : "Copiato!"}
+                            {prefs.autoPasteOnClick ? t("clipboard.pastedText") : t("clipboard.copiedText")}
                           </span>
                         )}
                       </div>
@@ -266,8 +268,8 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                     <button
                       type="button"
                       onClick={() => toggleReveal(item.id)}
-                      aria-label={isMasked ? "Mostra valore sensibile" : "Nascondi valore sensibile"}
-                      title={isMasked ? "Mostra testo" : "Nascondi testo"}
+                      aria-label={isMasked ? t("clipboard.showSensitiveAria") : t("clipboard.hideSensitiveAria")}
+                      title={isMasked ? t("clipboard.showText") : t("clipboard.hideText")}
                       className="rounded p-1 opacity-70 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10 cursor-pointer"
                     >
                       {isMasked ? (
@@ -306,7 +308,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onTogglePin(item.id)}
-                    title={item.pinned ? "Rimuovi fissaggio" : "Fissa in alto"}
+                    title={item.pinned ? t("notes.unpinTitle") : t("notes.pinTitle")}
                     className={`rounded p-1 text-[10px] transition cursor-pointer ${
                       item.pinned
                         ? "wdi-accent-text opacity-100"
@@ -331,7 +333,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onTriggerItem(item.id, false)}
-                    title="Copia solo negli appunti"
+                    title={t("clipboard.copyOnlyTitle")}
                     className="rounded p-1 opacity-65 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/10 cursor-pointer"
                   >
                     <svg
@@ -354,7 +356,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                     <button
                       type="button"
                       onClick={() => onSendToNotes(item.text)}
-                      title="Invia testo come nota in Focus"
+                      title={t("clipboard.sendToNotesTitle")}
                       className="rounded px-1 py-0.5 text-[10px] font-bold wdi-accent-text wdi-accent-soft-hover opacity-75 transition hover:opacity-100 cursor-pointer"
                     >
                       →Note
@@ -365,7 +367,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                     <button
                       type="button"
                       onClick={() => onSendImageToShelf(item.imageFilePath!)}
-                      title="Aggiungi immagine all'Area di Appoggio File"
+                      title={t("clipboard.sendImgToShelfTitle")}
                       className="rounded px-1 py-0.5 text-[10px] font-bold wdi-accent-text wdi-accent-soft-hover opacity-80 transition hover:opacity-100 cursor-pointer"
                     >
                       →Mensola
@@ -375,7 +377,7 @@ export const ClipboardExpandedCard: React.FC<ClipboardExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteItem(item.id)}
-                    title="Elimina voce"
+                    title={t("notes.deleteTitle")}
                     className="rounded p-1 text-rose-500 opacity-65 transition hover:bg-rose-500/15 hover:opacity-100 cursor-pointer"
                   >
                     <svg

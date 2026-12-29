@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import type {
   TranslateResult,
@@ -81,6 +82,7 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
   onRemoveHistoryItem,
   onClearHistory,
 }) => {
+  const { t } = useI18n();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [historyOpen, setHistoryOpen] = useState<boolean>(false);
   const canSwap = canSwapLanguages(prefs.sourceLang, detectedLang);
@@ -99,7 +101,7 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
         <div className="flex min-w-0 items-center gap-1.5">
           <div className="relative flex items-center">
             <select
-              aria-label="Lingua di origine"
+              aria-label={t("translator.sourceLangAria")}
               value={prefs.sourceLang}
               onChange={(e) => onChangeSourceLang(e.target.value)}
               className="wdi-accent-chip appearance-none rounded-full pl-2.5 pr-6 py-1 text-[10px] font-bold uppercase tracking-wide outline-none cursor-pointer"
@@ -136,8 +138,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
               textareaRef.current?.focus();
             }}
             disabled={!sourceText && !translatedText}
-            title="Svuota testo e traduzione"
-            aria-label="Svuota traduttore"
+            title={t("translator.clearTitle")}
+            aria-label={t("translator.clearAria")}
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:bg-black/12 disabled:opacity-35 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
           >
             <svg
@@ -159,8 +161,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
             onClick={() => setHistoryOpen((v) => !v)}
             aria-expanded={historyOpen}
             aria-controls="wdi-translator-history"
-            title="Cronologia traduzioni"
-            aria-label="Cronologia ultime traduzioni"
+            title={t("translator.historyTitle")}
+            aria-label={t("translator.historyAria")}
             className={`flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold transition cursor-pointer ${
               historyOpen
                 ? "wdi-accent-chip"
@@ -189,8 +191,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
             type="button"
             onClick={onCopy}
             disabled={!translatedText.trim()}
-            title="Copia traduzione negli appunti"
-            aria-label="Copia traduzione"
+            title={t("translator.copyTitle")}
+            aria-label={t("translator.copyAria")}
             className={`flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold transition disabled:opacity-35 cursor-pointer ${
               copiedFeedback
                 ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
@@ -208,12 +210,12 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
               <rect x="9" y="9" width="12" height="12" rx="2" />
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
             </svg>
-            <span>{copiedFeedback ? "Copiato" : "Copia"}</span>
+            <span>{copiedFeedback ? t("translator.copied") : t("notes.copy")}</span>
           </button>
 
           <div className="relative flex items-center">
             <select
-              aria-label="Lingua di destinazione"
+              aria-label={t("translator.targetLangAria")}
               value={resolvedTargetLang}
               onChange={(e) => onChangeTargetLang(e.target.value)}
               className="max-w-28 appearance-none rounded-full bg-black/6 pl-2.5 pr-6 py-1 text-[10px] font-bold uppercase tracking-wide text-zinc-900 outline-none dark:bg-white/10 dark:text-white cursor-pointer"
@@ -243,12 +245,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
           <button
             type="button"
             onClick={onOpenSettings}
-            title={`Impostazioni Traduttore (${engineLabel}${
-              prefs.engine === "deepl" && !configStatus?.hasDeeplKey
-                ? " · chiave mancante"
-                : ""
-            })`}
-            aria-label="Apri impostazioni Traduttore"
+            title={t("translator.settingsTitle", { engine: engineLabel, missing: prefs.engine === "deepl" && !configStatus?.hasDeeplKey ? t("translator.missingKeySuffix") : "" })}
+            aria-label={t("translator.settingsAria")}
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:bg-black/12 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
           >
             <svg
@@ -282,7 +280,7 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
                 onTranslate();
               }
             }}
-            placeholder="Scrivi o incolla il testo da tradurre… (Ctrl+Invio)"
+            placeholder={t("translator.inputPlaceholder")}
             className="h-24 w-full resize-none bg-transparent text-[12px] font-medium leading-relaxed text-zinc-950 placeholder:opacity-80 outline-none dark:text-white"
           />
 
@@ -291,8 +289,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
               <button
                 type="button"
                 onClick={() => onVoiceDictation(textareaRef.current)}
-                title="Dettatura vocale Windows (Win+H)"
-                aria-label="Attiva dettatura vocale Windows"
+                title={t("translator.voiceTitle")}
+                aria-label={t("translator.voiceAria")}
                 className="flex h-6 w-6 items-center justify-center rounded-lg bg-black/6 text-zinc-800 transition hover:bg-black/12 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
               >
                 <svg
@@ -314,8 +312,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
                 type="button"
                 disabled={isExtractingOcr}
                 onClick={onOcrImage}
-                title="Estrai testo da immagine (OCR offline) e traduci"
-                aria-label="Traduci testo da immagine con OCR"
+                title={t("translator.ocrTitle")}
+                aria-label={t("translator.ocrAria")}
                 className="flex h-6 w-6 items-center justify-center rounded-lg bg-black/6 text-zinc-800 transition hover:bg-black/12 disabled:opacity-40 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
               >
                 <svg
@@ -346,8 +344,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
             type="button"
             disabled={!sourceText.trim() || isTranslating}
             onClick={onTranslate}
-            title="Traduci ora (Ctrl+Invio)"
-            aria-label="Traduci testo"
+            title={t("translator.translateNowTitle")}
+            aria-label={t("translator.translateNowAria")}
             className="wdi-accent-solid flex h-9 w-9 items-center justify-center rounded-full shadow-sm transition active:scale-95 disabled:opacity-40 cursor-pointer"
           >
             {isTranslating ? (
@@ -372,8 +370,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
             type="button"
             disabled={!canSwap}
             onClick={onSwap}
-            title="Scambia lingua di origine e destinazione"
-            aria-label="Scambia lingue"
+            title={t("translator.swapTitle")}
+            aria-label={t("translator.swapAria")}
             className="flex h-7 w-7 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:bg-black/12 disabled:opacity-35 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
           >
             <svg
@@ -403,8 +401,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
             ) : (
               <span className="opacity-55">
                 {isTranslating
-                  ? "Traduzione in corso…"
-                  : `Traduzione in ${targetBadge}…`}
+                  ? t("translator.translating")
+                  : t("translator.placeholderTarget", { lang: targetBadge })}
               </span>
             )}
           </div>
@@ -421,7 +419,7 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
                 title={warning}
                 className="truncate font-semibold text-amber-700 dark:text-amber-300"
               >
-                Verifica lingua
+                {t("translator.checkLang")}
               </span>
             )}
           </div>
@@ -437,7 +435,7 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
           <EtchedDivider />
           <div className="flex items-center justify-between gap-2 pt-0.5">
             <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
-              Ultime traduzioni{history.length > 0 ? ` (${history.length})` : ""}
+              {t("translator.recentHeading")}{history.length > 0 ? ` (${history.length})` : ""}
             </span>
             {history.length > 0 && (
               <button
@@ -445,14 +443,14 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
                 onClick={onClearHistory}
                 className="rounded-lg bg-black/5 px-2 py-0.5 text-[10px] font-semibold opacity-75 transition hover:bg-black/10 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
               >
-                Svuota
+                {t("common.clear")}
               </button>
             )}
           </div>
 
           {history.length === 0 ? (
             <div className="rounded-xl bg-black/3 px-3 py-2 text-[11px] opacity-65 dark:bg-white/4">
-              Nessuna traduzione salvata finora. Le traduzioni riuscite compaiono qui automaticamente.
+              {t("translator.historyEmpty")}
             </div>
           ) : (
             <div className="max-h-36 space-y-1 overflow-y-auto pr-0.5">
@@ -481,7 +479,7 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
                         textareaRef.current?.focus();
                       }
                     }}
-                    title="Clicca per ripristinare questa traduzione"
+                    title={t("translator.restoreTitle")}
                     className="group flex items-center gap-2 rounded-xl bg-black/3 px-2.5 py-1.5 transition hover:bg-black/7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/30 dark:bg-white/4 dark:hover:bg-white/9 cursor-pointer"
                   >
                     <span className="wdi-accent-chip shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
@@ -510,8 +508,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
                           e.stopPropagation();
                           onCopyHistoryItem(entry);
                         }}
-                        title="Copia traduzione"
-                        aria-label="Copia traduzione dalla cronologia"
+                        title={t("translator.copyAria")}
+                        aria-label={t("translator.copyHistoryAria")}
                         className={`flex h-5 w-5 items-center justify-center rounded-md transition cursor-pointer ${
                           isCopied
                             ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
@@ -552,8 +550,8 @@ export const TranslatorExpandedCard: React.FC<TranslatorExpandedCardProps> = ({
                           e.stopPropagation();
                           onRemoveHistoryItem(entry.id);
                         }}
-                        title="Rimuovi dalla cronologia"
-                        aria-label="Rimuovi voce dalla cronologia"
+                        title={t("translator.removeHistoryTitle")}
+                        aria-label={t("translator.removeHistoryAria")}
                         className="flex h-5 w-5 items-center justify-center rounded-md bg-black/6 text-zinc-700 transition hover:bg-rose-500/20 hover:text-rose-600 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-rose-500/25 dark:hover:text-rose-300 cursor-pointer"
                       >
                         <svg

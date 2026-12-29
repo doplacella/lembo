@@ -1,4 +1,5 @@
 import React from "react";
+import { useI18n } from "../../../i18n";
 import { GoogleWorkspacePayload } from "../../../types/plugins";
 
 export interface CalendarSetupFormProps {
@@ -18,6 +19,7 @@ export const CalendarSetupForm: React.FC<CalendarSetupFormProps> = ({
   setClientSecret,
   handleSave,
 }) => {
+  const { t } = useI18n();
   return (
               <form onSubmit={handleSave} className="mt-2 flex flex-col gap-1.5">
                 <input
@@ -39,7 +41,7 @@ export const CalendarSetupForm: React.FC<CalendarSetupFormProps> = ({
                   disabled={!clientId.trim() || google.authInProgress}
                   className="rounded-lg wdi-accent-solid px-2.5 py-1 text-[10px] font-semibold shadow-sm transition disabled:opacity-40 cursor-pointer"
                 >
-                  Salva e Connetti
+                  {t("calendar.setup.saveAndConnect")}
                 </button>
                 {google.lastError && (
                   <span className="line-clamp-1 text-[10px] text-rose-500">

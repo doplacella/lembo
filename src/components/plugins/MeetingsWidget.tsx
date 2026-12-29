@@ -3,6 +3,7 @@ import {
   CalendarEventItem,
   MeetingsStatePayload,
 } from "../../types/plugins";
+import { useI18n } from "../../i18n";
 import { GlassSlider } from "../ui/GlassSlider";
 
 interface MeetingsExpandedCardProps {
@@ -27,12 +28,13 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
   onLaunchPlatform,
   onRefresh,
 }) => {
+  const { t } = useI18n();
   const micLabel = meetings.micInUse
     ? meetings.micApps.join(", ")
-    : "Non in uso";
+    : t("meetings.notInUse");
   const camLabel = meetings.cameraInUse
     ? meetings.cameraApps.join(", ")
-    : "Spenta";
+    : t("meetings.camOff");
 
   const [mirrorOpen, setMirrorOpen] = useState(false);
   const [mirrorError, setMirrorError] = useState<string | null>(null);
@@ -72,7 +74,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
     setMirrorResolution(null);
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setMirrorError("Anteprima webcam non disponibile in questo ambiente.");
+      setMirrorError(t("meetings.mirrorUnavailable"));
       return;
     }
 
@@ -103,8 +105,8 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
         const msg = err instanceof Error ? err.message : String(err);
         setMirrorError(
           msg.toLowerCase().includes("denied") || msg.toLowerCase().includes("notallowed")
-            ? "Permesso fotocamera negato."
-            : "Impossibile aprire la webcam per lo specchio."
+            ? t("meetings.camDenied")
+            : t("meetings.camOpenFailed")
         );
       });
 
@@ -135,12 +137,12 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
-            Riunioni
+            {t("meetings.heading")}
           </span>
           {(meetings.micInUse || meetings.cameraInUse) && (
             <span className="flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-bold text-amber-700 dark:text-amber-300">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
-              IN CALL
+              {t("meetings.inCall")}
             </span>
           )}
         </div>
@@ -150,7 +152,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
             type="button"
             onClick={() => setMirrorOpen((v) => !v)}
             aria-pressed={mirrorOpen}
-            title={mirrorOpen ? "Chiudi webcam" : "Apri webcam pre-call"}
+            title={mirrorOpen ? t("meetings.closeMirrorTitle") : t("meetings.openMirrorTitle")}
             className={`flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold transition cursor-pointer ${
               mirrorOpen
                 ? "wdi-accent-solid shadow-2xs"
@@ -167,13 +169,13 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
               <rect x="2" y="6" width="14" height="12" rx="2" />
               <path strokeLinecap="round" strokeLinejoin="round" d="m16 10 6-3v10l-6-3" />
             </svg>
-            <span>{mirrorOpen ? "Chiudi" : "Specchio"}</span>
+            <span>{mirrorOpen ? t("common.close") : t("meetings.mirrorBtn")}</span>
           </button>
 
           <button
             type="button"
             onClick={onRefresh}
-            title="Aggiorna stato microfono e fotocamera"
+            title={t("meetings.refreshTitle")}
           className="rounded-full p-1 opacity-75 transition wdi-accent-row-hover hover:opacity-100 cursor-pointer"
         >
           <svg
@@ -227,7 +229,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
             />
           )}
           <span className="pointer-events-none absolute left-2 top-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90">
-            Specchio pre-call
+            {t("meetings.mirrorLabel")}
             {mirrorResolution ? ` · ${mirrorResolution}` : ""}
           </span>
         </div>
@@ -256,7 +258,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
           />
           <div className="min-w-0 flex-1">
             <div className="text-[10px] font-bold leading-tight">
-              {meetings.micMuted ? "Microfono Muto" : "Microfono"}
+              {meetings.micMuted ? t("icon.micMuted") : t("meetings.micLabel")}
             </div>
             <div className="truncate text-[10px] opacity-70" title={micLabel}>
               {micLabel}
@@ -281,7 +283,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
           />
           <div className="min-w-0 flex-1">
             <div className="text-[10px] font-bold leading-tight">
-              Fotocamera
+              {t("meetings.camLabel")}
             </div>
             <div className="truncate text-[10px] opacity-70" title={camLabel}>
               {camLabel}
@@ -323,7 +325,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
                 />
               )}
             </svg>
-            <span>{meetings.micMuted ? "Riattiva Mic" : "Silenzia Mic"}</span>
+            <span>{meetings.micMuted ? t("meetings.unmuteMicShort") : t("meetings.muteMicShort")}</span>
           </button>
 
           <GlassSlider
@@ -333,7 +335,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
             onChange={onSetMicVolume}
             size="sm"
             formatValue={(v) => `${v}%`}
-            ariaLabel="Volume ingresso microfono"
+            ariaLabel={t("meetings.micVolumeAria")}
             className="flex-1"
           />
 
@@ -360,9 +362,9 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
                   : "wdi-accent-text"
               }`}
             >
-              {upcomingMeetEvent.meetLink ? "Prossima Call" : "Prossimo Evento"} ·{" "}
+              {upcomingMeetEvent.meetLink ? t("meetings.nextCall") : t("meetings.nextEvent")} ·{" "}
               {upcomingMeetEvent.isAllDay
-                ? "Tutto il giorno"
+                ? t("calendar.allDay")
                 : upcomingMeetEvent.timeRange.split(" - ")[0]}
             </div>
             <div className="truncate text-[11px] font-semibold">
@@ -377,7 +379,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
               }
               className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white shadow-xs transition hover:bg-emerald-500 cursor-pointer"
             >
-              Partecipa
+              {t("meetings.joinBtn")}
             </button>
           ) : (
             onOpenCalendar && (
@@ -386,7 +388,7 @@ export const MeetingsExpandedCard: React.FC<MeetingsExpandedCardProps> = ({
                 onClick={onOpenCalendar}
                 className="shrink-0 rounded-lg wdi-accent-solid px-2.5 py-1 text-[10px] font-bold shadow-xs transition cursor-pointer"
               >
-                Apri Calendar
+                {t("meetings.openCalendar")}
               </button>
             )
           )}

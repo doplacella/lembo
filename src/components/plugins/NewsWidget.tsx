@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import type {
   NewsAudioEpisode,
@@ -58,6 +59,7 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
   onPlayNewsAudio,
   onOpenSettings,
 }) => {
+  const { t } = useI18n();
   const safePrefs = useMemo(() => normalizeNewsPrefs(prefs), [prefs]);
   const [sourceFilterId, setSourceFilterId] = useState<string>("all");
   const [query, setQuery] = useState<string>("");
@@ -131,15 +133,15 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cerca notizie..."
-              aria-label="Cerca nelle notizie"
+              placeholder={t("news.searchPh")}
+              aria-label={t("news.searchAria")}
               className="h-7 w-full rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 pl-7 pr-6 text-[11px] outline-none placeholder:opacity-80 dark:bg-white/8"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Svuota ricerca notizie"
+                aria-label={t("news.clearSearchAria")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold opacity-60 hover:opacity-100 cursor-pointer"
               >
                 ×
@@ -151,8 +153,8 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
             type="button"
             disabled={isLoading}
             onClick={() => onRefresh(true)}
-            title="Aggiorna Notizie e GR"
-            aria-label="Aggiorna notizie e giornali radio"
+            title={t("news.refreshTitle")}
+            aria-label={t("news.refreshAria")}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/5 opacity-80 transition wdi-accent-row-hover hover:opacity-100 disabled:opacity-45 dark:bg-white/8 cursor-pointer"
           >
             <svg
@@ -174,8 +176,8 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
           <button
             type="button"
             onClick={onOpenSettings}
-            title="Configura fonti News"
-            aria-label="Configura fonti News"
+            title={t("news.settingsTitle")}
+            aria-label={t("news.settingsTitle")}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/5 opacity-75 transition wdi-accent-row-hover hover:opacity-100 dark:bg-white/8 cursor-pointer"
           >
             <svg
@@ -208,7 +210,7 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
                   : "bg-black/5 opacity-75 hover:opacity-100 dark:bg-white/10"
               }`}
             >
-              Tutte
+              {t("notes.filterAll")}
             </button>
             {enabledFeeds.map((feed) => (
               <button
@@ -235,7 +237,7 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
 
         {!errorMsg && partialErrorCount > 0 && (
           <div className="mt-1.5 truncate rounded-lg bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300">
-            {partialErrorCount} {partialErrorCount === 1 ? "fonte non ha risposto" : "fonti non hanno risposto"}.
+            {t(partialErrorCount === 1 ? "news.partialErrorOne" : "news.partialErrorMany", { count: partialErrorCount })}
           </div>
         )}
 
@@ -243,19 +245,19 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
           <div className="mt-2 flex flex-1 flex-col items-center justify-center rounded-xl bg-black/3 px-3 py-5 text-center dark:bg-white/4">
             <div className="text-[11px] font-semibold opacity-80">
               {isLoading
-                ? "Caricamento notizie..."
+                ? t("news.loading")
                 : enabledFeeds.length === 0
-                ? "Nessun feed RSS attivo"
+                ? t("news.noFeeds")
                 : query
-                ? "Nessun risultato"
-                : "Nessuna notizia disponibile"}
+                ? t("clipboard.noResults")
+                : t("news.empty")}
             </div>
             <div className="mt-0.5 text-[10px] opacity-65">
               {isLoading
-                ? "Lettura feed ANSA, Sky TG24 e Rai News"
+                ? t("news.loadingSub")
                 : enabledFeeds.length === 0
-                ? "Attiva almeno una fonte in Impostazioni → News."
-                : "Premi aggiorna per ricaricare i feed."}
+                ? t("news.noFeedsHint")
+                : t("news.emptyHint")}
             </div>
           </div>
         ) : (
@@ -301,7 +303,7 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
       <div className="flex min-w-0 flex-col justify-between gap-2">
         {enabledAudio.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-xl bg-black/3 px-3 py-4 text-center text-[10px] opacity-65 dark:bg-white/4">
-            Attiva i giornali radio in Impostazioni → News &amp; GR.
+            {t("news.enableBulletinsHint")}
           </div>
         ) : (
           <div className="grid max-h-64 flex-1 grid-cols-2 content-start gap-1.5 overflow-y-auto pr-0.5">
@@ -322,11 +324,11 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
               const durLabel = formatAudioDuration(ep?.durationSecs);
               const subText = ep
                 ? durLabel
-                  ? `Ultimo · ${durLabel}`
-                  : "Ultima edizione"
+                  ? t("news.latestDur", { dur: durLabel })
+                  : t("news.latestEdition")
                 : isLoading
-                ? "Ricerca..."
-                : "Premi per caricare";
+                ? t("news.fetching")
+                : t("news.tapToLoad");
 
               return (
                 <button
@@ -336,7 +338,7 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
                   title={
                     ep
                       ? `${src.name} — ${ep.title}`
-                      : `${src.name} (Ultimo GR)`
+                      : t("news.latestGrTitle", { name: src.name })
                   }
                   className={`group flex min-w-0 flex-col justify-between gap-1.5 rounded-xl border p-2 text-left transition cursor-pointer ${
                     isSelected
@@ -390,7 +392,7 @@ export const NewsExpandedCard: React.FC<NewsExpandedCardProps> = ({
                       {src.name}
                     </div>
                     <div className="mt-0.5 truncate text-[10px] opacity-65 tabular-nums">
-                      {isWaiting ? "Connessione..." : subText}
+                      {isWaiting ? t("media.connectingShort") : subText}
                     </div>
                   </div>
                 </button>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import { motion } from "motion/react";
 import {
@@ -36,6 +37,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
   ocrFeedback = null,
   onExtractText,
 }) => {
+  const { t } = useI18n();
   const visibleItems: ScreenshotItem[] = screenshots.items.slice(
     0,
     prefs.maxItems
@@ -104,10 +106,10 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
         {visibleItems.length === 0 ? (
           <div className="my-auto flex flex-1 flex-col items-center justify-center rounded-xl bg-black/4 px-3 py-8 text-center dark:bg-white/5">
             <div className="text-[11px] font-semibold opacity-80">
-              Nessuno screenshot salvato
+              {t("screenshot.empty")}
             </div>
             <div className="mt-0.5 text-[10px] opacity-60">
-              Premi Cattura o Win + Shift + S per iniziare la raccolta.
+              {t("screenshot.emptyHint")}
             </div>
           </div>
         ) : (
@@ -127,8 +129,8 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={() => stepCover(-1)}
-                    title="Precedente"
-                    aria-label="Screenshot precedente"
+                    title={t("screenshot.prev")}
+                    aria-label={t("screenshot.prevAria")}
                     className="absolute left-1.5 z-30 flex h-6.5 w-6.5 items-center justify-center rounded-full bg-black/68 text-xs font-bold text-white shadow transition hover:bg-black/80 cursor-pointer"
                   >
                     ‹
@@ -136,8 +138,8 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={() => stepCover(1)}
-                    title="Successivo"
-                    aria-label="Screenshot successivo"
+                    title={t("screenshot.next")}
+                    aria-label={t("screenshot.nextAria")}
                     className="absolute right-1.5 z-30 flex h-6.5 w-6.5 items-center justify-center rounded-full bg-black/68 text-xs font-bold text-white shadow transition hover:bg-black/80 cursor-pointer"
                   >
                     ›
@@ -180,10 +182,10 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                       isCenter
                         ? `${item.fileName} (${
                             prefs.defaultCoverAction === "open"
-                              ? "clic per aprire"
-                              : "clic per copiare"
+                              ? t("screenshot.clickOpen")
+                              : t("screenshot.clickCopy")
                           })`
-                        : `Seleziona ${item.fileName}`
+                        : t("screenshot.selectFile", { name: item.fileName })
                     }
                     className={`absolute flex h-31 w-52 overflow-hidden rounded-lg shadow-lg cursor-pointer select-none ${
                       isCenter
@@ -216,7 +218,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                       setConfirmDeletePath(null);
                       setSelectedIndex(idx);
                     }}
-                    aria-label={`Screenshot ${idx + 1}`}
+                    aria-label={t("screenshot.itemAria", { n: idx + 1 })}
                     className={`h-1.5 rounded-full transition-all cursor-pointer ${
                       idx === selectedIndex
                         ? "wdi-accent-bg w-4"
@@ -246,7 +248,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                         type="button"
                         disabled={ocrBusy}
                         onClick={() => onExtractText(currentItem.filePath)}
-                        title="Estrai testo e copia negli appunti"
+                        title={t("screenshot.ocrTitle")}
                         className="rounded-lg bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 transition hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300 cursor-pointer"
                       >
                         {ocrBusy ? "OCR…" : "OCR"}
@@ -263,14 +265,14 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                           : "wdi-accent-chip wdi-accent-chip-hover"
                       }`}
                     >
-                      {copiedId === currentItem.id ? "Copiato!" : "Copia"}
+                      {copiedId === currentItem.id ? t("notes.copied") : t("notes.copy")}
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenFile(currentItem.filePath)}
                       className="rounded-lg bg-black/6 px-2 py-0.5 text-[10px] font-semibold opacity-85 transition hover:bg-black/12 hover:opacity-100 dark:bg-white/10 dark:hover:bg-white/16 cursor-pointer"
                     >
-                      Apri
+                      {t("screenshot.open")}
                     </button>
                     {onDeleteFile &&
                       (confirmDeletePath === currentItem.filePath ? (
@@ -280,8 +282,8 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                             onDeleteFile(currentItem.filePath);
                             setConfirmDeletePath(null);
                           }}
-                          title="Clicca di nuovo per eliminare definitivamente"
-                          aria-label="Conferma eliminazione screenshot"
+                          title={t("screenshot.confirmDelTitle")}
+                          aria-label={t("screenshot.confirmDelAria")}
                           className="rounded-lg bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-rose-600 cursor-pointer"
                         >
                           OK?
@@ -290,8 +292,8 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                         <button
                           type="button"
                           onClick={() => setConfirmDeletePath(currentItem.filePath)}
-                          title="Elimina (Canc)"
-                          aria-label="Elimina screenshot"
+                          title={t("screenshot.delTitle")}
+                          aria-label={t("screenshot.delAria")}
                           className="rounded-lg bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-bold text-rose-600 transition hover:bg-rose-500/25 dark:text-rose-400 cursor-pointer"
                         >
                           X
@@ -323,7 +325,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
           <button
             type="button"
             onClick={onCaptureNow}
-            title="Cattura (Win + Shift + S)"
+            title={t("screenshot.captureTitle")}
             className="wdi-accent-soft wdi-accent-soft-hover group col-span-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition active:scale-99 cursor-pointer"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl wdi-accent-solid shadow-sm transition-transform group-hover:scale-105">
@@ -344,7 +346,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-bold leading-tight wdi-accent-text">
-                Cattura
+                {t("screenshot.capture")}
               </div>
               <div className="mt-0.5 text-[10px] leading-tight opacity-65">
                 Win + Shift + S
@@ -355,7 +357,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
           <button
             type="button"
             onClick={onOpenFolder}
-            title="Apri cartella Screenshot"
+            title={t("screenshot.openFolderTitle")}
             className="group flex flex-col items-center justify-center rounded-xl bg-black/4 p-2.5 text-center transition hover:bg-black/8 active:scale-98 dark:bg-white/5 dark:hover:bg-white/10 cursor-pointer"
           >
             <div className="wdi-accent-chip mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl transition-transform group-hover:scale-105">
@@ -373,16 +375,16 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                 />
               </svg>
             </div>
-            <div className="text-[10px] font-bold leading-tight">Cartella</div>
+            <div className="text-[10px] font-bold leading-tight">{t("screenshot.folder")}</div>
             <div className="mt-0.5 text-[10px] leading-tight opacity-60">
-              Apri percorso
+              {t("screenshot.openPath")}
             </div>
           </button>
 
           <button
             type="button"
             onClick={onRefresh}
-            title="Aggiorna raccolta"
+            title={t("screenshot.refreshTitle")}
             className="group flex flex-col items-center justify-center rounded-xl bg-black/4 p-2.5 text-center transition hover:bg-black/8 active:scale-98 dark:bg-white/5 dark:hover:bg-white/10 cursor-pointer"
           >
             <div className="wdi-accent-chip mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl transition-transform group-hover:scale-105">
@@ -400,9 +402,9 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                 />
               </svg>
             </div>
-            <div className="text-[10px] font-bold leading-tight">Aggiorna</div>
+            <div className="text-[10px] font-bold leading-tight">{t("common.refresh")}</div>
             <div className="mt-0.5 text-[10px] leading-tight opacity-60">
-              Ricarica
+              {t("screenshot.reload")}
             </div>
           </button>
         </div>

@@ -1,5 +1,6 @@
 import React, { useId } from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
+import { useI18n } from "../../i18n";
 import { NetworkPayload, NetworkPreferences } from "../../types/plugins";
 
 export function formatSpeed(bytesPerSec: number): string {
@@ -88,6 +89,7 @@ export const NetworkExpandedCard: React.FC<NetworkExpandedCardProps> = ({
   prefs,
   onResetSession,
 }) => {
+  const { t } = useI18n();
   const connected = network?.isConnected ?? false;
 
   return (
@@ -170,7 +172,7 @@ export const NetworkExpandedCard: React.FC<NetworkExpandedCardProps> = ({
       {/* Nome scheda di rete e IP locale */}
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] opacity-75">
         <span className="truncate">
-          {network ? network.adapterName : "Rilevamento interfaccia..."}
+          {network ? network.adapterName : t("network.detectingAdapter")}
         </span>
         {network?.localIp && (
           <span className="shrink-0 rounded bg-black/5 px-1.5 py-0.2 font-mono font-semibold dark:bg-white/10">
@@ -185,13 +187,12 @@ export const NetworkExpandedCard: React.FC<NetworkExpandedCardProps> = ({
           <EtchedDivider className="mt-1.5" />
           <div className="flex items-center justify-between pt-1.5 text-[10px] tabular-nums opacity-75">
             <span>
-              Sessione: ↓{formatBytesTotal(network.sessionDownloadBytes)} · ↑
-              {formatBytesTotal(network.sessionUploadBytes)}
+              {t("network.sessionLabel", { down: formatBytesTotal(network.sessionDownloadBytes), up: formatBytesTotal(network.sessionUploadBytes) })}
             </span>
             <button
               type="button"
               onClick={onResetSession}
-              title="Azzera contatore sessione"
+              title={t("network.resetTitle")}
               className="wdi-accent-text font-semibold hover:underline cursor-pointer"
             >
               Reset

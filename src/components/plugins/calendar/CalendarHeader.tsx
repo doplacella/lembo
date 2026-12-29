@@ -1,4 +1,5 @@
 import React from "react";
+import { useI18n } from "../../../i18n";
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import {
   CalendarEventItem,
@@ -47,6 +48,7 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
   handleToggleCreateForm,
   handleToggleSearch,
 }) => {
+  const { t } = useI18n();
   return (
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -55,7 +57,7 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
             onClick={resetToToday}
             className="shrink-0 rounded-full bg-black/8 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-800 transition hover:bg-black/14 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
           >
-            Oggi
+            {t("calendar.today")}
           </button>
           <span className="relative inline-flex overflow-hidden align-middle">
             <AnimatePresence mode="wait" initial={false} custom={navDirection}>
@@ -79,8 +81,8 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
             <button
               type="button"
               onClick={handleToggleCreateForm}
-              aria-label={showCreateForm ? "Chiudi creazione evento" : "Nuovo evento"}
-              title={showCreateForm ? "Annulla" : "Crea nuovo evento"}
+              aria-label={showCreateForm ? t("calendar.closeCreateAria") : t("calendar.newEventAria")}
+              title={showCreateForm ? t("common.cancel") : t("calendar.createEventTitle")}
               className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
                 showCreateForm
                   ? "wdi-accent-soft wdi-accent-text"
@@ -105,8 +107,8 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
             <button
               type="button"
               onClick={onRefresh}
-              aria-label="Aggiorna eventi"
-              title="Aggiorna eventi"
+              aria-label={t("calendar.refreshEvents")}
+              title={t("calendar.refreshEvents")}
               className="flex h-6.5 w-6.5 items-center justify-center rounded-lg text-zinc-500 opacity-70 transition hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer"
             >
               <svg
@@ -128,8 +130,8 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
           <button
             type="button"
             onClick={() => setCalendarView("month")}
-            aria-label="Vista mensile"
-            title="Vista mensile"
+            aria-label={t("calendar.monthView")}
+            title={t("calendar.monthView")}
             className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
               calendarView === "month"
                 ? "wdi-accent-soft wdi-accent-text"
@@ -156,8 +158,8 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
           <button
             type="button"
             onClick={() => setCalendarView("week")}
-            aria-label="Vista settimanale"
-            title="Vista settimanale"
+            aria-label={t("calendar.weekView")}
+            title={t("calendar.weekView")}
             className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
               calendarView === "week"
                 ? "wdi-accent-soft wdi-accent-text"
@@ -182,8 +184,8 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
             <button
               type="button"
               onClick={handleToggleSearch}
-              aria-label="Cerca eventi"
-              title="Cerca eventi"
+              aria-label={t("calendar.searchEvents")}
+              title={t("calendar.searchEvents")}
               className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
                 showSearch || isSearching
                   ? "wdi-accent-soft wdi-accent-text"
@@ -205,8 +207,8 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
             <button
               type="button"
               onClick={() => setShowConfig((v) => !v)}
-              aria-label="Configura Client ID OAuth"
-              title={needsSetup ? "Chiudi configurazione" : "Configura Client ID OAuth"}
+              aria-label={t("calendar.configOauth")}
+              title={needsSetup ? t("calendar.closeConfig") : t("calendar.configOauth")}
               className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
                 needsSetup
                   ? "wdi-accent-soft wdi-accent-text"

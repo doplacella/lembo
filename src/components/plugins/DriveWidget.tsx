@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   DriveFileItem,
@@ -154,6 +155,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
   onOpenUrl,
   onOpenDriveSettings,
 }) => {
+  const { t } = useI18n();
   const [searchFilter, setSearchFilter] = useState("");
   const q = searchFilter.trim().toLowerCase();
   const visibleLocalFiles = recentFiles.items
@@ -202,15 +204,15 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
             type="text"
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
-            placeholder="Filtra file locali e Google Drive..."
-            aria-label="Filtra file locali e Google Drive"
+            placeholder={t("drive.filterPh")}
+            aria-label={t("drive.filterAria")}
             className="h-7 w-full rounded-xl border border-transparent bg-black/5 pl-7 pr-6 text-[10px] font-medium outline-none transition placeholder:opacity-80 wdi-accent-border-focus dark:bg-white/8"
           />
           {searchFilter && (
             <button
               type="button"
               onClick={() => setSearchFilter("")}
-              aria-label="Svuota ricerca file"
+              aria-label={t("drive.clearFilterAria")}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold opacity-60 hover:opacity-100 cursor-pointer"
             >
               ×
@@ -221,16 +223,8 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
         <button
           type="button"
           onClick={handleRefreshAll}
-          aria-label={
-            google.authenticated
-              ? "Aggiorna file locali e Google Drive"
-              : "Aggiorna file locali"
-          }
-          title={
-            google.authenticated
-              ? "Aggiorna file locali e Google Drive"
-              : "Aggiorna file locali"
-          }
+          aria-label={google.authenticated ? t("drive.refreshBoth") : t("drive.refreshLocal")}
+          title={google.authenticated ? t("drive.refreshBoth") : t("drive.refreshLocal")}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-black/5 opacity-80 transition wdi-accent-row-hover hover:opacity-100 dark:bg-white/8 cursor-pointer"
         >
           <svg
@@ -257,7 +251,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
       <div className="flex min-w-0 flex-col">
         {visibleLocalFiles.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-xl bg-black/3 px-2 py-3 text-center text-[10px] opacity-70 dark:bg-white/4">
-            Nessun file recente rilevato sul PC.
+            {t("drive.noLocalFiles")}
           </div>
         ) : (
           <div className="max-h-47 space-y-1 overflow-y-auto pr-0.5">
@@ -267,7 +261,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                   <div
                     key={file.id}
                     onClick={() => onOpenRecentFile(file.filePath)}
-                    title={`${file.filePath}\nClicca per aprire`}
+                    title={t("drive.openFileTitle", { path: file.filePath })}
                     className="group flex items-center justify-between gap-1.5 rounded-lg bg-black/3 px-1.5 py-1 transition wdi-accent-row-hover dark:bg-white/4 cursor-pointer"
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
@@ -297,7 +291,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                             e.stopPropagation();
                             onAddToShelf(file.filePath);
                           }}
-                          title="Aggiungi in Clipboard"
+                          title={t("drive.sendToShelfTitle")}
                           className="rounded px-1 py-0.5 text-[10px] font-bold wdi-accent-text wdi-accent-soft-hover opacity-0 transition group-hover:opacity-90 hover:opacity-100! cursor-pointer"
                         >
                           +
@@ -309,7 +303,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                           e.stopPropagation();
                           onOpenRecentLocation(file.filePath);
                         }}
-                        title="Apri cartella"
+                        title={t("settings.drive.openFolder")}
                         className="rounded p-0.5 opacity-0 transition hover:bg-black/10 group-hover:opacity-80 hover:opacity-100! dark:hover:bg-white/15 cursor-pointer"
                       >
                         <svg
@@ -341,7 +335,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
         {!google.authenticated ? (
           <div className="flex flex-1 flex-col items-start justify-center gap-1.5 rounded-xl bg-black/3 p-2.5 dark:bg-white/4">
             <div className="text-[10px] opacity-75">
-              Collega Google per visualizzare i file Drive e i Drive condivisi.
+              {t("drive.connectPrompt")}
             </div>
             <button
               type="button"
@@ -354,31 +348,31 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
               className="rounded-lg wdi-accent-solid px-2 py-1 text-[10px] font-semibold shadow-xs transition disabled:opacity-50 cursor-pointer"
             >
               {google.authInProgress
-                ? "Browser..."
+                ? t("drive.browserWait")
                 : google.hasClientCredentials
-                ? "Connetti Google"
-                : "Apri Impostazioni"}
+                ? t("settings.pills.connectGoogle")
+                : t("drive.openSettings")}
             </button>
           </div>
         ) : visibleDriveFiles.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-xl bg-black/3 px-2 py-3 text-center text-[10px] opacity-75 dark:bg-white/4">
-            {google.driveError || "Nessun file recente sui Drive selezionati."}
+            {google.driveError || t("drive.noDriveFiles")}
           </div>
         ) : (
           <div className="max-h-47 space-y-1 overflow-y-auto pr-0.5">
               {visibleDriveFiles.map((file) => {
                 const badge = driveFileBadge(file.fileType);
                 const sharedLabel = file.isSharedDrive
-                  ? file.sharedDriveName ?? "Drive condiviso"
+                  ? file.sharedDriveName ?? t("drive.sharedDrive")
                   : null;
                 const authorLabel = file.modifiedBy
-                  ? `Mod. da ${file.modifiedBy}`
+                  ? t("drive.modifiedByShort", { name: file.modifiedBy })
                   : null;
                 const tooltipParts = [
                   file.name,
-                  sharedLabel ? `Drive condiviso: ${sharedLabel}` : "Il mio Drive",
-                  authorLabel ? `Ultima modifica: ${file.modifiedBy}` : null,
-                  `Aggiornato: ${file.modifiedLabel}`,
+                  sharedLabel ? t("drive.sharedDrivePrefix", { name: sharedLabel }) : t("drive.myDrive"),
+                  file.modifiedBy ? t("drive.lastModifiedBy", { name: file.modifiedBy }) : null,
+                  t("drive.updatedAt", { time: file.modifiedLabel }),
                 ].filter(Boolean);
 
                 return (
@@ -405,7 +399,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                             </span>
                           )}
                           <span className="truncate">
-                            {authorLabel ?? "Il mio Drive"}
+                            {authorLabel ?? t("drive.myDrive")}
                           </span>
                         </div>
                       </div>

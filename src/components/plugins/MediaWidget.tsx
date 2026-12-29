@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "../../i18n";
 import {
   KaraokeFontSize,
   KaraokeHighlightMode,
@@ -243,6 +244,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
   onSelectSource,
   localMedia,
 }) => {
+  const { t } = useI18n();
   const isLocalLive = Boolean(localMedia?.isPlaying);
   const isRadioLive = radioIsPlaying || radioIsBuffering;
   const isMediaLive = Boolean(media?.isPlaying);
@@ -453,7 +455,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
       ? radioNowPlaying?.title?.trim() || radioActiveStation.name
       : activeMediaForColumn
       ? activeMediaForColumn.title
-      : "Nessun brano";
+      : t("media.noTrack");
 
   const subtitleText = useMemo(() => {
     if (showRadioInPlayer && radioActiveStation) {
@@ -463,19 +465,19 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           ? `${artistPart} · ${radioActiveStation.name}`
           : radioActiveStation.name;
       }
-      if (radioIsBuffering) return "Connessione allo stream…";
+      if (radioIsBuffering) return t("karaoke.radioConnecting");
       if (radioNowPlaying?.icyName?.trim()) return radioNowPlaying.icyName.trim();
-      if (radioIsFinite) return radioIsPlaying ? "Notiziario on-demand" : "In pausa";
-      return radioIsPlaying ? "" : "In pausa";
+      if (radioIsFinite) return radioIsPlaying ? t("media.onDemandBulletin") : t("media.paused");
+      return radioIsPlaying ? "" : t("media.paused");
     }
     if (!activeMediaForColumn) {
-      return "Trascina file audio o scegli una sorgente";
+      return t("media.dragOrPickSource");
     }
     const parts = [activeMediaForColumn.artist, activeMediaForColumn.album]
       .map((s) => s.trim())
       .filter(Boolean);
     if (parts.length > 0) return parts.join(" · ");
-    return activeMediaForColumn.appName || "Sconosciuto";
+    return activeMediaForColumn.appName || t("media.unknownSource");
   }, [
     showRadioInPlayer,
     radioActiveStation,
@@ -484,6 +486,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
     radioIsFinite,
     radioIsPlaying,
     activeMediaForColumn,
+    t,
   ]);
 
 
@@ -695,8 +698,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                   type="button"
                   aria-haspopup="menu"
                   aria-expanded={sourceMenuOpen}
-                  aria-label="Aggiungi file o cartelle audio"
-                  title="Aggiungi file o cartelle"
+                  aria-label={t("media.addFilesOrFoldersAria")}
+                  title={t("media.addFilesOrFoldersTitle")}
                   onClick={() => setSourceMenuOpen((prev) => !prev)}
                   className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
                     sourceMenuOpen
@@ -733,7 +736,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                       }}
                       className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
                     >
-                      <span>Apri file audio…</span>
+                      <span>{t("media.openAudioFiles")}</span>
                     </button>
                     <button
                       type="button"
@@ -745,7 +748,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                       }}
                       className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10.5px] font-medium hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
                     >
-                      <span>Apri cartella…</span>
+                      <span>{t("media.openFolder")}</span>
                     </button>
                   </div>
                 )}
@@ -757,18 +760,18 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
           <div
             role="tablist"
             aria-orientation="vertical"
-            aria-label="Sezione colonna destra Media Player"
-            title="Scorri per cambiare sezione"
+            aria-label={t("media.rightRailAria")}
+            title={t("media.rightRailTitle")}
             className="flex flex-col items-center gap-1.5"
           >
             {availableViews.map((view) => {
               const isActive = rightView === view;
               const label =
                 view === "lyrics"
-                  ? "Karaoke / Testi"
+                  ? t("media.view.lyrics")
                   : view === "queue"
-                  ? `Coda locale (${localMedia?.items.length ?? 0})`
-                  : "Web Radio";
+                  ? t("media.view.queueCount", { count: localMedia?.items.length ?? 0 })
+                  : t("settings.sections.radio");
               return (
                 <button
                   key={view}
@@ -800,8 +803,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                   <button
                     type="button"
                     onClick={localMedia.clearPlaylist}
-                    aria-label="Svuota la coda locale"
-                    title="Svuota coda"
+                    aria-label={t("media.clearQueueAria")}
+                    title={t("media.clearQueueTitle")}
                     className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-500/10 text-rose-700 transition hover:bg-rose-500/20 dark:text-rose-300 cursor-pointer"
                   >
                     <svg
@@ -820,7 +823,7 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                 )}
 
                 <span
-                  title={`${localMedia.items.length} brani in coda`}
+                  title={t("media.queueTracksTitle", { count: localMedia.items.length })}
                   className="min-w-5 rounded-md bg-black/6 px-1 py-0.5 text-center text-[9px] font-bold leading-none tabular-nums opacity-75 dark:bg-white/10"
                 >
                   {localMedia.items.length}
@@ -832,8 +835,8 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
                     setPreferredSource("local");
                     void localMedia.pickFiles();
                   }}
-                  title="Apri file dal dispositivo"
-                  aria-label="Apri file audio locali (selezione multipla)"
+                  title={t("media.openDeviceFiles")}
+                  aria-label={t("media.openDeviceFilesAria")}
                   className="flex h-6.5 w-6.5 items-center justify-center rounded-lg text-zinc-500 opacity-75 transition hover:bg-black/6 hover:opacity-100 dark:text-zinc-400 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <svg
@@ -942,10 +945,10 @@ export const MediaExpandedCard: React.FC<MediaExpandedCardProps> = ({
         {localMedia?.isDragOver && rightView !== "queue" && (
           <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-sky-500/75 bg-white/82 backdrop-blur-xs dark:bg-zinc-950/82">
             <div className="text-xs font-bold text-sky-700 dark:text-sky-300">
-              Rilascia file o cartelle audio
+              {t("media.dropAudioTitle")}
             </div>
             <div className="text-[10px] opacity-70">
-              Verranno aggiunti alla coda locale e avviati nel player
+              {t("media.dropAudioSub")}
             </div>
           </div>
         )}

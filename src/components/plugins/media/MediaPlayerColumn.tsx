@@ -5,7 +5,7 @@ import {
   MediaPayload,
   WebRadioStation,
 } from "../../../types/plugins";
-import { formatRepeatModeLabel } from "../../../utils/localMediaCore";
+import { useI18n } from "../../../i18n";
 import { StationIcon } from "../../StationIcon";
 import { useCoverAccent, useIsDarkSurface } from "../../../hooks/useCoverAccent";
 import { hexToAccentGlow } from "../../../utils/mediaAccentCore";
@@ -83,6 +83,8 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
   onSeekMs,
   accentColorOverride,
 }) => {
+  const { t } = useI18n();
+  const repeatLabel = repeatMode === "all" ? t("media.repeat.all") : repeatMode === "one" ? t("media.repeat.one") : t("media.repeat.off");
   const isFiniteBulletin = Boolean(isRadioMode && radioStation && radioIsFinite);
   const finiteProgress = computeFiniteAudioProgress(
     radioPositionMs,
@@ -238,8 +240,8 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
                 {radioIsPlaying && isFiniteBulletin
                   ? "GR"
                   : radioIsBuffering
-                  ? "Connessione…"
-                  : "In pausa"}
+                  ? t("media.connectingShort")
+                  : t("media.paused")}
               </span>
             </span>
             {isFiniteBulletin && (
@@ -385,13 +387,13 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
                     : coverGlowHex ?? "var(--wdi-accent)"
                 }
                 animationsEnabled={animationsEnabled}
-                ariaLabel="Avanzamento notiziario"
+                ariaLabel={t("media.bulletinProgressAria")}
                 ariaValueMin={0}
                 ariaValueMax={Math.round(radioDurationMs / 1000)}
                 ariaValueNow={displayedFinite.elapsedSec}
                 title={
                   canSeekFinite
-                    ? "Clicca, trascina o usa ←/→ (±10s) per spostarti nel notiziario"
+                    ? t("media.bulletinSeekHint")
                     : undefined
                 }
                 onSeekRatio={handleFiniteTimelineSeekRatio}
@@ -404,10 +406,10 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
                   {radioDurationMs > 0
                     ? `-${formatTime(displayedFinite.remainingSec)}`
                     : radioIsBuffering
-                    ? "Buffer…"
+                    ? t("media.bufferingShort")
                     : radioIsPlaying
                     ? "GR"
-                    : "Pausa"}
+                    : t("media.pauseShort")}
                 </span>
               </div>
             </>
@@ -433,7 +435,7 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
                 className="mt-0.5 flex h-3.5 items-center justify-between text-[10px] font-medium tabular-nums text-zinc-600 dark:text-zinc-300"
               >
                 <span>
-                  {radioIsBuffering ? "Buffer…" : radioIsPlaying ? "" : "Pausa"}
+                  {radioIsBuffering ? t("media.bufferingShort") : radioIsPlaying ? "" : t("media.pauseShort")}
                 </span>
               </div>
             </>
@@ -448,13 +450,13 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
             durationSec={durationMs > 0 ? durationMs / 1000 : undefined}
             accentColor={trackAccentColor ?? "var(--wdi-accent)"}
             animationsEnabled={animationsEnabled}
-            ariaLabel="Avanzamento brano"
+            ariaLabel={t("media.trackProgressAria")}
             ariaValueMin={0}
             ariaValueMax={Math.round(durationMs / 1000)}
             ariaValueNow={displayedSmtcElapsedSec}
             title={
               durationMs > 0
-                ? "Clicca, trascina o usa ←/→ (±5s) per spostarti nel brano"
+                ? t("media.trackSeekHint")
                 : undefined
             }
             onSeekRatio={handleTimelineSeekRatio}
@@ -483,13 +485,13 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
           title={
             isRadioMode
               ? isFiniteBulletin
-                ? "Riproduzione casuale non disponibile per i notiziari"
-                : "Stazione casuale"
+                ? t("media.shuffleBulletinDisabled")
+                : t("media.randomStation")
               : isShuffleOn
-              ? "Disattiva riproduzione casuale"
-              : "Attiva riproduzione casuale"
+              ? t("media.shuffleDisable")
+              : t("media.shuffleEnable")
           }
-          aria-label={isRadioMode ? "Stazione casuale" : "Shuffle"}
+          aria-label={isRadioMode ? t("media.randomStation") : "Shuffle"}
           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer ${
             isShuffleOn
               ? "wdi-accent-chip wdi-accent-ring"
@@ -519,17 +521,17 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
           onClick={onPrev}
           title={
             canSeekFinite
-              ? "Indietro 10 secondi"
+              ? t("media.back10s")
               : isRadioMode
-              ? "Stazione precedente"
-              : "Inizio brano / Precedente"
+              ? t("media.prevStation")
+              : t("media.prevTrackTitle")
           }
           aria-label={
             canSeekFinite
-              ? "Indietro 10 secondi"
+              ? t("media.back10s")
               : isRadioMode
-              ? "Stazione precedente"
-              : "Torna all'inizio o traccia precedente"
+              ? t("media.prevStation")
+              : t("media.prevTrackAria")
           }
           className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:scale-105 hover:bg-black/12 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/9 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
         >
@@ -545,20 +547,20 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
           title={
             isRadioMode
               ? radioLiveOrWait
-                ? "Metti in pausa radio"
-                : "Riprendi radio"
+                ? t("media.pauseRadio")
+                : t("media.resumeRadio")
               : media?.isPlaying
-              ? "Pausa"
-              : "Riproduci"
+              ? t("media.pauseShort")
+              : t("media.play")
           }
           aria-label={
             isRadioMode
               ? radioLiveOrWait
-                ? "Pausa radio"
-                : "Riproduci radio"
+                ? t("media.pauseRadioAria")
+                : t("media.playRadioAria")
               : media?.isPlaying
-              ? "Pausa"
-              : "Riproduci"
+              ? t("media.pauseShort")
+              : t("media.play")
           }
           className="wdi-accent-solid flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full shadow-md transition hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer"
         >
@@ -583,17 +585,17 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
           onClick={onNext}
           title={
             canSeekFinite
-              ? "Avanti 10 secondi"
+              ? t("media.fwd10s")
               : isRadioMode
-              ? "Stazione successiva"
-              : "Brano successivo"
+              ? t("media.nextStation")
+              : t("media.nextTrack")
           }
           aria-label={
             canSeekFinite
-              ? "Avanti 10 secondi"
+              ? t("media.fwd10s")
               : isRadioMode
-              ? "Stazione successiva"
-              : "Brano successivo"
+              ? t("media.nextStation")
+              : t("media.nextTrack")
           }
           className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-black/6 text-zinc-800 transition hover:scale-105 hover:bg-black/12 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/9 dark:text-zinc-100 dark:hover:bg-white/16 cursor-pointer"
         >
@@ -609,11 +611,11 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
           title={
             isRadioMode
               ? isFiniteBulletin
-                ? "Ferma e chiudi notiziario"
-                : "Ferma e chiudi Web Radio"
-              : "Ferma riproduzione"
+                ? t("media.stopBulletin")
+                : t("media.stopRadio")
+              : t("media.stopPlayback")
           }
-          aria-label={isRadioMode ? "Ferma Web Radio" : "Stop"}
+          aria-label={isRadioMode ? t("media.stopRadioAria") : "Stop"}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black/5 text-zinc-700 transition hover:scale-105 hover:bg-rose-500/18 hover:text-rose-600 disabled:opacity-30 disabled:hover:scale-100 dark:bg-white/8 dark:text-zinc-200 dark:hover:text-rose-300 cursor-pointer"
         >
           <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
@@ -626,11 +628,11 @@ export const MediaPlayerColumn: React.FC<MediaPlayerColumnProps> = ({
           disabled={!canRepeatControl}
           onClick={onCycleRepeat}
           aria-pressed={canRepeatControl ? isRepeatOn : undefined}
-          aria-label={`Ripetizione: ${formatRepeatModeLabel(repeatMode)}`}
+          aria-label={t("media.repeatAria", { mode: repeatLabel })}
           title={
             canRepeatControl
-              ? `Ripetizione: ${formatRepeatModeLabel(repeatMode)} (clicca per cambiare)`
-              : "Ripetizione disponibile solo per file audio locali"
+              ? t("media.repeatTitle", { mode: repeatLabel })
+              : t("media.repeatLocalOnly")
           }
           className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-30 disabled:hover:scale-100 cursor-pointer ${
             isRepeatOn

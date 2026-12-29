@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import type {
   DashboardPreferences,
@@ -42,8 +43,8 @@ function formatTemp(tempC: number, unit: "C" | "F"): number {
   return unit === "F" ? Math.round((tempC * 9) / 5 + 32) : Math.round(tempC);
 }
 
-function formatShortDateHeader(d: Date): string {
-  const raw = new Intl.DateTimeFormat("it-IT", {
+function formatShortDateHeader(d: Date, locale: "it" | "en"): string {
+  const raw = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "it-IT", {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -100,6 +101,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
   onRunSystemAction,
   onRefreshWeather,
 }) => {
+  const { locale, t } = useI18n();
   const [now, setNow] = useState<Date>(() => new Date());
   const [hoveredLauncherId, setHoveredLauncherId] = useState<string | null>(null);
   const [carouselOffset, setCarouselOffset] = useState<number>(0);
@@ -279,11 +281,11 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
 
   const timeString = useMemo(
     () =>
-      new Intl.DateTimeFormat("it-IT", {
+      new Intl.DateTimeFormat(locale === "en" ? "en-US" : "it-IT", {
         hour: "2-digit",
         minute: "2-digit",
       }).format(now),
-    [now]
+    [now, locale]
   );
 
   return (
@@ -304,7 +306,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                 activeProfile: profile === "work" ? "personal" : "work",
               })
             }
-            title="Cambia profilo (Lavoro / Personale)"
+            title={t("dashboard.switchProfileTitle")}
             className="flex shrink-0 items-center gap-1 rounded-full bg-black/6 px-2 py-0.5 text-[10px] font-bold transition hover:bg-black/10 dark:bg-white/9 dark:hover:bg-white/15 cursor-pointer"
           >
             <span
@@ -314,11 +316,11 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
               }}
               className="h-1.5 w-1.5 rounded-full"
             />
-            <span>{profile === "work" ? "Lavoro" : "Personale"}</span>
+            <span>{profile === "work" ? t("settings.dashboard.profileWork") : t("settings.dashboard.profilePersonal")}</span>
             <span className="opacity-50">›</span>
           </button>
           <span className="truncate text-[10px] font-medium tabular-nums opacity-55">
-            {formatShortDateHeader(now)} · {timeString}
+            {formatShortDateHeader(now, locale)} · {timeString}
           </span>
         </div>
 
@@ -327,7 +329,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
             <button
               type="button"
               onClick={() => onOpenPlugin("weather")}
-              title={`Apri Meteo (${weather.city})`}
+              title={t("dashboard.openWeatherTitle", { city: weather.city })}
               className="flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums transition wdi-accent-row-hover cursor-pointer"
             >
               <WeatherConditionGraphic
@@ -344,8 +346,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
           <button
             type="button"
             onClick={() => onOpenPlugin("spotlight")}
-            title="Apri Spotlight"
-            aria-label="Apri Spotlight"
+            title={t("dashboard.openSpotlight")}
+            aria-label={t("dashboard.openSpotlight")}
             className="flex h-6 w-6 items-center justify-center rounded-full opacity-75 transition wdi-accent-row-hover hover:opacity-100 cursor-pointer"
           >
             <svg
@@ -372,14 +374,14 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
         <div className="flex min-w-0 flex-col justify-between pb-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
-              Riunioni
+              {t("meetings.heading")}
             </span>
             <button
               type="button"
               onClick={() => onOpenPlugin("calendar")}
               className="wdi-accent-text text-[10px] font-bold hover:underline cursor-pointer"
             >
-              Agenda ›
+              {t("dashboard.agendaLink")}
             </button>
           </div>
           {!google.authenticated ? (
@@ -388,11 +390,11 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
               onClick={() => onOpenPlugin("calendar")}
               className="my-auto rounded-lg bg-black/4 px-2 py-2 text-left text-[10px] opacity-70 transition hover:opacity-100 dark:bg-white/5 cursor-pointer"
             >
-              Collega Google Calendar per vedere i prossimi impegni.
+              {t("dashboard.connectCalHint")}
             </button>
           ) : upcomingMeetings.length === 0 ? (
             <div className="my-auto text-[10px] opacity-55">
-              Nessun impegno in arrivo.
+              {t("dashboard.noEvents")}
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -414,7 +416,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                         {ev.title}
                       </div>
                       <div className="truncate text-[10px] tabular-nums opacity-60">
-                        {ev.isAllDay ? "Tutto il giorno" : ev.timeRange}
+                        {ev.isAllDay ? t("calendar.allDay") : ev.timeRange}
                       </div>
                     </div>
                   </div>
@@ -442,12 +444,12 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
               onClick={() => onOpenPlugin("notes")}
               className="wdi-accent-text text-[10px] font-bold hover:underline cursor-pointer"
             >
-              Note ›
+              {t("dashboard.notesLink")}
             </button>
           </div>
           {topTodos.length === 0 ? (
             <div className="my-auto text-[10px] opacity-55">
-              Nessun To-Do aperto.
+              {t("dashboard.noTodos")}
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -456,7 +458,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onToggleNoteDone(item.id)}
-                  title="Segna come completato"
+                  title={t("dashboard.markDoneTitle")}
                   className="group flex w-full min-w-0 items-center justify-between gap-2 rounded-lg px-1 py-0.5 text-left transition wdi-accent-row-hover cursor-pointer"
                 >
                   <div className="min-w-0 leading-tight">
@@ -466,7 +468,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                     </div>
                     <div className="mt-0.5 truncate text-[10px] opacity-55">
                       {item.tag && item.tag !== "none"
-                        ? item.tag.charAt(0).toUpperCase() + item.tag.slice(1)
+                        ? t(item.tag === "lavoro" ? "notes.tag.work" : item.tag === "personale" ? "notes.tag.personal" : "notes.tag.urgent")
                         : item.timeLabel}
                     </div>
                   </div>
@@ -504,11 +506,11 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                     {weather ? `${formatTemp(weather.tempC, weatherPrefs.unit)}°` : "--°"}
                   </span>
                   <span className="truncate text-[10px] opacity-65">
-                    {weather?.city ?? "Meteo"}
+                    {weather?.city ?? t("plugins.weather")}
                   </span>
                 </div>
                 <div className="truncate text-[10px] opacity-55">
-                  {weather ? weather.conditionLabel : "Caricamento..."}
+                  {weather ? weather.conditionLabel : t("common.loading")}
                 </div>
               </div>
             </button>
@@ -516,8 +518,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
             <button
               type="button"
               onClick={onRefreshWeather}
-              title="Aggiorna meteo"
-              aria-label="Aggiorna meteo"
+              title={t("dashboard.refreshWeather")}
+              aria-label={t("dashboard.refreshWeather")}
               className="shrink-0 rounded-full p-1 opacity-55 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10 cursor-pointer"
             >
               <svg
@@ -579,7 +581,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
         <div className="flex min-w-0 flex-col justify-between pt-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase tracking-wider opacity-55">
-              Messaggi
+              {t("dashboard.messages")}
               {whatsapp.unreadCount > 0 ? ` (${whatsapp.unreadCount})` : ""}
             </span>
             <button
@@ -587,12 +589,12 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
               onClick={() => onOpenPlugin("whatsapp")}
               className="wdi-accent-text text-[10px] font-bold hover:underline cursor-pointer"
             >
-              Contatti ›
+              {t("dashboard.contactsLink")}
             </button>
           </div>
           {recentMessages.length === 0 ? (
             <div className="my-auto text-[10px] opacity-55">
-              Nessun messaggio recente.
+              {t("dashboard.noMessages")}
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -625,7 +627,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                         e.stopPropagation();
                         onMarkMessageRead(msg.id);
                       }}
-                      title="Segna come letto"
+                      title={t("dashboard.markReadTitle")}
                       className="shrink-0 rounded px-1 text-[10px] opacity-40 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/15 cursor-pointer"
                     >
                       ×
@@ -670,7 +672,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                 onClick={() => onOpenSettings("dashboard")}
                 className="wdi-accent-text text-[10px] font-bold hover:underline cursor-pointer"
               >
-                Configura ›
+                {t("dashboard.configureLink")}
               </button>
             </div>
 
@@ -678,7 +680,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
               <div className="my-auto flex items-center justify-between gap-3 rounded-xl border border-dashed wdi-accent-dashed px-3 py-3 text-[10px]">
                 <div className="min-w-0">
                   <div className="font-semibold opacity-85">
-                    Nessun collegamento configurato
+                    {t("dashboard.noLauncherItems")}
                   </div>
                   <div className="mt-0.5 opacity-60">
                     Aggiungi fino a {MAX_CUSTOM_LAUNCHER_ITEMS} app, file o cartelle dal tuo PC.
@@ -689,7 +691,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                   onClick={() => onOpenSettings("dashboard")}
                   className="wdi-accent-solid shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-bold shadow-xs cursor-pointer"
                 >
-                  Configura →
+                  {t("dashboard.configureBtn")}
                 </button>
               </div>
             ) : (
@@ -703,8 +705,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                     <button
                       type="button"
                       onClick={() => stepCarousel(-1)}
-                      title="Scorri indietro"
-                      aria-label="Elemento precedente nel Launcher"
+                      title={t("dashboard.prevTitle")}
+                      aria-label={t("dashboard.prevAria")}
                       className="flex h-6 w-5 shrink-0 items-center justify-center rounded-full bg-black/5 opacity-60 transition hover:bg-black/12 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/15 cursor-pointer"
                     >
                       <svg
@@ -752,7 +754,7 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                               : onLaunchCustomTarget?.(item.path)
                           }
                           title={`${item.label} · ${item.path}`}
-                          aria-label={`Apri ${item.label}`}
+                          aria-label={t("dashboard.openItemAria", { label: item.label })}
                           style={{
                             width: `${fanMetrics.tilePx}px`,
                             height: `${fanMetrics.tilePx}px`,
@@ -804,8 +806,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                     <button
                       type="button"
                       onClick={() => stepCarousel(1)}
-                      title="Scorri avanti"
-                      aria-label="Elemento successivo nel Launcher"
+                      title={t("dashboard.nextTitle")}
+                      aria-label={t("dashboard.nextAria")}
                       className="flex h-6 w-5 shrink-0 items-center justify-center rounded-full bg-black/5 opacity-60 transition hover:bg-black/12 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/15 cursor-pointer"
                     >
                       <svg
@@ -830,9 +832,9 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                     <span className="max-w-full truncate rounded-full bg-black/6 px-2 py-0.5 text-[10px] font-semibold leading-none text-zinc-900 dark:bg-white/10 dark:text-white">
                       {hoveredLauncherItem.label}
                       {hoveredLauncherItem.kind === "folder"
-                        ? " · Cartella"
+                        ? t("dashboard.kindFolder")
                         : hoveredLauncherItem.kind === "file"
-                        ? " · File"
+                        ? t("dashboard.kindFile")
                         : hoveredLauncherItem.kind === "url"
                         ? " · URL"
                         : ""}
@@ -840,8 +842,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                   ) : (
                     <span className="text-[10px] font-medium leading-none tabular-nums opacity-45">
                       {isCarouselMode
-                        ? `Rotella per scorrere · ${safeCarouselOffset + 1}/${customLauncherItems.length}`
-                        : "Passa sopra un'icona per il nome"}
+                        ? t("dashboard.wheelCarouselHint", { idx: safeCarouselOffset + 1, total: customLauncherItems.length })
+                        : t("dashboard.hoverHint")}
                     </span>
                   )}
                 </div>
@@ -856,8 +858,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
             <button
               type="button"
               onClick={() => onRunSystemAction("settings_focus")}
-              title="Apri impostazioni Non disturbare (Windows)"
-              aria-label="Apri impostazioni Non disturbare"
+              title={t("dashboard.dndTitle")}
+              aria-label={t("dashboard.dndAria")}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-black/6 opacity-80 transition hover:bg-black/12 hover:opacity-100 dark:bg-white/8 dark:hover:bg-white/15 cursor-pointer"
             >
               <svg
@@ -879,8 +881,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
             <button
               type="button"
               onClick={onToggleMicMute}
-              title={meetings.micMuted ? "Riattiva microfono" : "Silenzia microfono"}
-              aria-label={meetings.micMuted ? "Riattiva microfono" : "Silenzia microfono"}
+              title={meetings.micMuted ? t("settings.meetings.unmuteMic") : t("settings.meetings.muteMic")}
+              aria-label={meetings.micMuted ? t("settings.meetings.unmuteMic") : t("settings.meetings.muteMic")}
               className={`flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer ${
                 meetings.micMuted
                   ? "bg-rose-500/25 text-rose-600 ring-1 ring-rose-500/40 dark:text-rose-300"
@@ -905,8 +907,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
               type="button"
               disabled={!quickActions.wifiAvailable}
               onClick={onToggleWifi}
-              title={quickActions.wifiEnabled ? "Disattiva Wi-Fi" : "Attiva Wi-Fi"}
-              aria-label="Attiva o disattiva Wi-Fi"
+              title={quickActions.wifiEnabled ? t("dashboard.wifiOffTitle") : t("dashboard.wifiOnTitle")}
+              aria-label={t("dashboard.wifiToggleAria")}
               className={`flex h-8 w-8 items-center justify-center rounded-full transition disabled:opacity-35 cursor-pointer ${
                 quickActions.wifiEnabled
                   ? "wdi-accent-solid shadow-xs"
@@ -932,12 +934,8 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
               type="button"
               disabled={!quickActions.bluetoothAvailable}
               onClick={onToggleBluetooth}
-              title={
-                quickActions.bluetoothEnabled
-                  ? "Disattiva Bluetooth"
-                  : "Attiva Bluetooth"
-              }
-              aria-label="Attiva o disattiva Bluetooth"
+              title={quickActions.bluetoothEnabled ? t("dashboard.btOffTitle") : t("dashboard.btOnTitle")}
+              aria-label={t("dashboard.btToggleAria")}
               className={`flex h-8 w-8 items-center justify-center rounded-full transition disabled:opacity-35 cursor-pointer ${
                 quickActions.bluetoothEnabled
                   ? "wdi-accent-solid shadow-xs"

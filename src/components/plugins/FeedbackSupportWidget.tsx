@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { EtchedDivider } from "../ui/EtchedDivider";
-import { GUIDE_CHAPTERS } from "../../data/guideChapters";
+import { type TranslationKey, useI18n } from "../../i18n";
+import { getGuideChapters } from "../../data/guideChapters";
 import type { BarSurfaceTheme } from "../../types/plugins";
 import {
   MAX_SUPPORT_MESSAGE_LEN,
@@ -62,6 +63,10 @@ const FORM_COPY: Record<
 };
 
 const HELP_CATEGORIES = ["Tutte", "Basi", "Widget", "Workspace & Cloud", "Sistema"] as const;
+const HELP_CAT_KEYS: Record<string, TranslationKey> = { Tutte: "guide.category.all", Basi: "guide.category.basics", Widget: "guide.category.widgets", "Workspace & Cloud": "guide.category.workspace", Sistema: "guide.category.system" };
+const NAV_KEYS: Record<SupportTabId, TranslationKey> = { help: "support.tab.help", reviews: "support.tab.reviews", feedback: "support.tab.feedback", feature: "support.tab.feature", bug: "support.tab.bug" };
+const FORM_SUBJECT_KEYS: Record<SupportFormTabId, TranslationKey> = { feedback: "support.form.feedback.subjectPh", feature: "support.form.feature.subjectPh", bug: "support.form.bug.subjectPh" };
+const FORM_BODY_KEYS: Record<SupportFormTabId, TranslationKey> = { feedback: "support.form.feedback.bodyPh", feature: "support.form.feature.bodyPh", bug: "support.form.bug.bodyPh" };
 
 const NavIcon: React.FC<{ id: SupportTabId }> = ({ id }) => {
   const cls = "h-4 w-4 shrink-0";
@@ -108,7 +113,7 @@ const StarsRow: React.FC<{ rating: number; sizeClass?: string }> = ({
 }) => {
   const filledCount = Math.round(Math.min(5, Math.max(0, rating)));
   return (
-    <span className="inline-flex items-center gap-0.5" aria-label={`${rating.toFixed(1)} su 5 stelle`}>
+    <span className="inline-flex items-center gap-0.5" aria-label={`${rating.toFixed(1)} / 5`}>
       {[1, 2, 3, 4, 5].map((idx) => (
         <svg
           key={idx}
@@ -152,6 +157,8 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 export const FeedbackSupportExpandedCard: React.FC<
   FeedbackSupportExpandedCardProps
 > = ({ effectiveTheme, surfaceTheme, accentColor, onOpenSettings }) => {
+  const { locale, t } = useI18n();
+  const guideChapters = useMemo(() => getGuideChapters(locale), [locale]);
   const [activeTab, setActiveTab] = useState<SupportTabId>("feedback");
 
   const [helpQuery, setHelpQuery] = useState("");
@@ -230,7 +237,7 @@ export const FeedbackSupportExpandedCard: React.FC<
 
   const filteredChapters = useMemo(() => {
     const q = helpQuery.trim().toLowerCase();
-    return GUIDE_CHAPTERS.filter((ch) => {
+    return guideChapters.filter((ch) => {
       if (helpCategory !== "Tutte" && ch.category !== helpCategory) {
         return false;
       }
@@ -241,7 +248,7 @@ export const FeedbackSupportExpandedCard: React.FC<
         ch.steps.some((s) => s.toLowerCase().includes(q))
       );
     });
-  }, [helpQuery, helpCategory]);
+  }, [guideChapters, helpQuery, helpCategory]);
 
   const openUri = useCallback(
     async (uri: string, fallbackUri?: string) => {
@@ -258,7 +265,7 @@ export const FeedbackSupportExpandedCard: React.FC<
             return false;
           }
         }
-        showStatus("err", "Impossibile aprire il collegamento.");
+        showStatus("err", t("support.errOpenLink"));
         return false;
       }
     },
@@ -286,7 +293,7 @@ export const FeedbackSupportExpandedCard: React.FC<
 
   const handleCopyForm = async () => {
     if (!currentDraft.message.trim()) {
-      showStatus("err", "Scrivi prima un messaggio.");
+      showStatus("err", t("support.errEmptyMsg"));
       textareaRef.current?.focus();
       return;
     }
@@ -297,12 +304,12 @@ export const FeedbackSupportExpandedCard: React.FC<
       getDiagnosticsBlock()
     );
     const ok = await copyTextToClipboard(`${subject}\n\n${body}`);
-    showStatus(ok ? "ok" : "err", ok ? "Copiato negli appunti." : "Copia non riuscita.");
+    showStatus(ok ? "ok" : "err", ok ? t("support.copiedOk") : t("support.copyFailed"));
   };
 
   const handleSendEmail = async () => {
     if (!currentDraft.message.trim()) {
-      showStatus("err", "Scrivi prima un messaggio.");
+      showStatus("err", t("support.errEmptyMsg"));
       textareaRef.current?.focus();
       return;
     }
@@ -314,14 +321,14 @@ export const FeedbackSupportExpandedCard: React.FC<
     );
     const ok = await openUri(url);
     if (ok) {
-      showStatus("ok", "Client email aperto.");
+      showStatus("ok", t("support.mailOpened"));
     }
   };
 
   const handleOpenIssue = async () => {
     if (formTab !== "feature" && formTab !== "bug") return;
     if (!currentDraft.message.trim()) {
-      showStatus("err", "Scrivi prima una descrizione.");
+      showStatus("err", t("support.errEmptyDesc"));
       textareaRef.current?.focus();
       return;
     }
@@ -333,7 +340,7 @@ export const FeedbackSupportExpandedCard: React.FC<
     );
     const ok = await openUri(url);
     if (ok) {
-      showStatus("ok", "Issue GitHub aperta nel browser.");
+      showStatus("ok", t("support.ghOpened"));
     }
   };
 
@@ -353,7 +360,7 @@ export const FeedbackSupportExpandedCard: React.FC<
     >
       {/* Colonna sinistra: navigazione verticale */}
       <nav
-        aria-label="Sezioni Feedback e Supporto"
+        aria-label={t("support.navAria")}
         className="flex min-h-0 flex-col justify-between py-1"
       >
         <div className="space-y-1">
@@ -375,7 +382,7 @@ export const FeedbackSupportExpandedCard: React.FC<
                 }`}
               >
                 <NavIcon id={item.id} />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                <span className="min-w-0 flex-1 truncate">{t(NAV_KEYS[item.id])}</span>
                 {isActive && (
                   <span
                     aria-hidden="true"
@@ -390,10 +397,10 @@ export const FeedbackSupportExpandedCard: React.FC<
         <button
           type="button"
           onClick={() => onOpenSettings("guide")}
-          title="Apri la guida completa in Impostazioni"
+          title={t("support.openFullGuideTitle")}
           className="flex items-center justify-between rounded-lg px-2.5 py-1 text-[10px] font-medium opacity-60 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/8 cursor-pointer"
         >
-          <span>Guida completa</span>
+          <span>{t("support.fullGuide")}</span>
           <span aria-hidden="true">↗</span>
         </button>
       </nav>
@@ -409,8 +416,8 @@ export const FeedbackSupportExpandedCard: React.FC<
                 type="text"
                 value={helpQuery}
                 onChange={(e) => setHelpQuery(e.target.value)}
-                placeholder="Cerca nella guida (es. Karaoke, Drive, OCR)…"
-                aria-label="Cerca nella guida"
+                placeholder={t("support.searchHelpPh")}
+                aria-label={t("support.searchHelpAria")}
                 className="min-w-0 flex-1 rounded-xl border border-black/10 bg-black/4 px-2.5 py-1.5 text-[11px] outline-none transition placeholder:opacity-80 wdi-accent-border-focus dark:border-white/12 dark:bg-white/6"
               />
             </div>
@@ -418,7 +425,7 @@ export const FeedbackSupportExpandedCard: React.FC<
             <div className="flex flex-wrap gap-1">
               {HELP_CATEGORIES.map((cat) => {
                 const selected = helpCategory === cat;
-                const shortLabel = cat === "Workspace & Cloud" ? "Cloud" : cat;
+                const shortLabel = cat === "Workspace & Cloud" ? "Cloud" : t(HELP_CAT_KEYS[cat]);
                 return (
                   <button
                     key={cat}
@@ -439,7 +446,7 @@ export const FeedbackSupportExpandedCard: React.FC<
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
               {filteredChapters.length === 0 ? (
                 <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-black/15 p-3 text-center text-[10.5px] opacity-65 dark:border-white/15">
-                  Nessun argomento trovato.
+                  {t("support.noHelpFound")}
                 </div>
               ) : (
                 filteredChapters.map((ch) => {
@@ -460,7 +467,7 @@ export const FeedbackSupportExpandedCard: React.FC<
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
                             <span className="wdi-accent-chip shrink-0 rounded px-1 py-0.2 text-[8.5px] font-bold uppercase">
-                              {ch.category === "Workspace & Cloud" ? "Cloud" : ch.category}
+                              {ch.category === "Workspace & Cloud" ? "Cloud" : (HELP_CAT_KEYS[ch.category] ? t(HELP_CAT_KEYS[ch.category]) : ch.category)}
                             </span>
                             <span className="truncate text-[10.5px] font-bold">
                               {ch.title}
@@ -496,7 +503,7 @@ export const FeedbackSupportExpandedCard: React.FC<
                                 onClick={() => onOpenSettings(ch.targetSection)}
                                 className="wdi-accent-text text-[10px] font-bold hover:underline cursor-pointer"
                               >
-                                {ch.targetLabel ?? "Apri in Impostazioni"} →
+                                {ch.targetLabel ?? t("support.openInSettings")} →
                               </button>
                             )}
                           </div>
@@ -522,9 +529,9 @@ export const FeedbackSupportExpandedCard: React.FC<
                   <StarsRow rating={reviewsData?.averageRating ?? 0} />
                   <div className="mt-0.5 truncate text-[9.5px] opacity-65">
                     {reviewsLoading
-                      ? "Aggiornamento da Microsoft Store…"
+                      ? t("support.reviewsRefreshing")
                       : reviewsData?.ratingCount != null
-                      ? `${reviewsData.ratingCount} valutazioni · Store`
+                      ? t("support.ratingsCount", { count: reviewsData.ratingCount })
                       : "Microsoft Store"}
                     {reviewsData?.fromCache ? " · cache" : ""}
                   </div>
@@ -536,8 +543,8 @@ export const FeedbackSupportExpandedCard: React.FC<
                   type="button"
                   disabled={reviewsLoading}
                   onClick={() => void loadReviews(true)}
-                  title="Aggiorna recensioni"
-                  aria-label="Aggiorna recensioni dallo Store"
+                  title={t("support.refreshReviews")}
+                  aria-label={t("support.refreshReviewsAria")}
                   className="flex h-7 w-7 items-center justify-center rounded-lg bg-black/6 opacity-80 transition hover:opacity-100 disabled:opacity-40 dark:bg-white/10 cursor-pointer"
                 >
                   <svg
@@ -556,7 +563,7 @@ export const FeedbackSupportExpandedCard: React.FC<
                   onClick={() => void openUri(STORE_REVIEW_URI, STORE_PUBLIC_URL)}
                   className="wdi-accent-solid rounded-lg px-2.5 py-1.5 text-[10px] font-bold shadow-2xs transition cursor-pointer"
                 >
-                  Lascia recensione
+                  {t("settings.support.reviewBtn")}
                 </button>
               </div>
             </div>
@@ -565,7 +572,7 @@ export const FeedbackSupportExpandedCard: React.FC<
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
               {reviewsLoading && !reviewsData ? (
                 <div className="flex h-full items-center justify-center text-[10.5px] opacity-65">
-                  Caricamento recensioni…
+                  {t("support.loadingReviews")}
                 </div>
               ) : reviewsData && reviewsData.reviews.length > 0 ? (
                 reviewsData.reviews.map((rev) => (
@@ -602,13 +609,13 @@ export const FeedbackSupportExpandedCard: React.FC<
                 <div className="flex h-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-black/15 px-3 text-center dark:border-white/15">
                   <span className="text-[10.5px] font-semibold opacity-85">
                     {reviewsError
-                      ? "Impossibile leggere la pagina dello Store"
-                      : "Nessuna recensione pubblica visibile al momento"}
+                      ? t("support.reviewsReadErr")
+                      : t("support.noPublicReviews")}
                   </span>
                   <span className="text-[9.5px] opacity-60">
                     {reviewsError
                       ? reviewsError
-                      : "Apri la scheda Microsoft Store per consultare o scrivere una recensione."}
+                      : t("support.openStoreHint")}
                   </span>
                 </div>
               )}
@@ -616,14 +623,14 @@ export const FeedbackSupportExpandedCard: React.FC<
 
             <div className="flex items-center justify-between gap-2 pt-0.5 text-[9.5px]">
               <span className="truncate opacity-55">
-                {statusMsg ? statusMsg.text : "Cache locale 24h · apps.microsoft.com"}
+                {statusMsg ? statusMsg.text : t("support.cacheNote")}
               </span>
               <button
                 type="button"
                 onClick={() => void openUri(STORE_PUBLIC_URL)}
                 className="wdi-accent-text shrink-0 font-semibold hover:underline cursor-pointer"
               >
-                Vedi sullo Store ↗
+                {t("support.viewOnStore")}
               </button>
             </div>
           </div>
@@ -641,8 +648,8 @@ export const FeedbackSupportExpandedCard: React.FC<
                   [formTab]: { ...prev[formTab], subject: e.target.value },
                 }))
               }
-              placeholder={FORM_COPY[formTab].subjectPlaceholder}
-              aria-label={FORM_COPY[formTab].subjectPlaceholder}
+              placeholder={t(FORM_SUBJECT_KEYS[formTab])}
+              aria-label={t(FORM_SUBJECT_KEYS[formTab])}
               className="w-full rounded-xl border border-black/10 bg-black/4 px-2.5 py-1.5 text-[11px] outline-none transition placeholder:opacity-80 wdi-accent-border-focus dark:border-white/12 dark:bg-white/6"
             />
 
@@ -658,8 +665,8 @@ export const FeedbackSupportExpandedCard: React.FC<
                     [formTab]: { ...prev[formTab], message: e.target.value },
                   }))
                 }
-                placeholder={FORM_COPY[formTab].bodyPlaceholder}
-                aria-label="Messaggio"
+                placeholder={t(FORM_BODY_KEYS[formTab])}
+                aria-label={t("support.messageAria")}
                 className="min-h-0 w-full flex-1 resize-none bg-transparent text-[11.5px] leading-relaxed outline-none placeholder:opacity-80"
               />
 
@@ -667,8 +674,8 @@ export const FeedbackSupportExpandedCard: React.FC<
                 <button
                   type="button"
                   onClick={() => void handleVoiceDictation()}
-                  title="Dettatura vocale Windows (Win+H)"
-                  aria-label="Attiva dettatura vocale Windows"
+                  title={t("translator.voiceTitle")}
+                  aria-label={t("translator.voiceAria")}
                   className="flex h-6 items-center gap-1 rounded-lg bg-black/6 px-1.5 text-[9.5px] font-semibold opacity-75 transition hover:bg-black/12 hover:opacity-100 dark:bg-white/10 dark:hover:bg-white/16 cursor-pointer"
                 >
                   <svg
@@ -715,7 +722,7 @@ export const FeedbackSupportExpandedCard: React.FC<
                       style={{ accentColor: "var(--wdi-accent)" }}
                       className="h-3 w-3 rounded cursor-pointer"
                     />
-                    <span className="truncate">Allega info sistema</span>
+                    <span className="truncate">{t("support.attachSysInfo")}</span>
                   </label>
                 ) : null}
               </div>
@@ -724,17 +731,17 @@ export const FeedbackSupportExpandedCard: React.FC<
                 <button
                   type="button"
                   onClick={() => void handleCopyForm()}
-                  title="Copia messaggio negli appunti"
+                  title={t("support.copyMsgTitle")}
                   className="rounded-lg bg-black/6 px-2.5 py-1.5 text-[10px] font-semibold transition hover:bg-black/12 dark:bg-white/10 dark:hover:bg-white/16 cursor-pointer"
                 >
-                  Copia
+                  {t("notes.copy")}
                 </button>
 
                 {(formTab === "feature" || formTab === "bug") && (
                   <button
                     type="button"
                     onClick={() => void handleOpenIssue()}
-                    title="Apri Issue precompilata su GitHub"
+                    title={t("support.openGhTitle")}
                     className="wdi-accent-chip wdi-accent-chip-hover rounded-lg px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer"
                   >
                     GitHub ↗
@@ -744,10 +751,10 @@ export const FeedbackSupportExpandedCard: React.FC<
                 <button
                   type="button"
                   onClick={() => void handleSendEmail()}
-                  title="Apri bozza nel client email predefinito"
+                  title={t("support.openMailTitle")}
                   className="wdi-accent-solid rounded-lg px-3 py-1.5 text-[10px] font-bold shadow-2xs transition cursor-pointer"
                 >
-                  Invia email ↗
+                  {t("settings.support.emailBtn")}
                 </button>
               </div>
             </div>

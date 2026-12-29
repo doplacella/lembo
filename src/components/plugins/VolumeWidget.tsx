@@ -3,6 +3,7 @@ import { EtchedDivider } from "../ui/EtchedDivider";
 import { VolumePayload, VolumeSpectrumPayload } from "../../types/plugins";
 import { GlassSelect } from "../ui/GlassSelect";
 import { GlassSlider } from "../ui/GlassSlider";
+import { useI18n } from "../../i18n";
 import { SpectrumCanvas } from "./volume/SpectrumCanvas";
 
 const SpeakerIcon: React.FC<{
@@ -88,6 +89,7 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
   onSetAppVolumePercent,
   onToggleAppMute,
 }) => {
+  const { t } = useI18n();
   const pct = volume ? volume.volumePercent : 0;
   const muted = volume ? volume.isMuted : false;
   const rawBands =
@@ -99,7 +101,7 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      title={`Scorri per regolare il volume (±${wheelStep}%)`}
+      title={t("volume.wheelTitle", { step: wheelStep })}
       className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] items-stretch gap-2.5 px-0.5"
     >
       {/* SEZIONE DI SINISTRA: Equalizzatore grafico e volume master */}
@@ -107,7 +109,7 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
         <div className="relative flex min-h-20 flex-1 flex-col rounded-xl bg-black/4 px-2 py-2 dark:bg-white/5">
           {isPlayingStream && (
             <span
-              aria-label="Audio in riproduzione"
+              aria-label={t("volume.liveAria")}
               className="pointer-events-none absolute right-1.5 top-1.5 z-10 flex items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-emerald-700 dark:text-emerald-300"
             >
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
@@ -163,8 +165,8 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
             type="button"
             disabled={!volume}
             onClick={onToggleMute}
-            aria-label={muted ? "Riattiva audio" : "Disattiva audio"}
-            title={muted ? "Riattiva audio" : "Disattiva audio"}
+            aria-label={muted ? t("volume.unmuteTitle") : t("volume.muteTitle")}
+            title={muted ? t("volume.unmuteTitle") : t("volume.muteTitle")}
             className="wdi-accent-soft wdi-accent-soft-hover flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition disabled:opacity-30 cursor-pointer"
           >
             <SpeakerIcon percent={pct} muted={muted} className="h-3.5 w-3.5" />
@@ -178,12 +180,12 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
             onChange={onSetVolumePercent}
             size="sm"
             formatValue={(v) => `${v}%`}
-            ariaLabel="Volume master"
+            ariaLabel={t("volume.masterAria")}
             className="min-w-0 flex-1"
           />
 
           <span className="w-8 shrink-0 text-right text-[10px] font-bold tabular-nums opacity-85">
-            {volume ? (muted ? "Muto" : `${pct}%`) : "--%"}
+            {volume ? (muted ? t("settings.volume.muted") : `${pct}%`) : "--%"}
           </span>
         </div>
       </div>
@@ -217,7 +219,7 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
               value={volume?.activeDeviceId ?? ""}
               onChange={(val) => onSelectOutputDevice?.(val)}
               options={devices.map((dev) => ({ value: dev.id, label: dev.name }))}
-              ariaLabel="Dispositivo di uscita audio"
+              ariaLabel={t("volume.outputDeviceAria")}
               size="sm"
               className="min-w-0 flex-1"
             />
@@ -238,13 +240,13 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
                       onClick={() => onToggleAppMute?.(app.pid)}
                       aria-label={
                         app.isMuted
-                          ? `Riattiva ${app.name}`
-                          : `Silenzia ${app.name}`
+                          ? t("volume.unmuteApp", { app: app.name })
+                          : t("volume.muteApp", { app: app.name })
                       }
                       title={
                         app.isMuted
-                          ? `Riattiva ${app.name}`
-                          : `Silenzia ${app.name}`
+                          ? t("volume.unmuteApp", { app: app.name })
+                          : t("volume.muteApp", { app: app.name })
                       }
                       className="shrink-0 cursor-pointer"
                     >
@@ -273,7 +275,7 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
                   onChange={(val) => onSetAppVolumePercent?.(app.pid, val)}
                   size="xs"
                   formatValue={(v) => `${v}%`}
-                  ariaLabel={`Volume ${app.name}`}
+                  ariaLabel={t("volume.appSliderAria", { app: app.name })}
                   className="w-full"
                 />
               </div>
@@ -281,7 +283,7 @@ export const VolumeExpandedCard: React.FC<VolumeExpandedCardProps> = ({
           </div>
         ) : (
           <div className="flex flex-1 items-center justify-center rounded-xl bg-black/3 px-2 py-3 text-center text-[10px] opacity-60 dark:bg-white/4">
-            Nessuna app audio attiva.
+            {t("volume.noActiveApps")}
           </div>
         )}
       </div>

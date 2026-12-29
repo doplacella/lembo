@@ -1,13 +1,17 @@
 import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import { BatteryPayload, BluetoothBatteryDevice, PowerProfileId } from "../../types/plugins";
+import { useI18n } from "../../i18n";
 import { GlassSlider } from "../ui/GlassSlider";
 
-function formatRemaining(mins: number): string {
+function formatRemaining(
+  mins: number,
+  t: ReturnType<typeof useI18n>["t"]
+): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  if (h > 0) return `${h}h ${m}m rimasti`;
-  return `${m} min rimasti`;
+  if (h > 0) return t("battery.remainingHm", { h, m });
+  return t("battery.remainingM", { m });
 }
 
 interface BatteryExpandedCardProps {
@@ -31,6 +35,7 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
   isRefreshingBt = false,
   onRefreshBt,
 }) => {
+  const { t } = useI18n();
   const pct = battery ? battery.percent : 100;
   const hasBat = battery ? battery.hasBattery : true;
   const charging = battery ? battery.isCharging : false;
@@ -56,7 +61,7 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
       {battery?.batterySaverActive && (
         <div className="flex items-center justify-end">
           <span className="rounded bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-            Risparmio attivo
+            {t("battery.saverActive")}
           </span>
         </div>
       )}
@@ -66,22 +71,22 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
         <div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-lg font-bold leading-none tabular-nums">
-              {hasBat ? `${pct}%` : "CA"}
+              {hasBat ? `${pct}%` : t("telemetry.acShort")}
             </span>
             <span className="text-[10px] font-medium opacity-75">
               {!hasBat
-                ? "Alimentazione rete"
+                ? t("battery.acPower")
                 : charging
-                ? "In carica ⚡"
+                ? t("battery.charging")
                 : battery?.isPluggedIn
-                ? "Collegato"
-                : "A batteria"}
+                ? t("battery.pluggedIn")
+                : t("battery.onBattery")}
             </span>
           </div>
           {battery?.remainingMinutes !== null &&
             battery?.remainingMinutes !== undefined && (
               <div className="mt-0.5 text-[10px] opacity-65">
-                {formatRemaining(battery.remainingMinutes)}
+                {formatRemaining(battery.remainingMinutes, t)}
               </div>
             )}
         </div>
@@ -109,7 +114,7 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
             onSetBrightness(cur + delta);
           }
         }}
-        title="Scorri per regolare la luminosità dello schermo"
+        title={t("battery.brightnessWheelTitle")}
         className="mt-2.5"
       >
         <EtchedDivider className="mb-2" />
@@ -128,7 +133,7 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
                 d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
               />
             </svg>
-            <span>Luminosità Monitor</span>
+            <span>{t("battery.brightnessLabel")}</span>
           </div>
           <span className="font-bold tabular-nums">
             {brightness !== null ? `${brightness}%` : "Auto"}
@@ -143,7 +148,7 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
             onChange={(val) => onSetBrightness?.(val)}
             size="sm"
             formatValue={(v) => `${v}%`}
-            ariaLabel="Luminosità monitor"
+            ariaLabel={t("battery.brightnessLabel")}
             className="flex-1"
           />
         </div>
@@ -176,9 +181,9 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/5 p-0.5 text-[10px] font-semibold dark:bg-white/10">
           {(
             [
-              { id: "power-saver", label: "Risparmio" },
-              { id: "balanced", label: "Bilanciato" },
-              { id: "high-performance", label: "Prestazioni" },
+              { id: "power-saver", label: t("settings.telemetry.profileSaver") },
+              { id: "balanced", label: t("settings.telemetry.profileBalanced") },
+              { id: "high-performance", label: t("settings.telemetry.profilePerformance") },
             ] as { id: PowerProfileId; label: string }[]
           ).map((plan) => {
             const active = battery?.powerProfile === plan.id;
@@ -214,13 +219,13 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
             <svg className="h-3 w-3 wdi-accent-icon" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="m6.5 6.5 11 11L12 22V2l5.5 4.5-11 11" />
             </svg>
-            <span>Periferiche Bluetooth</span>
+            <span>{t("battery.btHeading")}</span>
           </div>
           {onRefreshBt && (
             <button
               type="button"
               onClick={onRefreshBt}
-              title="Aggiorna batterie Bluetooth"
+              title={t("battery.btRefreshTitle")}
               className="rounded p-0.5 opacity-65 transition hover:bg-black/8 hover:opacity-100 dark:hover:bg-white/10 cursor-pointer"
             >
               <svg
@@ -239,8 +244,8 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
         {btDevices.length === 0 ? (
           <div className="text-[10px] opacity-55">
             {isRefreshingBt
-              ? "Ricerca dispositivi Bluetooth..."
-              : "Nessun dispositivo Bluetooth con batteria rilevata."}
+              ? t("battery.btScanning")
+              : t("battery.btEmpty")}
           </div>
         ) : (
           <div className="space-y-1.5">

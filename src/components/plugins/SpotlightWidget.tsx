@@ -5,6 +5,7 @@ import {
   maskSensitivePreview,
 } from "../../utils/clipboardCore";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { type TranslationKey, useI18n } from "../../i18n";
 import {
   ClipboardStatePayload,
   DrivePreferences,
@@ -173,7 +174,7 @@ function tryEvaluateCalcOrUnit(raw: string): { valueText: string; detail: string
       const formatted = Math.abs(res) >= 100 ? res.toFixed(1) : res.toFixed(2).replace(/\.?0+$/, "");
       return {
         valueText: `${formatted} ${to.toUpperCase()}`,
-        detail: `${val} ${from.toUpperCase()} = ${formatted} ${to.toUpperCase()} · Invio per copiare`,
+        detail: `${val} ${from.toUpperCase()} = ${formatted} ${to.toUpperCase()}`,
       };
     }
   }
@@ -186,7 +187,7 @@ function tryEvaluateCalcOrUnit(raw: string): { valueText: string; detail: string
         : num.toFixed(4).replace(/\.?0+$/, "");
       return {
         valueText: formatted,
-        detail: `${input} = ${formatted} · Invio per copiare`,
+        detail: `${input} = ${formatted}`,
       };
     }
   }
@@ -250,6 +251,7 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
   onOpenSettings,
   onCloseSpotlight,
 }) => {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [copiedCalc, setCopiedCalc] = useState<string | null>(null);
@@ -277,7 +279,7 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
           category: "Calc",
           badgeColor: "bg-fuchsia-500/20 text-fuchsia-700 dark:text-fuchsia-300",
           title: calcRes.valueText,
-          subtitle: copiedCalc === calcRes.valueText ? "Copiato negli appunti!" : calcRes.detail,
+          subtitle: copiedCalc === calcRes.valueText ? t("spotlight.copiedToClip") : `${calcRes.detail} · ${t("spotlight.enterToCopy")}`,
           onExecute: () => {
             navigator.clipboard?.writeText(calcRes.valueText).catch(() => {});
             setCopiedCalc(calcRes.valueText);
@@ -301,29 +303,29 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
         {
           id: "sys-screenshot",
           keywords: "screenshot cattura schermo foto",
-          title: "Cattura Screenshot",
-          subtitle: "Avvia lo strumento di cattura Windows",
+          title: t("spotlight.cmd.screenshot.title"),
+          subtitle: t("spotlight.cmd.screenshot.sub"),
           exec: () => onCaptureScreenshot(),
         },
         {
           id: "sys-lock",
           keywords: "blocca pc schermo password lock",
-          title: "Blocca PC",
-          subtitle: "Blocca la sessione Windows",
+          title: t("spotlight.cmd.lock.title"),
+          subtitle: t("spotlight.cmd.lock.sub"),
           exec: () => onRunSystemAction("lock"),
         },
         {
           id: "sys-display-off",
           keywords: "spegni display monitor schermo standby",
-          title: "Spegni Display",
-          subtitle: "Metti in standby il monitor",
+          title: t("spotlight.cmd.displayOff.title"),
+          subtitle: t("spotlight.cmd.displayOff.sub"),
           exec: () => onRunSystemAction("display_off"),
         },
         {
           id: "sys-mic-mute",
           keywords: "microfono muto silenzia mic audio call",
-          title: "Silenzia / Riattiva Microfono",
-          subtitle: "Attiva o disattiva il microfono di sistema",
+          title: t("spotlight.cmd.muteMic.title"),
+          subtitle: t("spotlight.cmd.muteMic.sub"),
           exec: () => {
             onToggleMicMute?.();
             onCloseSpotlight();
@@ -332,8 +334,8 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
         {
           id: "sys-meet",
           keywords: "google meet chiamata call video riunione",
-          title: "Avvia riunione Google Meet",
-          subtitle: "Apre una nuova stanza su meet.google.com",
+          title: t("spotlight.cmd.meet.title"),
+          subtitle: t("spotlight.cmd.meet.sub"),
           exec: () => {
             onLaunchMeetingPlatform?.("meet", null);
             onCloseSpotlight();
@@ -342,8 +344,8 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
         {
           id: "sys-zoom",
           keywords: "zoom meeting call video riunione",
-          title: "Apri Zoom",
-          subtitle: "Avvia o porta in primo piano Zoom",
+          title: t("spotlight.cmd.zoom.title"),
+          subtitle: t("spotlight.cmd.zoom.sub"),
           exec: () => {
             onLaunchMeetingPlatform?.("zoom", null);
             onCloseSpotlight();
@@ -352,8 +354,8 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
         {
           id: "sys-teams",
           keywords: "microsoft teams call video riunione",
-          title: "Apri Microsoft Teams",
-          subtitle: "Avvia o porta in primo piano Teams",
+          title: t("spotlight.cmd.teams.title"),
+          subtitle: t("spotlight.cmd.teams.sub"),
           exec: () => {
             onLaunchMeetingPlatform?.("teams", null);
             onCloseSpotlight();
@@ -364,8 +366,8 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
               {
                 id: "sys-ocr",
                 keywords: "ocr testo estrai immagine screenshot leggi",
-                title: "Estrai testo da immagine (OCR offline)",
-                subtitle: "Windows.Media.Ocr · copia il testo negli appunti",
+                title: t("spotlight.cmd.ocr.title"),
+                subtitle: t("spotlight.cmd.ocr.sub"),
                 exec: () => {
                   onOcrPickImage();
                   onCloseSpotlight();
@@ -376,15 +378,15 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
         {
           id: "sys-settings",
           keywords: "impostazioni configurazione opzioni settings",
-          title: "Apri Impostazioni Lembo",
-          subtitle: "Configura barra, widget e scorciatoie",
+          title: t("spotlight.cmd.settings.title"),
+          subtitle: t("spotlight.cmd.settings.sub"),
           exec: () => onOpenSettings("bar"),
         },
         {
           id: "sys-about",
           keywords: "guida manuale aiuto about info versione autore",
-          title: "Guida all'utilizzo e Info (About)",
-          subtitle: "Manuale funzioni, scorciatoie, versione e autore",
+          title: t("spotlight.cmd.about.title"),
+          subtitle: t("spotlight.cmd.about.sub"),
           exec: () => onOpenSettings("about"),
         },
       ];
@@ -456,7 +458,7 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
             category: "Mensola",
             badgeColor: "bg-cyan-500/20 text-cyan-700 dark:text-cyan-300",
             title: item.name,
-            subtitle: `Area di appoggio · ${item.sizeLabel}`,
+            subtitle: t("spotlight.shelfSub", { size: item.sizeLabel }),
             onExecute: () => {
               onOpenRecentFile(item.filePath);
               onCloseSpotlight();
@@ -498,9 +500,9 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
           (df.sharedDriveName && df.sharedDriveName.toLowerCase().includes(q));
         if (matchesDrive) {
           const originLabel = df.isSharedDrive
-            ? df.sharedDriveName ?? "Drive condiviso"
+            ? df.sharedDriveName ?? t("drive.sharedDrive")
             : "Google Drive";
-          const authorPart = df.modifiedBy ? ` · Mod. da ${df.modifiedBy}` : "";
+          const authorPart = df.modifiedBy ? ` · ${t("drive.modifiedByShort", { name: df.modifiedBy })}` : "";
           list.push({
             id: `gd-${df.id}`,
             category: "Drive",
@@ -526,9 +528,9 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
             title: n.text,
             subtitle: n.isTodo
               ? n.done
-                ? "Attività completata"
-                : "Da fare · Clicca per completare"
-              : `Promemoria · ${n.timeLabel}`,
+                ? t("spotlight.noteDone")
+                : t("spotlight.noteTodo")
+              : t("spotlight.noteReminder", { time: n.timeLabel }),
             onExecute: () => {
               if (n.isTodo) {
                 onToggleNoteDone(n.id);
@@ -563,10 +565,10 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
             title: safeTitle,
             subtitle: `${
               isImg
-                ? "Immagine copiata"
+                ? t("spotlight.clipImg")
                 : sensKind
-                ? `${sensLabel} protetto · Copiato`
-                : "Copiato"
+                ? t("spotlight.clipSensitive", { label: sensLabel })
+                : t("spotlight.clipText")
             } ${clip.timeLabel} · Clicca per incollare`,
             onExecute: () => {
               onTriggerClipboard(clip.id, true);
@@ -600,6 +602,7 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
     onOcrPickImage,
     onOpenSettings,
     onCloseSpotlight,
+    t,
   ]);
 
   useEffect(() => {
@@ -652,7 +655,7 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Cerca oppure usa note:, appunti:, file:, cal:, calc:..."
+          placeholder={t("spotlight.placeholder")}
           className="w-full bg-transparent text-xs font-medium outline-none placeholder:opacity-80"
         />
         {query && (
@@ -692,8 +695,8 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
       {results.length === 0 ? (
         <div className="my-2.5 text-center text-[11px] opacity-65">
           {parsed.scope === "calc"
-            ? "Scrivi un calcolo (es. (12+8)*3) o conversione (es. 25 c in f)."
-            : `Nessun risultato trovato per "${query}".`}
+            ? t("spotlight.emptyCalc")
+            : t("spotlight.emptyQuery", { query })}
         </div>
       ) : (
         <div className="mt-1.5 max-h-[195px] space-y-1 overflow-y-auto pr-0.5">
@@ -714,7 +717,7 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
                   <span
                     className={`shrink-0 rounded px-1.5 py-0.2 text-[10px] font-bold uppercase ${item.badgeColor}`}
                   >
-                    {item.category}
+                    {t(({ Calc: "spotlight.cat.calc", Appunti: "spotlight.cat.clip", Note: "spotlight.cat.notes", Mensola: "spotlight.cat.shelf", "File PC": "spotlight.cat.files", Drive: "spotlight.cat.drive", Calendar: "spotlight.cat.calendar", WhatsApp: "spotlight.cat.whatsapp", Sistema: "spotlight.cat.system" } as Record<SpotlightResultItem["category"], TranslationKey>)[item.category])}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[11px] font-semibold leading-tight">
@@ -728,7 +731,7 @@ export const SpotlightExpandedCard: React.FC<SpotlightExpandedCardProps> = ({
 
                 {active && (
                   <kbd className="shrink-0 rounded bg-black/10 px-1.5 py-0.5 font-mono text-[10px] font-bold opacity-75 dark:bg-white/15">
-                    Invio
+                    {t("spotlight.enterHint")}
                   </kbd>
                 )}
               </div>
