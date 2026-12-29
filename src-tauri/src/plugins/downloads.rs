@@ -124,7 +124,12 @@ fn is_chromium_temp_ext(file_name: &str) -> bool {
     Path::new(file_name)
         .extension()
         .and_then(|e| e.to_str())
-        .map(|ext| matches!(ext.to_ascii_lowercase().as_str(), "crdownload" | "opdownload"))
+        .map(|ext| {
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "crdownload" | "opdownload"
+            )
+        })
         .unwrap_or(false)
 }
 
@@ -948,7 +953,9 @@ mod win {
             let user_data_dirs = [
                 base.join("Google").join("Chrome").join("User Data"),
                 base.join("Microsoft").join("Edge").join("User Data"),
-                base.join("BraveSoftware").join("Brave-Browser").join("User Data"),
+                base.join("BraveSoftware")
+                    .join("Brave-Browser")
+                    .join("User Data"),
                 base.join("Vivaldi").join("User Data"),
             ];
             for ud in user_data_dirs {
@@ -1039,7 +1046,13 @@ mod win {
         .ok()?;
         let mut stmt_ptr: *mut c_void = ptr::null_mut();
         let prep_rc = unsafe {
-            (api.prepare_v2)(db_guard.db, sql.as_ptr(), -1, &mut stmt_ptr, ptr::null_mut())
+            (api.prepare_v2)(
+                db_guard.db,
+                sql.as_ptr(),
+                -1,
+                &mut stmt_ptr,
+                ptr::null_mut(),
+            )
         };
         if prep_rc != SQLITE_OK || stmt_ptr.is_null() {
             return None;
