@@ -590,24 +590,60 @@ mod tests {
             ear_width: 0.0,
         };
         // Dentro la barra normale -> hit e polling veloce 16ms
-        assert_eq!(evaluate_cursor_hit(350.0, 18.0, bar, false, false), (true, 16));
+        assert_eq!(
+            evaluate_cursor_hit(350.0, 18.0, bar, false, false),
+            (true, 16)
+        );
         // Sotto la barra oltre il margine stretto -> fuori ma zona alta (16ms)
-        assert_eq!(evaluate_cursor_hit(350.0, 42.0, bar, false, false), (false, 16));
+        assert_eq!(
+            evaluate_cursor_hit(350.0, 42.0, bar, false, false),
+            (false, 16)
+        );
         // Lontano in basso -> fuori e polling ridotto 48ms
-        assert_eq!(evaluate_cursor_hit(350.0, 300.0, bar, false, false), (false, 48));
+        assert_eq!(
+            evaluate_cursor_hit(350.0, 300.0, bar, false, false),
+            (false, 48)
+        );
         // Drag esterno (es. icone desktop adiacenti) -> nessuna espansione a 48/76/112px
-        assert_eq!(evaluate_cursor_hit(160.0, 90.0, bar, true, true), (false, 16));
-        assert_eq!(evaluate_cursor_hit(350.0, 40.0, bar, true, true), (false, 16));
-        assert_eq!(evaluate_cursor_hit(199.0, 18.0, bar, true, true), (false, 16));
+        assert_eq!(
+            evaluate_cursor_hit(160.0, 90.0, bar, true, true),
+            (false, 16)
+        );
+        assert_eq!(
+            evaluate_cursor_hit(350.0, 40.0, bar, true, true),
+            (false, 16)
+        );
+        assert_eq!(
+            evaluate_cursor_hit(199.0, 18.0, bar, true, true),
+            (false, 16)
+        );
         // Drag esterno sopra la barra -> intercettato per consentire il drop
-        assert_eq!(evaluate_cursor_hit(350.0, 18.0, bar, true, true), (true, 16));
-        assert_eq!(evaluate_cursor_hit(350.0, 38.0, bar, true, true), (true, 16));
+        assert_eq!(
+            evaluate_cursor_hit(350.0, 18.0, bar, true, true),
+            (true, 16)
+        );
+        assert_eq!(
+            evaluate_cursor_hit(350.0, 38.0, bar, true, true),
+            (true, 16)
+        );
         // Hold iniziato dentro la barra (slider/riordino) -> tollera piccolo margine
-        assert_eq!(evaluate_cursor_hit(350.0, 41.0, bar, true, false), (true, 16));
-        assert_eq!(evaluate_cursor_hit(350.0, 45.0, bar, true, false), (false, 16));
+        assert_eq!(
+            evaluate_cursor_hit(350.0, 41.0, bar, true, false),
+            (true, 16)
+        );
+        assert_eq!(
+            evaluate_cursor_hit(350.0, 45.0, bar, true, false),
+            (false, 16)
+        );
         // Sopra il margine negativo consentito (-2px hover, -1px drag esterno)
-        assert_eq!(evaluate_cursor_hit(300.0, -3.0, bar, false, false), (false, 16));
-        assert_eq!(evaluate_cursor_hit(300.0, -2.0, bar, true, true), (false, 16));
+        assert_eq!(
+            evaluate_cursor_hit(300.0, -3.0, bar, false, false),
+            (false, 16)
+        );
+        assert_eq!(
+            evaluate_cursor_hit(300.0, -2.0, bar, true, true),
+            (false, 16)
+        );
     }
 
     #[test]
