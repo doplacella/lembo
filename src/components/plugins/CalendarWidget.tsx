@@ -5,9 +5,13 @@ import { normalizeWheelDeltaY } from "../island/constants";
 import {
   CalendarEventItem,
   CalendarPreferences,
+  CalendarReminderSetting,
   CreateCalendarEventInput,
+  CreateGoogleTaskInput,
+  GoogleTaskItem,
   GoogleWorkspacePayload,
   UpdateCalendarEventInput,
+  UpdateGoogleTaskInput,
 } from "../../types/plugins";
 import {
   WEEKDAY_SHORT,
@@ -32,6 +36,7 @@ import {
 import { CalendarHeader } from "./calendar/CalendarHeader";
 import { CalendarEventForm } from "./calendar/CalendarEventForm";
 import { CalendarSetupForm } from "./calendar/CalendarSetupForm";
+import { CalendarTasksPane } from "./calendar/CalendarTasksPane";
 
 function formatShortDateLocale(iso: string, locale: "it" | "en"): string {
   const parts = iso.split("-");
@@ -102,6 +107,9 @@ interface CalendarExpandedCardProps {
   onCreateEvent?: (input: CreateCalendarEventInput) => Promise<CalendarEventItem>;
   onUpdateEvent?: (input: UpdateCalendarEventInput) => Promise<CalendarEventItem>;
   onDeleteEvent?: (eventId: string, calendarId?: string | null) => Promise<void>;
+  onCreateTask?: (input: CreateGoogleTaskInput) => Promise<GoogleTaskItem>;
+  onUpdateTask?: (input: UpdateGoogleTaskInput) => Promise<GoogleTaskItem>;
+  onDeleteTask?: (taskId: string, taskListId?: string | null) => Promise<void>;
   onOpenUrl: (url: string | null) => void;
   isExpandedView?: boolean;
   onToggleExpandedView?: () => void;
@@ -118,6 +126,9 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
   onCreateEvent,
   onUpdateEvent,
   onDeleteEvent,
+  onCreateTask,
+  onUpdateTask,
+  onDeleteTask,
   onOpenUrl,
   isExpandedView = false,
   onToggleExpandedView,
@@ -151,6 +162,8 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newLocation, setNewLocation] = useState("");
+  const [newReminderValue, setNewReminderValue] = useState<string>("default");
+  const [rightPaneTab, setRightPaneTab] = useState<"agenda" | "tasks">("agenda");
   const [newDateIso, setNewDateIso] = useState<string>(() =>
     toLocalIsoDate(new Date())
   );
@@ -193,6 +206,8 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
   const trimmedSearch = searchQuery.trim().toLowerCase();
   const isSearching = trimmedSearch.length > 0;
   const hasMultipleCalendars = (google.calendars?.length ?? 0) > 1;
+  const hasTasksSupport = Boolean(onCreateTask || onUpdateTask || onDeleteTask);
+  const openTasksCount = (google.tasks ?? []).filter((tk) => !tk.completed).length;
   const selectedEventsCount = eventsCountByDate.get(selectedIso) ?? 0;
 
   useEffect(() => {
@@ -370,6 +385,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
   };
 
   const handleToggleSearch = () => {
+    setRightPaneTab("agenda");
     setShowCreateForm(false);
     setShowSearch((prev) => {
       const next = !prev;
@@ -381,6 +397,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
   };
 
   const handleToggleCreateForm = () => {
+    setRightPaneTab("agenda");
     setCreateError(null);
     setCreateSuccess(null);
     setEditingEventId(null);
@@ -391,6 +408,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
       if (next) {
         setNewTitle("");
         setNewLocation("");
+        setNewReminderValue("default");
         setNewAllDay(false);
         setNewAddMeet(false);
         const defaultTarget =
@@ -424,8 +442,18 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
     setEditingEventId(ev.id);
     setEditingCalendarId(canonicalSrc);
     setNewCalendarId(canonicalSrc);
+    setRightPaneTab("agenda");
     setNewTitle(ev.title);
     setNewLocation(ev.location?.trim() ?? "");
+    if (ev.useDefaultReminder === false) {
+      setNewReminderValue(
+        ev.reminderMinutes != null && ev.reminderMinutes >= 0
+          ? String(ev.reminderMinutes)
+          : "none"
+      );
+    } else {
+      setNewReminderValue("default");
+    }
     setNewDateIso(ev.dateIso);
     setNewAllDay(ev.isAllDay);
     setNewAddMeet(false);
@@ -462,6 +490,12 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
       setCreatingEvent(true);
       setCreateError(null);
       const cleanLocation = newLocation.trim();
+      const reminderPayload: CalendarReminderSetting =
+        newReminderValue === "default"
+          ? { mode: "default" }
+          : newReminderValue === "none"
+          ? { mode: "none" }
+          : { mode: "minutes", minutes: Math.max(0, Number(newReminderValue) || 0) };
       if (editingEventId && onUpdateEvent) {
         const moved =
           Boolean(newCalendarId) &&
@@ -476,6 +510,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
           durationMinutes: newDuration,
           isAllDay: newAllDay,
           location: cleanLocation,
+          reminder: reminderPayload,
         });
         setCreateSuccess(moved ? t("calendar.updatedMovedOk") : t("calendar.updatedOk"));
       } else if (onCreateEvent) {
@@ -488,6 +523,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
           isAllDay: newAllDay,
           addGoogleMeet: newAddMeet,
           location: cleanLocation || null,
+          reminder: reminderPayload,
         });
         setCreateSuccess(t("calendar.createdOk"));
       } else {
@@ -496,6 +532,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
       setSelectedIso(newDateIso || selectedIso);
       setNewTitle("");
       setNewLocation("");
+      setNewReminderValue("default");
       setNewAddMeet(false);
       setEditingEventId(null);
       setShowCreateForm(false);
@@ -799,8 +836,60 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
           )}
         </div>
 
-        {/* COLONNA DESTRA: Agenda pulita con orario a sinistra e dettagli a destra */}
+        {/* COLONNA DESTRA: Agenda o Google Tasks */}
         <div className="flex min-w-0 flex-col">
+          {google.authenticated && hasTasksSupport && !showCreateForm && (
+            <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-black/5 p-0.5 text-[10px] font-bold dark:bg-white/8">
+              <button
+                type="button"
+                onClick={() => setRightPaneTab("agenda")}
+                className={`rounded-lg py-1 transition cursor-pointer ${
+                  rightPaneTab === "agenda"
+                    ? "wdi-accent-solid shadow-2xs"
+                    : "opacity-70 hover:opacity-100"
+                }`}
+              >
+                {t("calendar.tab.agenda")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightPaneTab("tasks")}
+                className={`flex items-center justify-center gap-1 rounded-lg py-1 transition cursor-pointer ${
+                  rightPaneTab === "tasks"
+                    ? "wdi-accent-solid shadow-2xs"
+                    : "opacity-70 hover:opacity-100"
+                }`}
+              >
+                <span>{t("calendar.tab.tasks")}</span>
+                {openTasksCount > 0 && (
+                  <span
+                    className={`rounded-full px-1 text-[9px] tabular-nums ${
+                      rightPaneTab === "tasks"
+                        ? "wdi-accent-on-solid-badge"
+                        : "bg-black/10 dark:bg-white/15"
+                    }`}
+                  >
+                    {openTasksCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+
+          {google.authenticated && hasTasksSupport && rightPaneTab === "tasks" && !showCreateForm ? (
+            <CalendarTasksPane
+              google={google}
+              selectedIso={selectedIso}
+              todayIso={todayIso}
+              isExpandedView={isExpandedView}
+              onConnect={onConnect}
+              onOpenUrl={onOpenUrl}
+              onCreateTask={onCreateTask}
+              onUpdateTask={onUpdateTask}
+              onDeleteTask={onDeleteTask}
+            />
+          ) : (
+            <>
           {isExpandedView && !showCreateForm && !isSearching && (
             <div className="mb-2 flex items-center justify-between gap-2 border-b border-black/8 pb-1.5 dark:border-white/10">
               <span className="truncate text-[12px] font-bold text-zinc-900 dark:text-white">
@@ -887,6 +976,8 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
               setNewDuration={setNewDuration}
               newLocation={newLocation}
               setNewLocation={setNewLocation}
+              newReminderValue={newReminderValue}
+              setNewReminderValue={setNewReminderValue}
               newAddMeet={newAddMeet}
               setNewAddMeet={setNewAddMeet}
               creatingEvent={creatingEvent}
@@ -984,6 +1075,22 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                 }
                 if (ev.location?.trim()) {
                   metaParts.push(ev.location.trim());
+                }
+                if (ev.useDefaultReminder === false) {
+                  if (ev.reminderMinutes != null && ev.reminderMinutes >= 0) {
+                    const rm = ev.reminderMinutes;
+                    const remLabel =
+                      rm === 0
+                        ? t("calendar.reminder.atStartShort")
+                        : rm % 1440 === 0
+                        ? `${rm / 1440}d`
+                        : rm % 60 === 0
+                        ? `${rm / 60}h`
+                        : `${rm}m`;
+                    metaParts.push(`🔔 ${remLabel}`);
+                  } else {
+                    metaParts.push(t("calendar.reminder.mutedShort"));
+                  }
                 }
                 if (hasMultipleCalendars && ev.calendarName) {
                   metaParts.push(ev.calendarName);
@@ -1128,6 +1235,8 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                 );
               })}
             </div>
+          )}
+            </>
           )}
         </div>
       </div>

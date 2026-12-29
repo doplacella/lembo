@@ -4,10 +4,12 @@ mod contacts;
 mod drive;
 mod gmail;
 mod models;
+mod tasks;
 
 pub use models::{
-    CalendarEventItem, CreateCalendarEventInput, GoogleContactsPayload, GoogleWorkspacePayload,
-    UpdateCalendarEventInput,
+    CalendarEventItem, CreateCalendarEventInput, CreateGoogleTaskInput, GoogleContactsPayload,
+    GoogleTaskItem, GoogleTaskListItem, GoogleWorkspacePayload, UpdateCalendarEventInput,
+    UpdateGoogleTaskInput,
 };
 
 use auth::{
@@ -15,7 +17,7 @@ use auth::{
     clear_session_files_and_state, ensure_valid_token, extract_project_number_from_client_id,
     fetch_google_userinfo, resolve_oauth_credentials, save_userinfo_to_tokens,
     token_grants_contacts_scope, token_grants_drive_scope, token_grants_gmail_scope,
-    token_grants_shared_drives_scope,
+    token_grants_shared_drives_scope, token_grants_tasks_scope,
 };
 use calendar::fetch_calendar_events;
 use chrono::Utc;
@@ -25,8 +27,9 @@ use gmail::fetch_gmail_unread_count;
 use models::{
     CalendarFetchResult, ContactsFetchError, ContactsSyncOutcome, DriveFetchOutcome,
     GmailFetchError, GoogleContactItem, GooglePathsRef, GoogleUserProfile, StoredCalendarFilter,
-    StoredDriveFilter, StoredTokens,
+    StoredDriveFilter, StoredTokens, TasksFetchError, TasksFetchResult,
 };
+use tasks::fetch_google_tasks;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -88,6 +91,8 @@ fn apply_workspace_update(
     files_res: Option<DriveFetchOutcome>,
     gmail_res: Option<Result<u32, GmailFetchError>>,
     has_gmail_scope: bool,
+    tasks_res: Option<TasksFetchResult>,
+    has_tasks_scope: bool,
 ) -> Option<GoogleWorkspacePayload> {
     let mut guard = payload.lock().unwrap();
     let prev_snapshot = guard.clone();
@@ -147,6 +152,35 @@ fn apply_workspace_update(
             Err(GmailFetchError::Other(msg)) => {
                 guard.has_gmail_access = true;
                 guard.gmail_error = Some(msg);
+            }
+        }
+    }
+
+    if !has_tasks_scope {
+        guard.has_tasks_access = false;
+        guard.task_lists.clear();
+        guard.tasks.clear();
+        guard.tasks_error = Some(
+            "Permesso Google Tasks non concesso: premi Ricollega per abilitare Google Tasks."
+                .to_string(),
+        );
+    } else if let Some(t_res) = tasks_res {
+        match t_res {
+            Ok((lists, items)) => {
+                guard.has_tasks_access = true;
+                guard.task_lists = lists;
+                guard.tasks = items;
+                guard.tasks_error = None;
+            }
+            Err(TasksFetchError::ScopeMissing(msg)) => {
+                guard.has_tasks_access = false;
+                guard.task_lists.clear();
+                guard.tasks.clear();
+                guard.tasks_error = Some(msg);
+            }
+            Err(TasksFetchError::Other(msg)) => {
+                guard.has_tasks_access = true;
+                guard.tasks_error = Some(msg);
             }
         }
     }
@@ -297,6 +331,20 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
         .as_ref()
         .map(|t| token_grants_gmail_scope(t.granted_scopes.as_deref()))
         .unwrap_or(false);
+    let initial_has_tasks = initial_tokens
+        .as_ref()
+        .map(|t| token_grants_tasks_scope(t.granted_scopes.as_deref()))
+        .unwrap_or(false);
+    let initial_tasks_error = initial_tokens.as_ref().and_then(|t| {
+        if token_grants_tasks_scope(t.granted_scopes.as_deref()) {
+            None
+        } else {
+            Some(
+                "Permesso Google Tasks non concesso: premi Ricollega per abilitare Google Tasks."
+                    .to_string(),
+            )
+        }
+    });
     let initial_drive_error = initial_tokens.as_ref().and_then(|t| {
         if token_grants_drive_scope(t.granted_scopes.as_deref()) {
             None
@@ -318,6 +366,8 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
         authenticated: initial_tokens.is_some(),
         can_write_calendar: true,
         has_gmail_access: initial_has_gmail,
+        has_tasks_access: initial_has_tasks,
+        tasks_error: initial_tasks_error,
         drive_error: initial_drive_error,
         shared_drives_error: initial_shared_drives_error,
         enabled_calendar_ids: initial_cal_filter.enabled_calendar_ids.clone(),
@@ -427,6 +477,8 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
 
                         let has_gmail_scope =
                             token_grants_gmail_scope(tok.granted_scopes.as_deref());
+                        let has_tasks_scope =
+                            token_grants_tasks_scope(tok.granted_scopes.as_deref());
                         let has_drive_scope =
                             token_grants_drive_scope(tok.granted_scopes.as_deref());
                         let has_shared_drives_scope =
@@ -448,7 +500,7 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
                             ),
                         }
                         };
-                        let (events_res, files_res, gmail_res) = if paused {
+                        let (events_res, files_res, gmail_res, tasks_res) = if paused {
                             let ev_opt = if live_cal {
                                 Some(
                                     fetch_calendar_events(
@@ -484,7 +536,7 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
                             } else {
                                 None
                             };
-                            (ev_opt, fl_opt, gm_opt)
+                            (ev_opt, fl_opt, gm_opt, None)
                         } else {
                             let filter_snapshot = read_drive_filter_snapshot(&filter_clone);
                             let (ev, fl) = if has_drive_scope {
@@ -517,7 +569,12 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
                             } else {
                                 None
                             };
-                            (Some(ev), Some(fl), gm_opt)
+                            let tk_opt = if has_tasks_scope {
+                                Some(fetch_google_tasks(&client, &access_token).await)
+                            } else {
+                                None
+                            };
+                            (Some(ev), Some(fl), gm_opt, tk_opt)
                         };
 
                         let token_proj_now = tok
@@ -532,6 +589,8 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
                             files_res,
                             gmail_res,
                             has_gmail_scope,
+                            tasks_res,
+                            has_tasks_scope,
                         ) {
                             let _ = app_handle.emit("google:update", &updated_payload);
                         }
@@ -656,6 +715,34 @@ pub async fn update_google_calendar_event(
     state: State<'_, GoogleState>,
 ) -> Result<CalendarEventItem, String> {
     calendar::update_google_calendar_event(input, app, state).await
+}
+
+#[tauri::command]
+pub async fn create_google_task(
+    input: CreateGoogleTaskInput,
+    app: AppHandle,
+    state: State<'_, GoogleState>,
+) -> Result<GoogleTaskItem, String> {
+    tasks::create_google_task(input, app, state).await
+}
+
+#[tauri::command]
+pub async fn update_google_task(
+    input: UpdateGoogleTaskInput,
+    app: AppHandle,
+    state: State<'_, GoogleState>,
+) -> Result<GoogleTaskItem, String> {
+    tasks::update_google_task(input, app, state).await
+}
+
+#[tauri::command]
+pub async fn delete_google_task(
+    task_list_id: Option<String>,
+    task_id: String,
+    app: AppHandle,
+    state: State<'_, GoogleState>,
+) -> Result<(), String> {
+    tasks::delete_google_task(task_list_id, task_id, app, state).await
 }
 
 #[tauri::command]

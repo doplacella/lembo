@@ -471,6 +471,11 @@ export interface CalendarListItem {
   selected: boolean;
 }
 
+export type CalendarReminderSetting =
+  | { mode: "default" }
+  | { mode: "none" }
+  | { mode: "minutes"; minutes: number };
+
 export interface CalendarEventItem {
   id: string;
   calendarId?: string;
@@ -486,6 +491,41 @@ export interface CalendarEventItem {
   location?: string | null;
   meetLink: string | null;
   htmlLink: string | null;
+  useDefaultReminder?: boolean;
+  reminderMinutes?: number | null;
+}
+
+export interface GoogleTaskListItem {
+  id: string;
+  title: string;
+}
+
+export interface GoogleTaskItem {
+  id: string;
+  taskListId: string;
+  taskListTitle: string;
+  title: string;
+  notes?: string | null;
+  dueIso?: string | null;
+  completed: boolean;
+  updated?: string | null;
+  webViewLink?: string | null;
+}
+
+export interface CreateGoogleTaskInput {
+  taskListId?: string | null;
+  title: string;
+  notes?: string | null;
+  dueIso?: string | null;
+}
+
+export interface UpdateGoogleTaskInput {
+  taskListId?: string | null;
+  taskId: string;
+  title?: string | null;
+  notes?: string | null;
+  dueIso?: string | null;
+  completed?: boolean | null;
 }
 
 export interface CalendarPreferences {
@@ -557,6 +597,7 @@ export interface CreateCalendarEventInput {
   isAllDay: boolean;
   addGoogleMeet: boolean;
   location?: string | null;
+  reminder?: CalendarReminderSetting | null;
 }
 
 export interface UpdateCalendarEventInput {
@@ -569,6 +610,7 @@ export interface UpdateCalendarEventInput {
   durationMinutes: number;
   isAllDay: boolean;
   location?: string | null;
+  reminder?: CalendarReminderSetting | null;
 }
 
 export interface GoogleWorkspacePayload {
@@ -598,6 +640,10 @@ export interface GoogleWorkspacePayload {
   unreadMailCount?: number;
   hasGmailAccess?: boolean;
   gmailError?: string | null;
+  taskLists?: GoogleTaskListItem[];
+  tasks?: GoogleTaskItem[];
+  hasTasksAccess?: boolean;
+  tasksError?: string | null;
 }
 
 export interface ScreenshotItem {

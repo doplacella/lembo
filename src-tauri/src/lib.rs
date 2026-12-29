@@ -45,11 +45,12 @@ use plugins::filetools::{
     pick_files_for_tool, resize_compress_images,
 };
 use plugins::google::{
-    create_google_calendar_event, delete_google_calendar_event, get_google_contacts_state,
-    get_google_state, google_logout, init_google, open_browser_url, refresh_google,
-    refresh_google_contacts, reset_google_local_credentials, save_google_credentials,
-    set_google_calendar_filter, set_google_live_in_ultra, set_google_shared_drive_filter,
-    start_google_oauth, update_google_calendar_event,
+    create_google_calendar_event, create_google_task, delete_google_calendar_event,
+    delete_google_task, get_google_contacts_state, get_google_state, google_logout, init_google,
+    open_browser_url, refresh_google, refresh_google_contacts, reset_google_local_credentials,
+    save_google_credentials, set_google_calendar_filter, set_google_live_in_ultra,
+    set_google_shared_drive_filter, start_google_oauth, update_google_calendar_event,
+    update_google_task,
 };
 use plugins::lan_share::{
     get_lan_share_status, init_lan_share, shutdown_lan_share_on_exit, start_lan_share_session,
@@ -1404,6 +1405,9 @@ pub fn run() {
             create_google_calendar_event,
             update_google_calendar_event,
             delete_google_calendar_event,
+            create_google_task,
+            update_google_task,
+            delete_google_task,
             open_browser_url,
             get_drop_shelf_state,
             add_files_to_drop_shelf,

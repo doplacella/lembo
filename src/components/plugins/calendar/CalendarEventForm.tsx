@@ -27,6 +27,8 @@ export interface CalendarEventFormProps {
   setNewDuration: React.Dispatch<React.SetStateAction<number>>;
   newLocation: string;
   setNewLocation: React.Dispatch<React.SetStateAction<string>>;
+  newReminderValue: string;
+  setNewReminderValue: React.Dispatch<React.SetStateAction<string>>;
   newAddMeet: boolean;
   setNewAddMeet: React.Dispatch<React.SetStateAction<boolean>>;
   creatingEvent: boolean;
@@ -57,6 +59,8 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
   setNewDuration,
   newLocation,
   setNewLocation,
+  newReminderValue,
+  setNewReminderValue,
   newAddMeet,
   setNewAddMeet,
   creatingEvent,
@@ -66,6 +70,34 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
   onConnect,
 }) => {
   const { t } = useI18n();
+  const presetMinutes = [0, 5, 10, 15, 30, 60, 1440];
+  const parsedCustomMin =
+    newReminderValue !== "default" && newReminderValue !== "none"
+      ? Number(newReminderValue)
+      : NaN;
+  const hasCustomMin =
+    Number.isFinite(parsedCustomMin) &&
+    parsedCustomMin >= 0 &&
+    !presetMinutes.includes(parsedCustomMin);
+  const reminderOptions = [
+    { value: "default", label: t("calendar.reminder.default") },
+    { value: "none", label: t("calendar.reminder.none") },
+    { value: "0", label: t("calendar.reminder.atStart") },
+    { value: "5", label: t("calendar.reminder.minutesBefore", { count: 5 }) },
+    { value: "10", label: t("calendar.reminder.minutesBefore", { count: 10 }) },
+    { value: "15", label: t("calendar.reminder.minutesBefore", { count: 15 }) },
+    { value: "30", label: t("calendar.reminder.minutesBefore", { count: 30 }) },
+    { value: "60", label: t("calendar.reminder.hoursBefore", { count: 1 }) },
+    { value: "1440", label: t("calendar.reminder.daysBefore", { count: 1 }) },
+    ...(hasCustomMin
+      ? [
+          {
+            value: String(parsedCustomMin),
+            label: t("calendar.reminder.minutesBefore", { count: parsedCustomMin }),
+          },
+        ]
+      : []),
+  ];
   return (
             <form
               onSubmit={handleCreateSubmit}
@@ -204,6 +236,31 @@ export const CalendarEventForm: React.FC<CalendarEventFormProps> = ({
                     ×
                   </button>
                 )}
+              </div>
+
+
+              <div className="flex items-center gap-1.5">
+                <svg
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 opacity-55"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                <GlassSelect
+                  value={newReminderValue}
+                  onChange={setNewReminderValue}
+                  options={reminderOptions}
+                  ariaLabel={t("calendar.reminder.aria")}
+                  size="xs"
+                  className="min-w-0 flex-1"
+                />
               </div>
 
               <div className="mt-auto space-y-1.5 pt-1">

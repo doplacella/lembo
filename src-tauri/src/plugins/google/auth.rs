@@ -56,6 +56,15 @@ pub(super) fn token_grants_drive_scope(granted_scopes: Option<&str>) -> bool {
         .any(|s| s.to_ascii_lowercase().contains("auth/drive"))
 }
 
+pub(super) fn token_grants_tasks_scope(granted_scopes: Option<&str>) -> bool {
+    let Some(scopes) = granted_scopes.map(str::trim).filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    scopes
+        .split_whitespace()
+        .any(|s| s.eq_ignore_ascii_case("https://www.googleapis.com/auth/tasks"))
+}
+
 pub(super) fn token_grants_shared_drives_scope(granted_scopes: Option<&str>) -> bool {
     let Some(scopes) = granted_scopes.map(str::trim).filter(|s| !s.is_empty()) else {
         // Token salvato da versioni precedenti senza campo `scope`: verifica via API
@@ -631,6 +640,7 @@ pub(super) async fn start_google_oauth(
     let scopes = [
         "https://www.googleapis.com/auth/calendar.events",
         "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+        "https://www.googleapis.com/auth/tasks",
         "https://www.googleapis.com/auth/drive.readonly",
         "https://www.googleapis.com/auth/contacts.readonly",
         "https://www.googleapis.com/auth/gmail.readonly",
@@ -687,6 +697,7 @@ pub(super) async fn start_google_oauth(
                 let has_contacts_scope =
                     token_grants_contacts_scope(stored.granted_scopes.as_deref());
                 let has_gmail_scope = token_grants_gmail_scope(stored.granted_scopes.as_deref());
+                let has_tasks_scope = token_grants_tasks_scope(stored.granted_scopes.as_deref());
                 let has_drive_scope = token_grants_drive_scope(stored.granted_scopes.as_deref());
                 let has_shared_drives_scope =
                     token_grants_shared_drives_scope(stored.granted_scopes.as_deref());
@@ -705,6 +716,19 @@ pub(super) async fn start_google_oauth(
                     guard.can_write_calendar = true;
                     guard.has_gmail_access = has_gmail_scope;
                     guard.unread_mail_count = 0;
+                    guard.has_tasks_access = has_tasks_scope;
+                    if !has_tasks_scope {
+                        guard.task_lists.clear();
+                        guard.tasks.clear();
+                    }
+                    guard.tasks_error = if has_tasks_scope {
+                        None
+                    } else {
+                        Some(
+                            "Permesso Google Tasks non concesso: premi Ricollega per abilitare Google Tasks."
+                                .to_string(),
+                        )
+                    };
                     guard.gmail_error = if has_gmail_scope {
                         None
                     } else {
@@ -939,6 +963,15 @@ mod tests {
         )));
         assert!(token_grants_shared_drives_scope(Some(
             "openid https://www.googleapis.com/auth/drive"
+        )));
+
+        assert!(!token_grants_tasks_scope(None));
+        assert!(!token_grants_tasks_scope(Some("")));
+        assert!(!token_grants_tasks_scope(Some(
+            "https://www.googleapis.com/auth/tasks.readonly"
+        )));
+        assert!(token_grants_tasks_scope(Some(
+            "openid https://www.googleapis.com/auth/tasks"
         )));
     }
 

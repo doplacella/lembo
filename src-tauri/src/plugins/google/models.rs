@@ -41,6 +41,14 @@ pub struct CalendarListItem {
     pub selected: bool,
 }
 
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", tag = "mode")]
+pub enum CalendarReminderSetting {
+    Default,
+    None,
+    Minutes { minutes: i32 },
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarEventItem {
@@ -58,6 +66,29 @@ pub struct CalendarEventItem {
     pub location: Option<String>,
     pub meet_link: Option<String>,
     pub html_link: Option<String>,
+    pub use_default_reminder: bool,
+    pub reminder_minutes: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleTaskListItem {
+    pub id: String,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleTaskItem {
+    pub id: String,
+    pub task_list_id: String,
+    pub task_list_title: String,
+    pub title: String,
+    pub notes: Option<String>,
+    pub due_iso: Option<String>,
+    pub completed: bool,
+    pub updated: Option<String>,
+    pub web_view_link: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -110,6 +141,10 @@ pub struct GoogleWorkspacePayload {
     pub unread_mail_count: u32,
     pub has_gmail_access: bool,
     pub gmail_error: Option<String>,
+    pub task_lists: Vec<GoogleTaskListItem>,
+    pub tasks: Vec<GoogleTaskItem>,
+    pub has_tasks_access: bool,
+    pub tasks_error: Option<String>,
 }
 
 impl Default for GoogleWorkspacePayload {
@@ -141,6 +176,10 @@ impl Default for GoogleWorkspacePayload {
             unread_mail_count: 0,
             has_gmail_access: false,
             gmail_error: None,
+            task_lists: Vec::new(),
+            tasks: Vec::new(),
+            has_tasks_access: false,
+            tasks_error: None,
         }
     }
 }
@@ -240,6 +279,20 @@ pub(super) struct CalendarListResponse {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub(super) struct EventReminderOverride {
+    pub(super) method: Option<String>,
+    pub(super) minutes: Option<i32>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct EventReminders {
+    pub(super) use_default: Option<bool>,
+    pub(super) overrides: Option<Vec<EventReminderOverride>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct RawCalendarEvent {
     pub(super) id: String,
     pub(super) summary: Option<String>,
@@ -249,6 +302,38 @@ pub(super) struct RawCalendarEvent {
     pub(super) location: Option<String>,
     pub(super) hangout_link: Option<String>,
     pub(super) html_link: Option<String>,
+    #[serde(default)]
+    pub(super) reminders: Option<EventReminders>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct TaskListsResponse {
+    pub(super) items: Option<Vec<RawTaskList>>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct RawTaskList {
+    pub(super) id: String,
+    pub(super) title: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct TasksResponse {
+    pub(super) items: Option<Vec<RawTask>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct RawTask {
+    pub(super) id: String,
+    pub(super) title: Option<String>,
+    pub(super) notes: Option<String>,
+    pub(super) status: Option<String>,
+    pub(super) due: Option<String>,
+    pub(super) updated: Option<String>,
+    pub(super) deleted: Option<bool>,
+    pub(super) hidden: Option<bool>,
+    pub(super) web_view_link: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -397,6 +482,14 @@ pub(super) struct DriveFetchOutcome {
     pub(super) shared_drives_ok: bool,
     pub(super) shared_drives_error: Option<String>,
 }
+pub(super) enum TasksFetchError {
+    ScopeMissing(String),
+    Other(String),
+}
+
+pub(super) type TasksFetchResult =
+    Result<(Vec<GoogleTaskListItem>, Vec<GoogleTaskItem>), TasksFetchError>;
+
 pub(super) type CalendarFetchResult =
     Result<(Vec<CalendarEventItem>, Vec<CalendarListItem>, bool), String>;
 
@@ -413,6 +506,8 @@ pub struct CreateCalendarEventInput {
     pub add_google_meet: bool,
     #[serde(default)]
     pub location: Option<String>,
+    #[serde(default)]
+    pub reminder: Option<CalendarReminderSetting>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -430,6 +525,36 @@ pub struct UpdateCalendarEventInput {
     pub is_all_day: bool,
     #[serde(default)]
     pub location: Option<String>,
+    #[serde(default)]
+    pub reminder: Option<CalendarReminderSetting>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateGoogleTaskInput {
+    #[serde(default)]
+    pub task_list_id: Option<String>,
+    pub title: String,
+    #[serde(default)]
+    pub notes: Option<String>,
+    #[serde(default)]
+    pub due_iso: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateGoogleTaskInput {
+    #[serde(default)]
+    pub task_list_id: Option<String>,
+    pub task_id: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub notes: Option<String>,
+    #[serde(default)]
+    pub due_iso: Option<String>,
+    #[serde(default)]
+    pub completed: Option<bool>,
 }
 
 pub(super) struct ParsedGoogleApiError {

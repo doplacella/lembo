@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { CalendarEventItem, CreateCalendarEventInput, GoogleWorkspacePayload, UpdateCalendarEventInput } from "../types/plugins";
+import {
+  CalendarEventItem,
+  CreateCalendarEventInput,
+  CreateGoogleTaskInput,
+  GoogleTaskItem,
+  GoogleWorkspacePayload,
+  UpdateCalendarEventInput,
+  UpdateGoogleTaskInput,
+} from "../types/plugins";
 
 const EMPTY_GOOGLE_STATE: GoogleWorkspacePayload = {
   authenticated: false,
@@ -30,6 +38,10 @@ const EMPTY_GOOGLE_STATE: GoogleWorkspacePayload = {
   unreadMailCount: 0,
   hasGmailAccess: false,
   gmailError: null,
+  taskLists: [],
+  tasks: [],
+  hasTasksAccess: false,
+  tasksError: null,
 };
 
 export function useGoogleWorkspace() {
@@ -184,6 +196,30 @@ export function useGoogleWorkspace() {
     []
   );
 
+  const createGoogleTask = useCallback(
+    async (input: CreateGoogleTaskInput): Promise<GoogleTaskItem> => {
+      return await invoke<GoogleTaskItem>("create_google_task", { input });
+    },
+    []
+  );
+
+  const updateGoogleTask = useCallback(
+    async (input: UpdateGoogleTaskInput): Promise<GoogleTaskItem> => {
+      return await invoke<GoogleTaskItem>("update_google_task", { input });
+    },
+    []
+  );
+
+  const deleteGoogleTask = useCallback(
+    async (taskId: string, taskListId?: string | null): Promise<void> => {
+      await invoke("delete_google_task", {
+        taskId,
+        taskListId: taskListId ?? null,
+      });
+    },
+    []
+  );
+
   return {
     google,
     isSyncing,
@@ -197,6 +233,9 @@ export function useGoogleWorkspace() {
     createCalendarEvent,
     updateCalendarEvent,
     deleteCalendarEvent,
+    createGoogleTask,
+    updateGoogleTask,
+    deleteGoogleTask,
     openUrl,
   };
 }

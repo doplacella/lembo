@@ -4,8 +4,8 @@ use super::auth::{
 };
 use super::models::{
     CalendarEventItem, CalendarFetchResult, CalendarListItem, CalendarListResponse,
-    CreateCalendarEventInput, GooglePathsRef, RawCalendarEvent, StoredCalendarFilter,
-    UpdateCalendarEventInput, UserCalendarsResponse,
+    CalendarReminderSetting, CreateCalendarEventInput, EventReminders, GooglePathsRef,
+    RawCalendarEvent, StoredCalendarFilter, UpdateCalendarEventInput, UserCalendarsResponse,
 };
 use super::{read_tokens_snapshot, GoogleState};
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
@@ -43,12 +43,65 @@ pub(super) fn calendar_events_url(calendar_id: &str) -> String {
     )
 }
 
+const MAX_REMINDER_MINUTES: i32 = 40_320;
+
 pub(super) fn normalize_event_location(raw: Option<&str>) -> Option<String> {
     let cleaned = raw?.split_whitespace().collect::<Vec<_>>().join(" ");
     if cleaned.is_empty() {
         None
     } else {
         Some(cleaned)
+    }
+}
+
+pub(super) fn extract_event_reminder(reminders: Option<&EventReminders>) -> (bool, Option<i32>) {
+    let Some(rem) = reminders else {
+        return (true, None);
+    };
+    if rem.use_default.unwrap_or(true) {
+        return (true, None);
+    }
+    let popup_mins = rem
+        .overrides
+        .as_deref()
+        .unwrap_or(&[])
+        .iter()
+        .filter(|ov| {
+            ov.method
+                .as_deref()
+                .map(|m| m.eq_ignore_ascii_case("popup"))
+                .unwrap_or(false)
+        })
+        .filter_map(|ov| ov.minutes)
+        .filter(|m| (0..=MAX_REMINDER_MINUTES).contains(m))
+        .min();
+    (false, popup_mins)
+}
+
+fn reminder_pair_from_setting(setting: &CalendarReminderSetting) -> (bool, Option<i32>) {
+    match setting {
+        CalendarReminderSetting::Default => (true, None),
+        CalendarReminderSetting::None => (false, None),
+        CalendarReminderSetting::Minutes { minutes } => {
+            (false, Some((*minutes).clamp(0, MAX_REMINDER_MINUTES)))
+        }
+    }
+}
+
+pub(super) fn build_reminders_json(setting: &CalendarReminderSetting) -> serde_json::Value {
+    match setting {
+        CalendarReminderSetting::Default => serde_json::json!({ "useDefault": true }),
+        CalendarReminderSetting::None => serde_json::json!({
+            "useDefault": false,
+            "overrides": [],
+        }),
+        CalendarReminderSetting::Minutes { minutes } => {
+            let mins = (*minutes).clamp(0, MAX_REMINDER_MINUTES);
+            serde_json::json!({
+                "useDefault": false,
+                "overrides": [{ "method": "popup", "minutes": mins }],
+            })
+        }
     }
 }
 
@@ -303,6 +356,8 @@ async fn fetch_events_for_single_calendar(
                 location: normalize_event_location(ev.location.as_deref()),
                 meet_link: ev.hangout_link,
                 html_link: ev.html_link,
+                use_default_reminder: extract_event_reminder(ev.reminders.as_ref()).0,
+                reminder_minutes: extract_event_reminder(ev.reminders.as_ref()).1,
             }
         })
         .collect();
@@ -420,6 +475,7 @@ pub(super) async fn create_google_calendar_event(
         is_all_day,
         add_google_meet,
         location,
+        reminder,
     } = input;
     let clean_location = normalize_event_location(location.as_deref());
     let target_cal_id = sanitize_calendar_id(calendar_id.as_deref());
@@ -519,6 +575,9 @@ pub(super) async fn create_google_calendar_event(
     if let Some(ref loc) = clean_location {
         body["location"] = serde_json::Value::String(loc.clone());
     }
+    if let Some(ref setting) = reminder {
+        body["reminders"] = build_reminders_json(setting);
+    }
 
     if add_google_meet {
         let req_id: String = rand::thread_rng()
@@ -587,6 +646,20 @@ pub(super) async fn create_google_calendar_event(
         location: normalize_event_location(created_raw.location.as_deref()).or(clean_location),
         meet_link: created_raw.hangout_link,
         html_link: created_raw.html_link,
+        use_default_reminder: if created_raw.reminders.is_some() {
+            extract_event_reminder(created_raw.reminders.as_ref()).0
+        } else if let Some(ref setting) = reminder {
+            reminder_pair_from_setting(setting).0
+        } else {
+            true
+        },
+        reminder_minutes: if created_raw.reminders.is_some() {
+            extract_event_reminder(created_raw.reminders.as_ref()).1
+        } else if let Some(ref setting) = reminder {
+            reminder_pair_from_setting(setting).1
+        } else {
+            None
+        },
     };
 
     {
@@ -648,6 +721,7 @@ pub(super) async fn update_google_calendar_event(
         duration_minutes,
         is_all_day,
         location,
+        reminder,
     } = input;
     let location_patch =
         location.map(|raw| normalize_event_location(Some(&raw)).unwrap_or_default());
@@ -747,6 +821,9 @@ pub(super) async fn update_google_calendar_event(
     if let Some(ref loc) = location_patch {
         body["location"] = serde_json::Value::String(loc.clone());
     }
+    if let Some(ref setting) = reminder {
+        body["reminders"] = build_reminders_json(setting);
+    }
     let url = format!("{}/{clean_id}", calendar_events_url(&source_cal_id));
     let resp = client
         .patch(&url)
@@ -843,6 +920,20 @@ pub(super) async fn update_google_calendar_event(
         location: normalize_event_location(final_raw.location.as_deref()),
         meet_link: final_raw.hangout_link,
         html_link: final_raw.html_link,
+        use_default_reminder: if final_raw.reminders.is_some() {
+            extract_event_reminder(final_raw.reminders.as_ref()).0
+        } else if let Some(ref setting) = reminder {
+            reminder_pair_from_setting(setting).0
+        } else {
+            true
+        },
+        reminder_minutes: if final_raw.reminders.is_some() {
+            extract_event_reminder(final_raw.reminders.as_ref()).1
+        } else if let Some(ref setting) = reminder {
+            reminder_pair_from_setting(setting).1
+        } else {
+            None
+        },
     };
 
     let ws_snap = {
@@ -1044,6 +1135,72 @@ mod tests {
         assert_eq!(
             normalize_event_location(Some("  Edificio 2,\n  Piano 3  ")),
             Some("Edificio 2, Piano 3".to_string())
+        );
+    }
+
+    #[test]
+    fn extracts_calendar_event_reminders_safely() {
+        use super::super::models::EventReminderOverride;
+
+        assert_eq!(extract_event_reminder(None), (true, None));
+        let use_def = EventReminders {
+            use_default: Some(true),
+            overrides: Some(vec![EventReminderOverride {
+                method: Some("popup".to_string()),
+                minutes: Some(15),
+            }]),
+        };
+        assert_eq!(extract_event_reminder(Some(&use_def)), (true, None));
+
+        let disabled = EventReminders {
+            use_default: Some(false),
+            overrides: Some(vec![]),
+        };
+        assert_eq!(extract_event_reminder(Some(&disabled)), (false, None));
+
+        let multi = EventReminders {
+            use_default: Some(false),
+            overrides: Some(vec![
+                EventReminderOverride {
+                    method: Some("email".to_string()),
+                    minutes: Some(5),
+                },
+                EventReminderOverride {
+                    method: Some("popup".to_string()),
+                    minutes: Some(30),
+                },
+                EventReminderOverride {
+                    method: Some("popup".to_string()),
+                    minutes: Some(10),
+                },
+            ]),
+        };
+        assert_eq!(extract_event_reminder(Some(&multi)), (false, Some(10)));
+    }
+
+    #[test]
+    fn builds_calendar_reminder_payloads() {
+        assert_eq!(
+            build_reminders_json(&CalendarReminderSetting::Default),
+            serde_json::json!({ "useDefault": true })
+        );
+        assert_eq!(
+            build_reminders_json(&CalendarReminderSetting::None),
+            serde_json::json!({ "useDefault": false, "overrides": [] })
+        );
+        assert_eq!(
+            build_reminders_json(&CalendarReminderSetting::Minutes { minutes: 99_999 }),
+            serde_json::json!({
+                "useDefault": false,
+                "overrides": [{ "method": "popup", "minutes": 40_320 }],
+            })
+        );
+        assert_eq!(
+            build_reminders_json(&CalendarReminderSetting::Minutes { minutes: -5 }),
+            serde_json::json!({
+                "useDefault": false,
+                "overrides": [{ "method": "popup", "minutes": 0 }],
+            })
         );
     }
 }

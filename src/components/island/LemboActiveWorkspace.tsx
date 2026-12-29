@@ -371,6 +371,9 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     createCalendarEvent,
     updateCalendarEvent,
     deleteCalendarEvent,
+    createGoogleTask,
+    updateGoogleTask,
+    deleteGoogleTask,
     openUrl,
   } = useGoogleWorkspace();
   const {
@@ -949,21 +952,25 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     triggerLiveActivity,
   ]);
 
-  // 3. Riunione/Evento Google Calendar imminente (anticipo configurabile 2/5/10/15 min)
+  // 3. Riunione/Evento Google Calendar imminente (promemoria per-evento o soglia globale)
   const alertedEventsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!google.authenticated || !liveActivityPrefs.calendarAlert) return;
-    const leadMins = calendarPrefs.reminderMinutes ?? 2;
+    const defaultLeadMins = calendarPrefs.reminderMinutes ?? 2;
     for (const ev of google.events) {
+      if (ev.isPast || ev.isAllDay || ev.startsInMinutes === null) continue;
+      if (ev.useDefaultReminder === false && ev.reminderMinutes == null) continue;
+      const effectiveLeadMins =
+        ev.reminderMinutes != null && ev.reminderMinutes >= 0
+          ? ev.reminderMinutes
+          : defaultLeadMins;
+      const alertKey = `${ev.id}:${effectiveLeadMins}`;
       if (
-        !ev.isPast &&
-        !ev.isAllDay &&
-        ev.startsInMinutes !== null &&
         ev.startsInMinutes >= 0 &&
-        ev.startsInMinutes <= leadMins &&
-        !alertedEventsRef.current.has(ev.id)
+        ev.startsInMinutes <= effectiveLeadMins &&
+        !alertedEventsRef.current.has(alertKey)
       ) {
-        alertedEventsRef.current.add(ev.id);
+        alertedEventsRef.current.add(alertKey);
         triggerLiveActivity("calendar");
         break;
       }
@@ -2841,6 +2848,9 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onCreateEvent: createCalendarEvent,
                 onUpdateEvent: updateCalendarEvent,
                 onDeleteEvent: deleteCalendarEvent,
+                onCreateTask: createGoogleTask,
+                onUpdateTask: updateGoogleTask,
+                onDeleteTask: deleteGoogleTask,
                 onOpenUrl: openUrl,
               }}
               fileToolsProps={{
