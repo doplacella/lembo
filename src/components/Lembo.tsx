@@ -63,10 +63,15 @@ export const Lembo: React.FC<{
   const morphFromBarRef = useRef<UltraMorphGeometry | null>(null);
   const morphFromUltraRef = useRef<UltraMorphGeometry | null>(null);
   const expectedUltraRef = useRef<boolean | null>(null);
+  const latestBackendUltraRef = useRef<boolean | null>(null);
+  const expandOriginRef = useRef<"user" | "backend">("user");
+  const collapseOriginRef = useRef<"user" | "backend">("user");
   const ultraCompactRef = useRef<boolean>(false);
   ultraCompactRef.current = ultraCompact;
   const [externalCollapseSeq, setExternalCollapseSeq] = useState<number>(0);
   const [externalExpandSeq, setExternalExpandSeq] = useState<number>(0);
+  const [ultraPillMountSeq, setUltraPillMountSeq] = useState<number>(0);
+  const [workspaceMountSeq, setWorkspaceMountSeq] = useState<number>(0);
   const [rootBarBehaviorPrefs, setRootBarBehaviorPrefs] =
     useState<BarBehaviorPreferences>(() =>
       loadSavedJson(BAR_BEHAVIOR_PREFS_KEY, DEFAULT_BAR_BEHAVIOR_PREFS)
@@ -318,7 +323,9 @@ export const Lembo: React.FC<{
       .then((sys) => {
         morphFromBarRef.current = null;
         morphFromUltraRef.current = null;
-        expectedUltraRef.current = sys.ultraCompactActive;
+        expectedUltraRef.current = null;
+        latestBackendUltraRef.current = sys.ultraCompactActive;
+        ultraCompactRef.current = sys.ultraCompactActive;
         setUltraCompact(sys.ultraCompactActive);
       })
       .catch(console.error);
@@ -327,12 +334,17 @@ export const Lembo: React.FC<{
       const next = Boolean(event.payload);
       if (expectedUltraRef.current === next) {
         expectedUltraRef.current = null;
+        latestBackendUltraRef.current = next;
         return;
       }
+      expectedUltraRef.current = null;
+      latestBackendUltraRef.current = next;
       if (next === ultraCompactRef.current) return;
       if (next) {
+        collapseOriginRef.current = "backend";
         setExternalCollapseSeq((s) => s + 1);
       } else {
+        expandOriginRef.current = "backend";
         setExternalExpandSeq((s) => s + 1);
       }
     }).then((fn) => {
@@ -341,8 +353,10 @@ export const Lembo: React.FC<{
 
     listen("hotkey:toggle-ultra-compact", () => {
       if (ultraCompactRef.current) {
+        expandOriginRef.current = "user";
         setExternalExpandSeq((s) => s + 1);
       } else {
+        collapseOriginRef.current = "user";
         setExternalCollapseSeq((s) => s + 1);
       }
     }).then((fn) => {
@@ -367,7 +381,10 @@ export const Lembo: React.FC<{
           height: ULTRA_COMPACT_HEIGHT,
         };
         morphFromBarRef.current = null;
+        expandOriginRef.current = "user";
         expectedUltraRef.current = false;
+        latestBackendUltraRef.current = false;
+        ultraCompactRef.current = false;
         setPendingPluginAfterWake(target);
         setUltraCompact(false);
         invoke("set_ultra_compact_mode", { enabled: false }).catch(
@@ -443,7 +460,36 @@ export const Lembo: React.FC<{
     return true;
   }, []);
 
+  useEffect(() => {
+    const desired = latestBackendUltraRef.current;
+    if (desired === null || desired === ultraCompact) return;
+    if (desired) {
+      collapseOriginRef.current = "backend";
+      setExternalCollapseSeq((s) => s + 1);
+    } else {
+      expandOriginRef.current = "backend";
+      setExternalExpandSeq((s) => s + 1);
+    }
+  }, [ultraCompact]);
+
   const handleFinishCollapseToUltra = useCallback((finalWidth: number) => {
+    const origin = collapseOriginRef.current;
+    collapseOriginRef.current = "user";
+    if (origin === "backend") {
+      if (latestBackendUltraRef.current === false) {
+        morphFromUltraRef.current = null;
+        setWorkspaceMountSeq((k) => k + 1);
+        return;
+      }
+      morphFromBarRef.current = {
+        width: finalWidth,
+        height: ULTRA_COMPACT_HEIGHT,
+      };
+      morphFromUltraRef.current = null;
+      ultraCompactRef.current = true;
+      setUltraCompact(true);
+      return;
+    }
     lastUltraWheelToggleRef.current = Date.now();
     morphFromBarRef.current = {
       width: finalWidth,
@@ -451,12 +497,28 @@ export const Lembo: React.FC<{
     };
     morphFromUltraRef.current = null;
     expectedUltraRef.current = true;
+    latestBackendUltraRef.current = true;
+    ultraCompactRef.current = true;
     setUltraCompact(true);
     invoke("set_ultra_compact_mode", { enabled: true }).catch(console.error);
   }, []);
 
   const handleFinishExpandToNormal = useCallback(
     (from: UltraMorphGeometry, pluginId?: PluginId, tab?: TelemetryTab) => {
+      const origin = expandOriginRef.current;
+      expandOriginRef.current = "user";
+      if (origin === "backend") {
+        if (latestBackendUltraRef.current === true) {
+          morphFromBarRef.current = null;
+          setUltraPillMountSeq((k) => k + 1);
+          return;
+        }
+        morphFromUltraRef.current = from;
+        morphFromBarRef.current = null;
+        ultraCompactRef.current = false;
+        setUltraCompact(false);
+        return;
+      }
       lastUltraWheelToggleRef.current = Date.now();
       morphFromUltraRef.current = from;
       morphFromBarRef.current = null;
@@ -465,6 +527,8 @@ export const Lembo: React.FC<{
         setPendingPluginAfterWake(pluginId);
       }
       expectedUltraRef.current = false;
+      latestBackendUltraRef.current = false;
+      ultraCompactRef.current = false;
       setUltraCompact(false);
       invoke("set_ultra_compact_mode", { enabled: false }).catch(console.error);
     },
@@ -483,6 +547,7 @@ export const Lembo: React.FC<{
   if (ultraCompact) {
     return (
       <UltraCompactPill
+        key={ultraPillMountSeq}
         effectiveTheme={resolvedTheme}
         appearancePrefs={appearancePrefs}
         compactPrefs={compactPrefs}
@@ -528,6 +593,7 @@ export const Lembo: React.FC<{
 
   return (
     <LemboActiveWorkspace
+      key={workspaceMountSeq}
       effectiveTheme={resolvedTheme}
       appearancePrefs={appearancePrefs}
       mediaPrefs={mediaPrefs}

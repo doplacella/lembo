@@ -388,16 +388,36 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     (p) => p.id === "clipboard" && p.enabled
   );
 
+  const dragOpenedClipboardRef = useRef<boolean>(false);
+
   const handleDropDragEnterBar = useCallback(() => {
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
-    if (dropShelfPrefs.autoOpenOnDrag && isClipboardEnabledRef.current) {
+    if (
+      dropShelfPrefs.autoOpenOnDrag &&
+      isClipboardEnabledRef.current &&
+      !pinnedPluginRef.current
+    ) {
+      dragOpenedClipboardRef.current = true;
       setHoveredPlugin("clipboard");
     }
   }, [dropShelfPrefs.autoOpenOnDrag]);
+  const handleDropDragLeaveBar = useCallback(() => {
+    if (!dragOpenedClipboardRef.current) return;
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      if (!dragOpenedClipboardRef.current) return;
+      dragOpenedClipboardRef.current = false;
+      setHoveredPlugin((prev) => (prev === "clipboard" ? null : prev));
+    }, 120);
+  }, []);
   const handleDropFilesDropped = useCallback(() => {
+    dragOpenedClipboardRef.current = false;
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -408,6 +428,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     }
   }, []);
   const handleFileToolsDropped = useCallback(() => {
+    dragOpenedClipboardRef.current = false;
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -432,6 +453,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     setClearOnExit: setDropShelfClearOnExit,
   } = useDropShelf({
     onDragEnterBar: handleDropDragEnterBar,
+    onDragLeaveBar: handleDropDragLeaveBar,
     onFilesDropped: handleDropFilesDropped,
   });
   const fileTools = useFileTools({
@@ -578,6 +600,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       enterMorphTimerRef.current = null;
     }
     setIsEnteringFromUltra(false);
+    dragOpenedClipboardRef.current = false;
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -2055,6 +2078,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     <div
       className="relative flex h-screen w-screen items-start justify-center pt-0 m-0"
       onClick={() => {
+        dragOpenedClipboardRef.current = false;
         suppressHoverUntilRef.current = 0;
         if (hoveredPlugin) setHoveredPlugin(null);
         if (pinnedPlugin) setPinnedPlugin(null);

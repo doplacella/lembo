@@ -696,6 +696,44 @@ unsafe fn schedule_deferred_frame_clear(hwnd: HWND) {
     let _ = SetTimer(hwnd.0, THEME_CLEAR_TIMER_ID, 50, std::ptr::null());
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct ActiveDragStatePayload {
+    active: bool,
+    target: &'static str,
+    woke_from_ultra: bool,
+}
+
+fn build_active_drag_state_payload(
+    inside_bar: bool,
+    woke_from_ultra: bool,
+    is_paused: bool,
+    active_target: u8,
+) -> ActiveDragStatePayload {
+    let effective_target = resolve_effective_drop_target(woke_from_ultra, is_paused, active_target);
+    let target = match effective_target {
+        DROP_TARGET_FILETOOLS => "filetools",
+        DROP_TARGET_MEDIA => "media",
+        _ => "dropshelf",
+    };
+    ActiveDragStatePayload {
+        active: inside_bar,
+        target,
+        woke_from_ultra,
+    }
+}
+
+#[tauri::command]
+fn get_active_drag_state() -> ActiveDragStatePayload {
+    let session = lock_drag_session();
+    build_active_drag_state_payload(
+        session.inside_bar,
+        session.woke_from_ultra,
+        is_widgets_paused(),
+        ACTIVE_DROP_TARGET.load(Ordering::SeqCst),
+    )
+}
+
 #[tauri::command]
 fn set_active_drop_target(target: String) {
     let code = match target.as_str() {
@@ -1660,6 +1698,7 @@ pub fn run() {
             get_lan_share_status,
             start_lan_share_session,
             stop_lan_share_session,
+            get_active_drag_state,
             set_active_drop_target,
             set_ultra_compact_live_pills,
             pick_files_for_tool,
@@ -2171,5 +2210,38 @@ mod tests {
         cancel_pending_restore(&mut session);
         assert!(!session.restore_pending);
         assert_eq!(begin_restore_schedule(&mut session), Some(3));
+    }
+
+    #[test]
+    fn builds_active_drag_state_payload_forcing_dropshelf_after_ultra_wake() {
+        use super::{
+            build_active_drag_state_payload, ActiveDragStatePayload, DROP_TARGET_DROPSHELF,
+            DROP_TARGET_FILETOOLS, DROP_TARGET_MEDIA,
+        };
+
+        assert_eq!(
+            build_active_drag_state_payload(true, true, false, DROP_TARGET_FILETOOLS),
+            ActiveDragStatePayload {
+                active: true,
+                target: "dropshelf",
+                woke_from_ultra: true,
+            }
+        );
+        assert_eq!(
+            build_active_drag_state_payload(true, false, false, DROP_TARGET_MEDIA),
+            ActiveDragStatePayload {
+                active: true,
+                target: "media",
+                woke_from_ultra: false,
+            }
+        );
+        assert_eq!(
+            build_active_drag_state_payload(false, false, false, DROP_TARGET_DROPSHELF),
+            ActiveDragStatePayload {
+                active: false,
+                target: "dropshelf",
+                woke_from_ultra: false,
+            }
+        );
     }
 }

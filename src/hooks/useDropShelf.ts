@@ -3,6 +3,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { DropShelfStatePayload } from "../types/plugins";
 
+interface ActiveDragStatePayload {
+  active: boolean;
+  target: string;
+  wokeFromUltra: boolean;
+}
+
 const EMPTY_SHELF: DropShelfStatePayload = {
   items: [],
   totalSizeBytes: 0,
@@ -11,6 +17,7 @@ const EMPTY_SHELF: DropShelfStatePayload = {
 
 export function useDropShelf(options?: {
   onDragEnterBar?: () => void;
+  onDragLeaveBar?: () => void;
   onFilesDropped?: () => void;
 }) {
   const [shelf, setShelf] = useState<DropShelfStatePayload>(EMPTY_SHELF);
@@ -36,6 +43,7 @@ export function useDropShelf(options?: {
 
   useEffect(() => {
     let cancelled = false;
+    let receivedLiveDragEvent = false;
     const unlisteners: Array<() => void> = [];
 
     const register = async () => {
@@ -50,10 +58,13 @@ export function useDropShelf(options?: {
 
       const u2 = await listen<boolean>("dropshelf:drag-over", (event) => {
         if (cancelled) return;
+        receivedLiveDragEvent = true;
         const over = Boolean(event.payload);
         setIsDragOverBar(over);
         if (over) {
           optionsRef.current?.onDragEnterBar?.();
+        } else {
+          optionsRef.current?.onDragLeaveBar?.();
         }
       });
       if (cancelled) {
@@ -64,6 +75,8 @@ export function useDropShelf(options?: {
 
       const u3 = await listen("dropshelf:open", () => {
         if (cancelled) return;
+        receivedLiveDragEvent = true;
+        setIsDragOverBar(false);
         optionsRef.current?.onFilesDropped?.();
         showTempFeedback("File aggiunti alla mensola");
       });
@@ -72,6 +85,24 @@ export function useDropShelf(options?: {
         return;
       }
       unlisteners.push(u3);
+
+      // Recupera un eventuale drag già attivo al mount (es. risveglio da Ultra-compatta)
+      try {
+        const dragState = await invoke<ActiveDragStatePayload>(
+          "get_active_drag_state"
+        );
+        if (
+          !cancelled &&
+          !receivedLiveDragEvent &&
+          dragState.active &&
+          dragState.target === "dropshelf"
+        ) {
+          setIsDragOverBar(true);
+          optionsRef.current?.onDragEnterBar?.();
+        }
+      } catch {
+        // Fallback silenzioso
+      }
     };
 
     invoke<DropShelfStatePayload>("get_drop_shelf_state")
