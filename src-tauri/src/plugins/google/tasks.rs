@@ -285,7 +285,12 @@ pub(super) async fn create_google_task(
     {
         body["notes"] = serde_json::Value::String(notes);
     }
-    if let Some(due_raw) = input.due_iso.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(due_raw) = input
+        .due_iso
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         body["due"] = serde_json::Value::String(format_due_rfc3339(due_raw)?);
     }
 
@@ -317,8 +322,8 @@ pub(super) async fn create_google_task(
             .map(|l| l.title.clone())
             .unwrap_or_else(|| "Tasks".to_string())
     };
-    let created_item = raw_to_task_item(created_raw, &list_id, &list_title).unwrap_or_else(|| 
-        GoogleTaskItem {
+    let created_item =
+        raw_to_task_item(created_raw, &list_id, &list_title).unwrap_or_else(|| GoogleTaskItem {
             id: String::new(),
             task_list_id: list_id,
             task_list_title: list_title,
@@ -328,8 +333,7 @@ pub(super) async fn create_google_task(
             completed: false,
             updated: None,
             web_view_link: None,
-        },
-    );
+        });
 
     if !created_item.id.is_empty() {
         let ws_snap = {
