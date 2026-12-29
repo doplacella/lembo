@@ -219,10 +219,70 @@ const DROP_TARGET_DROPSHELF: u8 = 0;
 const DROP_TARGET_FILETOOLS: u8 = 1;
 const DROP_TARGET_MEDIA: u8 = 2;
 static ACTIVE_DROP_TARGET: AtomicU8 = AtomicU8::new(DROP_TARGET_DROPSHELF);
-static DRAG_INSIDE_BAR: AtomicBool = AtomicBool::new(false);
-static DRAG_FORCE_DROPSHELF: AtomicBool = AtomicBool::new(false);
-static DRAG_ULTRA_WAKE_MS: AtomicU64 = AtomicU64::new(0);
+#[derive(Debug, Clone, Copy)]
+struct DragSessionState {
+    inside_bar: bool,
+    woke_from_ultra: bool,
+    wake_ms: u64,
+    restore_gen: u64,
+    restore_pending: bool,
+}
+
+static DRAG_SESSION: Mutex<DragSessionState> = Mutex::new(DragSessionState {
+    inside_bar: false,
+    woke_from_ultra: false,
+    wake_ms: 0,
+    restore_gen: 0,
+    restore_pending: false,
+});
 const ULTRA_DROP_OPEN_DELAY_MS: u64 = 260;
+const ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS: u64 = 220;
+
+fn lock_drag_session() -> std::sync::MutexGuard<'static, DragSessionState> {
+    DRAG_SESSION
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn cancel_pending_restore(session: &mut DragSessionState) {
+    if session.restore_pending {
+        session.restore_pending = false;
+        session.restore_gen = session.restore_gen.wrapping_add(1);
+    }
+}
+
+fn begin_restore_schedule(session: &mut DragSessionState) -> Option<u64> {
+    if session.inside_bar || !session.woke_from_ultra || session.restore_pending {
+        return None;
+    }
+    session.restore_gen = session.restore_gen.wrapping_add(1);
+    session.restore_pending = true;
+    Some(session.restore_gen)
+}
+
+fn reset_drag_ultra_restore_state() {
+    let mut session = lock_drag_session();
+    cancel_pending_restore(&mut session);
+    session.woke_from_ultra = false;
+    session.wake_ms = 0;
+}
+
+fn should_restore_ultra_after_drag_exit(
+    inside_bar: bool,
+    woke_from_ultra: bool,
+    is_paused: bool,
+) -> bool {
+    !inside_bar && woke_from_ultra && !is_paused
+}
+
+fn should_restore_ultra_on_drop(
+    inside_bar: bool,
+    paths_empty: bool,
+    woke_from_ultra: bool,
+    is_paused: bool,
+) -> bool {
+    (!inside_bar || paths_empty) && woke_from_ultra && !is_paused
+}
 
 fn now_epoch_ms() -> u64 {
     SystemTime::now()
@@ -270,9 +330,39 @@ fn is_drag_position_inside(position: PhysicalPosition<f64>, state: &AppState) ->
     is_point_in_drag_hit_box(position.x / scale, position.y / scale, rect)
 }
 
-fn emit_dropshelf_open_respecting_wake(app: &AppHandle, woke_from_ultra: bool) {
+fn schedule_drag_ultra_restore(app: &AppHandle, my_gen: u64) {
+    let app_clone = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS));
+        let app_for_main = app_clone.clone();
+        let _ = app_clone.run_on_main_thread(move || {
+            let should_restore = {
+                let mut session = lock_drag_session();
+                if session.restore_pending && session.restore_gen == my_gen {
+                    session.restore_pending = false;
+                    let can_restore = should_restore_ultra_after_drag_exit(
+                        session.inside_bar,
+                        session.woke_from_ultra,
+                        is_widgets_paused(),
+                    );
+                    if !session.inside_bar {
+                        session.woke_from_ultra = false;
+                        session.wake_ms = 0;
+                    }
+                    can_restore
+                } else {
+                    false
+                }
+            };
+            if should_restore {
+                apply_widgets_paused_state(&app_for_main, true);
+            }
+        });
+    });
+}
+
+fn emit_dropshelf_open_respecting_wake(app: &AppHandle, woke_from_ultra: bool, woke_at: u64) {
     if woke_from_ultra {
-        let woke_at = DRAG_ULTRA_WAKE_MS.swap(0, Ordering::SeqCst);
         let elapsed = if woke_at > 0 {
             now_epoch_ms().saturating_sub(woke_at)
         } else {
@@ -578,7 +668,7 @@ pub fn is_widgets_paused() -> bool {
     WIDGETS_PAUSED.load(Ordering::SeqCst)
 }
 
-pub fn set_widgets_paused_state(app: &AppHandle, enabled: bool) {
+fn apply_widgets_paused_state(app: &AppHandle, enabled: bool) {
     WIDGETS_PAUSED.store(enabled, Ordering::SeqCst);
     let _ = app.emit("system:ultra-compact", enabled);
     if let Some(state) = app.try_state::<AppState>() {
@@ -586,6 +676,11 @@ pub fn set_widgets_paused_state(app: &AppHandle, enabled: bool) {
             let _ = app.emit("system:settings", &payload);
         }
     }
+}
+
+pub fn set_widgets_paused_state(app: &AppHandle, enabled: bool) {
+    reset_drag_ultra_restore_state();
+    apply_widgets_paused_state(app, enabled);
 }
 
 unsafe extern "system" fn top_dock_wndproc(
@@ -1129,6 +1224,7 @@ fn set_ultra_compact_mode(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<SystemSettingsPayload, String> {
+    reset_drag_ultra_restore_state();
     WIDGETS_PAUSED.store(enabled, Ordering::SeqCst);
     let _ = app.emit("system:ultra-compact", enabled);
     let payload = get_system_settings(app.clone(), state)?;
@@ -1683,24 +1779,37 @@ pub fn run() {
                     DragDropEvent::Enter { position, .. } => {
                         let inside = is_drag_position_inside(*position, &state);
                         if !inside {
-                            DRAG_INSIDE_BAR.store(false, Ordering::SeqCst);
-                            DRAG_FORCE_DROPSHELF.store(false, Ordering::SeqCst);
-                            DRAG_ULTRA_WAKE_MS.store(0, Ordering::SeqCst);
+                            let restore_gen = {
+                                let mut session = lock_drag_session();
+                                session.inside_bar = false;
+                                begin_restore_schedule(&mut session)
+                            };
                             emit_all_drag_over_false(app);
+                            if let Some(my_gen) = restore_gen {
+                                schedule_drag_ultra_restore(app, my_gen);
+                            }
                         } else {
                             let was_paused = is_widgets_paused();
-                            DRAG_INSIDE_BAR.store(true, Ordering::SeqCst);
+                            let woke_from_ultra = {
+                                let mut session = lock_drag_session();
+                                let preserve_wake = session.restore_pending;
+                                cancel_pending_restore(&mut session);
+                                session.inside_bar = true;
+                                if was_paused {
+                                    session.woke_from_ultra = true;
+                                    session.wake_ms = now_epoch_ms();
+                                } else if !preserve_wake {
+                                    session.woke_from_ultra = false;
+                                    session.wake_ms = 0;
+                                }
+                                session.woke_from_ultra
+                            };
                             if was_paused {
-                                DRAG_FORCE_DROPSHELF.store(true, Ordering::SeqCst);
-                                DRAG_ULTRA_WAKE_MS.store(now_epoch_ms(), Ordering::SeqCst);
                                 ACTIVE_DROP_TARGET.store(DROP_TARGET_DROPSHELF, Ordering::SeqCst);
-                                set_widgets_paused_state(app, false);
-                            } else {
-                                DRAG_FORCE_DROPSHELF.store(false, Ordering::SeqCst);
-                                DRAG_ULTRA_WAKE_MS.store(0, Ordering::SeqCst);
+                                apply_widgets_paused_state(app, false);
                             }
                             let drop_target = resolve_effective_drop_target(
-                                DRAG_FORCE_DROPSHELF.load(Ordering::SeqCst),
+                                woke_from_ultra,
                                 false,
                                 ACTIVE_DROP_TARGET.load(Ordering::SeqCst),
                             );
@@ -1709,44 +1818,84 @@ pub fn run() {
                     }
                     DragDropEvent::Over { position } => {
                         let inside = is_drag_position_inside(*position, &state);
-                        let was_inside = DRAG_INSIDE_BAR.swap(inside, Ordering::SeqCst);
+                        let (was_inside, woke_from_ultra, restore_gen) = {
+                            let mut session = lock_drag_session();
+                            let prev_inside = session.inside_bar;
+                            session.inside_bar = inside;
+                            if inside {
+                                cancel_pending_restore(&mut session);
+                                (prev_inside, session.woke_from_ultra, None)
+                            } else {
+                                let next_gen = begin_restore_schedule(&mut session);
+                                (prev_inside, session.woke_from_ultra, next_gen)
+                            }
+                        };
                         if inside && !was_inside {
-                            if is_widgets_paused() {
-                                DRAG_FORCE_DROPSHELF.store(true, Ordering::SeqCst);
-                                DRAG_ULTRA_WAKE_MS.store(now_epoch_ms(), Ordering::SeqCst);
+                            let was_paused = is_widgets_paused();
+                            let effective_wake = if was_paused {
+                                let mut session = lock_drag_session();
+                                session.woke_from_ultra = true;
+                                session.wake_ms = now_epoch_ms();
+                                true
+                            } else {
+                                woke_from_ultra
+                            };
+                            if was_paused {
                                 ACTIVE_DROP_TARGET.store(DROP_TARGET_DROPSHELF, Ordering::SeqCst);
-                                set_widgets_paused_state(app, false);
+                                apply_widgets_paused_state(app, false);
                             }
                             let drop_target = resolve_effective_drop_target(
-                                DRAG_FORCE_DROPSHELF.load(Ordering::SeqCst),
+                                effective_wake,
                                 false,
                                 ACTIVE_DROP_TARGET.load(Ordering::SeqCst),
                             );
                             emit_drag_over_for_target(app, drop_target);
-                        } else if !inside && was_inside {
-                            emit_all_drag_over_false(app);
+                        } else if !inside {
+                            if was_inside {
+                                emit_all_drag_over_false(app);
+                            }
+                            if let Some(my_gen) = restore_gen {
+                                schedule_drag_ultra_restore(app, my_gen);
+                            }
                         }
                     }
                     DragDropEvent::Drop { paths, position } => {
                         let inside = is_drag_position_inside(*position, &state);
                         let was_paused = is_widgets_paused();
-                        let force_dropshelf = DRAG_FORCE_DROPSHELF.swap(false, Ordering::SeqCst);
-                        DRAG_INSIDE_BAR.store(false, Ordering::SeqCst);
+                        let (prev_woke, prev_wake_ms) = {
+                            let mut session = lock_drag_session();
+                            let prev = (session.woke_from_ultra, session.wake_ms);
+                            cancel_pending_restore(&mut session);
+                            session.inside_bar = false;
+                            session.woke_from_ultra = false;
+                            session.wake_ms = 0;
+                            prev
+                        };
                         emit_all_drag_over_false(app);
                         if !inside || paths.is_empty() {
-                            DRAG_ULTRA_WAKE_MS.store(0, Ordering::SeqCst);
+                            if should_restore_ultra_on_drop(
+                                inside,
+                                paths.is_empty(),
+                                prev_woke,
+                                was_paused,
+                            ) {
+                                apply_widgets_paused_state(app, true);
+                            }
                         } else {
-                            let woke_from_ultra = force_dropshelf || was_paused;
+                            let woke_from_ultra = prev_woke || was_paused;
                             let drop_target = resolve_effective_drop_target(
-                                force_dropshelf,
+                                prev_woke,
                                 was_paused,
                                 ACTIVE_DROP_TARGET.load(Ordering::SeqCst),
                             );
-                            if was_paused {
-                                DRAG_ULTRA_WAKE_MS.store(now_epoch_ms(), Ordering::SeqCst);
+                            let wake_ms = if was_paused {
+                                let now = now_epoch_ms();
                                 ACTIVE_DROP_TARGET.store(DROP_TARGET_DROPSHELF, Ordering::SeqCst);
-                                set_widgets_paused_state(app, false);
-                            }
+                                apply_widgets_paused_state(app, false);
+                                now
+                            } else {
+                                prev_wake_ms
+                            };
                             match drop_target {
                                 DROP_TARGET_FILETOOLS => {
                                     let str_paths: Vec<String> = paths
@@ -1768,16 +1917,25 @@ pub fn run() {
                                 }
                                 _ => {
                                     let _ = append_paths_internal(app, paths);
-                                    emit_dropshelf_open_respecting_wake(app, woke_from_ultra);
+                                    emit_dropshelf_open_respecting_wake(
+                                        app,
+                                        woke_from_ultra,
+                                        wake_ms,
+                                    );
                                 }
                             }
                         }
                     }
                     DragDropEvent::Leave => {
-                        DRAG_INSIDE_BAR.store(false, Ordering::SeqCst);
-                        DRAG_FORCE_DROPSHELF.store(false, Ordering::SeqCst);
-                        DRAG_ULTRA_WAKE_MS.store(0, Ordering::SeqCst);
+                        let restore_gen = {
+                            let mut session = lock_drag_session();
+                            session.inside_bar = false;
+                            begin_restore_schedule(&mut session)
+                        };
                         emit_all_drag_over_false(app);
+                        if let Some(my_gen) = restore_gen {
+                            schedule_drag_ultra_restore(app, my_gen);
+                        }
                     }
                     _ => {}
                 }
@@ -1891,5 +2049,38 @@ mod tests {
             resolve_effective_drop_target(false, false, DROP_TARGET_DROPSHELF),
             DROP_TARGET_DROPSHELF
         );
+    }
+
+    #[test]
+    fn restores_ultra_compact_after_drag_exit_or_cancelled_drop() {
+        use super::{
+            begin_restore_schedule, cancel_pending_restore, should_restore_ultra_after_drag_exit,
+            should_restore_ultra_on_drop, DragSessionState,
+        };
+
+        assert!(should_restore_ultra_after_drag_exit(false, true, false));
+        assert!(!should_restore_ultra_after_drag_exit(true, true, false));
+        assert!(!should_restore_ultra_after_drag_exit(false, false, false));
+        assert!(!should_restore_ultra_after_drag_exit(false, true, true));
+
+        assert!(should_restore_ultra_on_drop(false, false, true, false));
+        assert!(should_restore_ultra_on_drop(true, true, true, false));
+        assert!(!should_restore_ultra_on_drop(true, false, true, false));
+        assert!(!should_restore_ultra_on_drop(false, false, false, false));
+        assert!(!should_restore_ultra_on_drop(false, false, true, true));
+
+        let mut session = DragSessionState {
+            inside_bar: false,
+            woke_from_ultra: true,
+            wake_ms: 100,
+            restore_gen: 0,
+            restore_pending: false,
+        };
+        let first_gen = begin_restore_schedule(&mut session);
+        assert_eq!(first_gen, Some(1));
+        assert_eq!(begin_restore_schedule(&mut session), None);
+        cancel_pending_restore(&mut session);
+        assert!(!session.restore_pending);
+        assert_eq!(begin_restore_schedule(&mut session), Some(3));
     }
 }
