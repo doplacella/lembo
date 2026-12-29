@@ -413,7 +413,14 @@ fn rescan_downloads(
         let mut tracker = tracker_arc
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        tracker.update_from_snapshot(&dir_str, &temps, &finals, now_ms, now_unix, emit_completions)
+        tracker.update_from_snapshot(
+            &dir_str,
+            &temps,
+            &finals,
+            now_ms,
+            now_unix,
+            emit_completions,
+        )
     };
 
     let changed = {
@@ -453,8 +460,8 @@ mod win {
         FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FILE_NOTIFY_CHANGE_SIZE,
         FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
     };
-    use windows::Win32::System::IO::{CancelIo, GetOverlappedResult, OVERLAPPED};
     use windows::Win32::System::Threading::{CreateEventW, ResetEvent, WaitForSingleObject};
+    use windows::Win32::System::IO::{CancelIo, GetOverlappedResult, OVERLAPPED};
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
@@ -493,9 +500,8 @@ mod win {
 
     pub fn resolve_downloads_folder() -> PathBuf {
         let mut raw_ptr: *mut u16 = ptr::null_mut();
-        let hr = unsafe {
-            SHGetKnownFolderPath(&FOLDERID_DOWNLOADS, 0, ptr::null_mut(), &mut raw_ptr)
-        };
+        let hr =
+            unsafe { SHGetKnownFolderPath(&FOLDERID_DOWNLOADS, 0, ptr::null_mut(), &mut raw_ptr) };
         if !raw_ptr.is_null() {
             let candidate = if hr == 0 {
                 let mut len = 0usize;
@@ -959,7 +965,10 @@ mod tests {
     fn validates_paths_stay_inside_downloads_dir() {
         let base = Path::new("dir/Downloads");
         assert!(is_path_inside_dir(Path::new("dir/Downloads/app.exe"), base));
-        assert!(!is_path_inside_dir(Path::new("dir/Downloads/../Windows/cmd.exe"), base));
+        assert!(!is_path_inside_dir(
+            Path::new("dir/Downloads/../Windows/cmd.exe"),
+            base
+        ));
         assert!(!is_path_inside_dir(Path::new("other/app.exe"), base));
     }
 }
