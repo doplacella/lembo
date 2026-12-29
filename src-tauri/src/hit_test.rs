@@ -186,7 +186,11 @@ fn evaluate_cursor_hit(
         is_point_in_drag_hit_box(rel_x, rel_y, rect)
     } else {
         let (pad_x, pad_y, top_pad) = if is_left_button_down {
-            (INTERNAL_HOLD_PAD_X, INTERNAL_HOLD_PAD_Y, INTERNAL_HOLD_TOP_PAD)
+            (
+                INTERNAL_HOLD_PAD_X,
+                INTERNAL_HOLD_PAD_Y,
+                INTERNAL_HOLD_TOP_PAD,
+            )
         } else {
             (HOVER_HIT_PAD_X, HOVER_HIT_PAD_Y, HOVER_HIT_TOP_PAD)
         };
