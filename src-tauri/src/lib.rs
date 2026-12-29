@@ -33,6 +33,7 @@ use plugins::clipboard::{
     paste_clipboard_item, set_clipboard_max_items, set_clipboard_save_images,
     set_clipboard_tracking, toggle_pin_clipboard_item,
 };
+use plugins::color_picker::{cancel_active_color_picker, copy_color_text, pick_screen_color};
 use plugins::dropshelf::{
     add_files_to_drop_shelf, append_paths_internal, clear_drop_shelf, clear_dropshelf_on_exit,
     copy_drop_shelf_to_clipboard, get_drop_shelf_state, init_dropshelf, open_drop_shelf_item,
@@ -1504,6 +1505,7 @@ fn update_interactive_bounds(rect: LogicalRect, state: State<'_, AppState>) {
 
 pub fn exit_application(app: &AppHandle) {
     LOCK_ACTIVE.store(false, Ordering::SeqCst);
+    cancel_active_color_picker();
     shutdown_notch_backdrop();
     app.exit(0);
 }
@@ -1721,6 +1723,8 @@ pub fn run() {
             set_screenshot_detailed_active,
             delete_screenshot_file,
             copy_screenshot_to_clipboard,
+            pick_screen_color,
+            copy_color_text,
             get_clipboard_state,
             paste_clipboard_item,
             toggle_pin_clipboard_item,
@@ -2076,6 +2080,7 @@ pub fn run() {
     app.run(|app_handle, event| {
         if let RunEvent::Exit = event {
             LOCK_ACTIVE.store(false, Ordering::SeqCst);
+            cancel_active_color_picker();
             shutdown_notch_backdrop();
             clear_dropshelf_on_exit(app_handle);
             shutdown_lan_share_on_exit(app_handle);

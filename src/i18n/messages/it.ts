@@ -1501,6 +1501,23 @@ export const IT_MESSAGES = {
   "webradio.listenLegacy": "Ascolta {name} · Playlist legacy (.pls/.asx)",
   "webradio.liveLabel": "In diretta",
   "webradio.liveTitle": "{name} · {info} (clicca per fermare)",
+  "colorPicker.clearRecent": "Svuota colori recenti",
+  "colorPicker.copiedValue": "Copiato: {value}",
+  "colorPicker.copyFormatTitle": "Copia {value}",
+  "colorPicker.errorGeneric": "Impossibile prelevare il colore.",
+  "colorPicker.eyedropper": "Contagocce",
+  "colorPicker.eyedropperTitle": "Preleva un pixel con lente 11×11 (Clic conferma · Esc annulla)",
+  "colorPicker.hexInputAria": "Codice colore esadecimale",
+  "colorPicker.hexInvalid": "Inserisci un HEX valido (es. #0EA5E9)",
+  "colorPicker.pickedAndCopied": "Prelevato e copiato: {value}",
+  "colorPicker.picking": "Seleziona sullo schermo…",
+  "colorPicker.previewCopyTitle": "Copia {hex}",
+  "colorPicker.recent": "Recenti",
+  "colorPicker.recentEmpty": "Usa il contagocce per salvare colori.",
+  "colorPicker.swatchTitle": "{hex} · Clic seleziona · Tasto destro rimuove",
+  "colorPicker.wcagLarge": "AA gr.",
+  "colorPicker.wcagLow": "Basso",
+  "colorPicker.wcagTitle": "Contrasto WCAG su bianco ({white}:1) e nero ({black}:1)",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

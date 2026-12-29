@@ -1,6 +1,7 @@
 pub mod battery;
 pub mod bt_battery;
 pub mod clipboard;
+pub mod color_picker;
 pub mod dropshelf;
 pub mod filetools;
 pub mod google;
