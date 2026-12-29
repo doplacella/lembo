@@ -16,8 +16,8 @@ use acrylic::{
 use autostart::{is_autostart_enabled, set_autostart_enabled};
 use drag_out::start_native_file_drag;
 use hit_test::{
-    set_hide_in_fullscreen, spawn_cursor_hit_tester, LogicalRect, SharedHitBox,
-    SharedWindowTransform, WindowTransform,
+    is_point_in_drag_hit_box, set_hide_in_fullscreen, spawn_cursor_hit_tester, LogicalRect,
+    SharedHitBox, SharedWindowTransform, WindowTransform,
 };
 use hotkeys::{
     get_hotkey_bindings, is_hotkeys_enabled, set_hotkey_bindings, set_hotkeys_enabled,
@@ -131,6 +131,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{
     AppHandle, DragDropEvent, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, RunEvent,
     State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
@@ -218,6 +219,77 @@ const DROP_TARGET_DROPSHELF: u8 = 0;
 const DROP_TARGET_FILETOOLS: u8 = 1;
 const DROP_TARGET_MEDIA: u8 = 2;
 static ACTIVE_DROP_TARGET: AtomicU8 = AtomicU8::new(DROP_TARGET_DROPSHELF);
+static DRAG_INSIDE_BAR: AtomicBool = AtomicBool::new(false);
+static DRAG_FORCE_DROPSHELF: AtomicBool = AtomicBool::new(false);
+static DRAG_ULTRA_WAKE_MS: AtomicU64 = AtomicU64::new(0);
+const ULTRA_DROP_OPEN_DELAY_MS: u64 = 260;
+
+fn now_epoch_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0)
+}
+
+fn resolve_effective_drop_target(force_dropshelf: bool, is_paused: bool, active_target: u8) -> u8 {
+    if force_dropshelf || is_paused {
+        DROP_TARGET_DROPSHELF
+    } else {
+        active_target
+    }
+}
+
+fn emit_all_drag_over_false(app: &AppHandle) {
+    let _ = app.emit("filetools:drag-over", false);
+    let _ = app.emit("dropshelf:drag-over", false);
+    let _ = app.emit("localmedia:drag-over", false);
+}
+
+fn emit_drag_over_for_target(app: &AppHandle, target: u8) {
+    match target {
+        DROP_TARGET_FILETOOLS => {
+            let _ = app.emit("filetools:drag-over", true);
+        }
+        DROP_TARGET_MEDIA => {
+            let _ = app.emit("localmedia:drag-over", true);
+        }
+        _ => {
+            let _ = app.emit("dropshelf:drag-over", true);
+        }
+    }
+}
+
+fn is_drag_position_inside(position: PhysicalPosition<f64>, state: &AppState) -> bool {
+    let rect = *state.hit_box.lock().unwrap();
+    let tf = *state.transform.lock().unwrap();
+    let scale = if tf.scale_factor.is_finite() && tf.scale_factor > 0.0 {
+        tf.scale_factor
+    } else {
+        1.0
+    };
+    is_point_in_drag_hit_box(position.x / scale, position.y / scale, rect)
+}
+
+fn emit_dropshelf_open_respecting_wake(app: &AppHandle, woke_from_ultra: bool) {
+    if woke_from_ultra {
+        let woke_at = DRAG_ULTRA_WAKE_MS.swap(0, Ordering::SeqCst);
+        let elapsed = if woke_at > 0 {
+            now_epoch_ms().saturating_sub(woke_at)
+        } else {
+            0
+        };
+        if elapsed < ULTRA_DROP_OPEN_DELAY_MS {
+            let wait_ms = ULTRA_DROP_OPEN_DELAY_MS - elapsed;
+            let app_clone = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(wait_ms));
+                let _ = app_clone.emit("dropshelf:open", ());
+            });
+            return;
+        }
+    }
+    let _ = app.emit("dropshelf:open", ());
+}
 static ALLOW_UNCLIP_CLEAR: AtomicBool = AtomicBool::new(false);
 static IN_FRAME_GUARD: AtomicBool = AtomicBool::new(false);
 static CLEAR_RETRY_REMAINING: AtomicI32 = AtomicI32::new(0);
@@ -1278,6 +1350,7 @@ pub fn run() {
         y: 0.0,
         width: 460.0,
         height: 36.0,
+        ear_width: 0.0,
     }));
 
     let initial_transform: SharedWindowTransform = Arc::new(Mutex::new(WindowTransform {
@@ -1603,30 +1676,77 @@ pub fn run() {
             }
             WindowEvent::DragDrop(drag_event) if window.label() == "main" => {
                 let app = window.app_handle();
-                let drop_target = ACTIVE_DROP_TARGET.load(Ordering::SeqCst);
+                let Some(state) = app.try_state::<AppState>() else {
+                    return;
+                };
                 match drag_event {
-                    DragDropEvent::Enter { .. } => {
-                        if is_widgets_paused() {
-                            set_widgets_paused_state(app, false);
-                        }
-                        match drop_target {
-                            DROP_TARGET_FILETOOLS => {
-                                let _ = app.emit("filetools:drag-over", true);
+                    DragDropEvent::Enter { position, .. } => {
+                        let inside = is_drag_position_inside(*position, &state);
+                        if !inside {
+                            DRAG_INSIDE_BAR.store(false, Ordering::SeqCst);
+                            DRAG_FORCE_DROPSHELF.store(false, Ordering::SeqCst);
+                            DRAG_ULTRA_WAKE_MS.store(0, Ordering::SeqCst);
+                            emit_all_drag_over_false(app);
+                        } else {
+                            let was_paused = is_widgets_paused();
+                            DRAG_INSIDE_BAR.store(true, Ordering::SeqCst);
+                            if was_paused {
+                                DRAG_FORCE_DROPSHELF.store(true, Ordering::SeqCst);
+                                DRAG_ULTRA_WAKE_MS.store(now_epoch_ms(), Ordering::SeqCst);
+                                ACTIVE_DROP_TARGET.store(DROP_TARGET_DROPSHELF, Ordering::SeqCst);
+                                set_widgets_paused_state(app, false);
+                            } else {
+                                DRAG_FORCE_DROPSHELF.store(false, Ordering::SeqCst);
+                                DRAG_ULTRA_WAKE_MS.store(0, Ordering::SeqCst);
                             }
-                            DROP_TARGET_MEDIA => {
-                                let _ = app.emit("localmedia:drag-over", true);
-                            }
-                            _ => {
-                                let _ = app.emit("dropshelf:drag-over", true);
-                            }
+                            let drop_target = resolve_effective_drop_target(
+                                DRAG_FORCE_DROPSHELF.load(Ordering::SeqCst),
+                                false,
+                                ACTIVE_DROP_TARGET.load(Ordering::SeqCst),
+                            );
+                            emit_drag_over_for_target(app, drop_target);
                         }
                     }
-                    DragDropEvent::Over { .. } => {}
-                    DragDropEvent::Drop { paths, .. } => {
-                        let _ = app.emit("filetools:drag-over", false);
-                        let _ = app.emit("dropshelf:drag-over", false);
-                        let _ = app.emit("localmedia:drag-over", false);
-                        if !paths.is_empty() {
+                    DragDropEvent::Over { position } => {
+                        let inside = is_drag_position_inside(*position, &state);
+                        let was_inside = DRAG_INSIDE_BAR.swap(inside, Ordering::SeqCst);
+                        if inside && !was_inside {
+                            if is_widgets_paused() {
+                                DRAG_FORCE_DROPSHELF.store(true, Ordering::SeqCst);
+                                DRAG_ULTRA_WAKE_MS.store(now_epoch_ms(), Ordering::SeqCst);
+                                ACTIVE_DROP_TARGET.store(DROP_TARGET_DROPSHELF, Ordering::SeqCst);
+                                set_widgets_paused_state(app, false);
+                            }
+                            let drop_target = resolve_effective_drop_target(
+                                DRAG_FORCE_DROPSHELF.load(Ordering::SeqCst),
+                                false,
+                                ACTIVE_DROP_TARGET.load(Ordering::SeqCst),
+                            );
+                            emit_drag_over_for_target(app, drop_target);
+                        } else if !inside && was_inside {
+                            emit_all_drag_over_false(app);
+                        }
+                    }
+                    DragDropEvent::Drop { paths, position } => {
+                        let inside = is_drag_position_inside(*position, &state);
+                        let was_paused = is_widgets_paused();
+                        let force_dropshelf = DRAG_FORCE_DROPSHELF.swap(false, Ordering::SeqCst);
+                        DRAG_INSIDE_BAR.store(false, Ordering::SeqCst);
+                        emit_all_drag_over_false(app);
+                        if !inside || paths.is_empty() {
+                            DRAG_ULTRA_WAKE_MS.store(0, Ordering::SeqCst);
+                        } else {
+                            let woke_from_ultra = force_dropshelf || was_paused;
+                            let drop_target = resolve_effective_drop_target(
+                                force_dropshelf,
+                                was_paused,
+                                ACTIVE_DROP_TARGET.load(Ordering::SeqCst),
+                            );
+                            if was_paused {
+                                DRAG_ULTRA_WAKE_MS.store(now_epoch_ms(), Ordering::SeqCst);
+                                ACTIVE_DROP_TARGET.store(DROP_TARGET_DROPSHELF, Ordering::SeqCst);
+                                set_widgets_paused_state(app, false);
+                            }
                             match drop_target {
                                 DROP_TARGET_FILETOOLS => {
                                     let str_paths: Vec<String> = paths
@@ -1648,15 +1768,16 @@ pub fn run() {
                                 }
                                 _ => {
                                     let _ = append_paths_internal(app, paths);
-                                    let _ = app.emit("dropshelf:open", ());
+                                    emit_dropshelf_open_respecting_wake(app, woke_from_ultra);
                                 }
                             }
                         }
                     }
                     DragDropEvent::Leave => {
-                        let _ = app.emit("filetools:drag-over", false);
-                        let _ = app.emit("dropshelf:drag-over", false);
-                        let _ = app.emit("localmedia:drag-over", false);
+                        DRAG_INSIDE_BAR.store(false, Ordering::SeqCst);
+                        DRAG_FORCE_DROPSHELF.store(false, Ordering::SeqCst);
+                        DRAG_ULTRA_WAKE_MS.store(0, Ordering::SeqCst);
+                        emit_all_drag_over_false(app);
                     }
                     _ => {}
                 }
@@ -1741,5 +1862,34 @@ mod tests {
         assert!(!is_theme_or_frame_refresh_msg(0x000F));
         assert!(!is_theme_or_frame_refresh_msg(0x0084));
         assert!(!is_theme_or_frame_refresh_msg(0x0113));
+    }
+
+    #[test]
+    fn routes_ultra_compact_drops_to_dropshelf_even_with_stale_target() {
+        use super::{
+            resolve_effective_drop_target, DROP_TARGET_DROPSHELF, DROP_TARGET_FILETOOLS,
+            DROP_TARGET_MEDIA,
+        };
+
+        assert_eq!(
+            resolve_effective_drop_target(true, false, DROP_TARGET_FILETOOLS),
+            DROP_TARGET_DROPSHELF
+        );
+        assert_eq!(
+            resolve_effective_drop_target(false, true, DROP_TARGET_MEDIA),
+            DROP_TARGET_DROPSHELF
+        );
+        assert_eq!(
+            resolve_effective_drop_target(false, false, DROP_TARGET_FILETOOLS),
+            DROP_TARGET_FILETOOLS
+        );
+        assert_eq!(
+            resolve_effective_drop_target(false, false, DROP_TARGET_MEDIA),
+            DROP_TARGET_MEDIA
+        );
+        assert_eq!(
+            resolve_effective_drop_target(false, false, DROP_TARGET_DROPSHELF),
+            DROP_TARGET_DROPSHELF
+        );
     }
 }

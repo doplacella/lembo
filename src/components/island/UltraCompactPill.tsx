@@ -190,10 +190,16 @@ export const UltraCompactPill: React.FC<{
   finishExpandRef.current = onFinishExpandToNormal;
   const animationsEnabledRef = useRef(appearancePrefs.animationsEnabled);
   animationsEnabledRef.current = appearancePrefs.animationsEnabled;
-  const lastBoundsRef = useRef<{ x: number; width: number; height: number }>({
+  const lastBoundsRef = useRef<{
+    x: number;
+    width: number;
+    height: number;
+    ear: number;
+  }>({
     x: -1,
     width: -1,
     height: -1,
+    ear: -1,
   });
   const lastUltraBackdropRef = useRef<{
     x: number;
@@ -663,21 +669,29 @@ export const UltraCompactPill: React.FC<{
     applyUltraDomGeom(liveData);
 
     const curBot = 0;
+    const roundedEar = Math.round(curEar * 2) / 2;
     const nextW = Math.round((roundedW + curEar * 2) * 2) / 2;
     const nextX = Math.round((rect.left + rect.width / 2 - nextW / 2) * 2) / 2;
     const prev = lastBoundsRef.current;
     if (
       Math.abs(prev.x - nextX) >= 0.5 ||
       Math.abs(prev.width - nextW) >= 0.5 ||
-      Math.abs(prev.height - roundedH) >= 0.5
+      Math.abs(prev.height - roundedH) >= 0.5 ||
+      Math.abs(prev.ear - roundedEar) >= 0.25
     ) {
-      lastBoundsRef.current = { x: nextX, width: nextW, height: roundedH };
+      lastBoundsRef.current = {
+        x: nextX,
+        width: nextW,
+        height: roundedH,
+        ear: roundedEar,
+      };
       invoke("update_interactive_bounds", {
         rect: {
           x: nextX,
           y: 0,
           width: nextW,
           height: roundedH,
+          earWidth: roundedEar,
         },
       }).catch(() => {});
     }

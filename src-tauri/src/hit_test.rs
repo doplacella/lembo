@@ -30,6 +30,8 @@ pub struct LogicalRect {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    #[serde(default, rename = "earWidth")]
+    pub ear_width: f64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -107,24 +109,91 @@ fn is_rect_covering_monitor(win: RECT, mon: RECT, tolerance: i32) -> bool {
         && win.bottom >= mon.bottom - tolerance
 }
 
+const HOVER_HIT_PAD_X: f64 = 2.0;
+const HOVER_HIT_PAD_Y: f64 = 2.0;
+const HOVER_HIT_TOP_PAD: f64 = 2.0;
+
+const INTERNAL_HOLD_PAD_X: f64 = 6.0;
+const INTERNAL_HOLD_PAD_Y: f64 = 6.0;
+const INTERNAL_HOLD_TOP_PAD: f64 = 4.0;
+
+const DRAG_HIT_PAD_X: f64 = 0.0;
+const DRAG_HIT_PAD_Y: f64 = 2.0;
+const DRAG_HIT_TOP_PAD: f64 = 1.0;
+
+fn is_valid_rect(rect: LogicalRect) -> bool {
+    rect.x.is_finite()
+        && rect.y.is_finite()
+        && rect.width.is_finite()
+        && rect.height.is_finite()
+        && rect.width > 0.0
+        && rect.height > 0.0
+}
+
+fn side_inset_for_y(rel_y: f64, rect: LogicalRect) -> f64 {
+    if !rect.ear_width.is_finite() || rect.ear_width <= 0.0 {
+        return 0.0;
+    }
+    let effective_ear = rect.ear_width.min(rect.width * 0.25);
+    if rel_y > rect.y + rect.height * 0.5 {
+        effective_ear
+    } else {
+        0.0
+    }
+}
+
+fn is_point_in_rect_with_pad(
+    rel_x: f64,
+    rel_y: f64,
+    rect: LogicalRect,
+    pad_x: f64,
+    pad_y: f64,
+    top_pad: f64,
+) -> bool {
+    if !rel_x.is_finite() || !rel_y.is_finite() || !is_valid_rect(rect) {
+        return false;
+    }
+    let side_inset = side_inset_for_y(rel_y, rect);
+    rel_x >= (rect.x + side_inset - pad_x)
+        && rel_x <= (rect.x + rect.width - side_inset + pad_x)
+        && rel_y >= (rect.y - top_pad)
+        && rel_y <= (rect.y + rect.height + pad_y)
+}
+
+pub fn is_point_in_drag_hit_box(rel_x: f64, rel_y: f64, rect: LogicalRect) -> bool {
+    is_point_in_rect_with_pad(
+        rel_x,
+        rel_y,
+        rect,
+        DRAG_HIT_PAD_X,
+        DRAG_HIT_PAD_Y,
+        DRAG_HIT_TOP_PAD,
+    )
+}
+
 fn evaluate_cursor_hit(
     rel_x: f64,
     rel_y: f64,
     rect: LogicalRect,
     is_left_button_down: bool,
+    drag_started_outside: bool,
 ) -> (bool, u64) {
-    let pad_x = if is_left_button_down { 48.0 } else { 6.0 };
-    let pad_y = if is_left_button_down { 36.0 } else { 6.0 };
-    let effective_h = if is_left_button_down {
-        rect.height.max(76.0)
+    if !rel_x.is_finite() || !rel_y.is_finite() || !is_valid_rect(rect) {
+        return (false, 48);
+    }
+
+    let inside = if is_left_button_down && drag_started_outside {
+        is_point_in_drag_hit_box(rel_x, rel_y, rect)
     } else {
-        rect.height
+        let (pad_x, pad_y, top_pad) = if is_left_button_down {
+            (INTERNAL_HOLD_PAD_X, INTERNAL_HOLD_PAD_Y, INTERNAL_HOLD_TOP_PAD)
+        } else {
+            (HOVER_HIT_PAD_X, HOVER_HIT_PAD_Y, HOVER_HIT_TOP_PAD)
+        };
+        is_point_in_rect_with_pad(rel_x, rel_y, rect, pad_x, pad_y, top_pad)
     };
-    let inside = rel_x >= (rect.x - pad_x)
-        && rel_x <= (rect.x + rect.width + pad_x)
-        && rel_y >= -4.0
-        && rel_y <= (rect.y + effective_h + pad_y);
-    let near_top_zone = rel_y <= (rect.y + effective_h + 140.0);
+
+    let near_top_zone = rel_y <= (rect.y + rect.height + 140.0);
     let sleep_ms = if inside || near_top_zone || is_left_button_down {
         16
     } else {
@@ -244,6 +313,8 @@ pub fn spawn_cursor_hit_tester(
     std::thread::spawn(move || {
         let mut currently_ignoring = false;
         let mut hidden_for_fullscreen = false;
+        let mut prev_left_button_down = false;
+        let mut drag_started_outside = false;
         let mut tracker = TopmostTracker::default();
         let mut last_fs_check = Instant::now();
         let mut sleep_ms = 16u64;
@@ -312,14 +383,31 @@ pub fn spawn_cursor_hit_tester(
                 (tf.origin_x_px, tf.origin_y_px)
             };
 
-            let rel_x = (cursor.x - origin_x) as f64 / tf.scale_factor;
-            let rel_y = (cursor.y - origin_y) as f64 / tf.scale_factor;
+            let scale = if tf.scale_factor.is_finite() && tf.scale_factor > 0.0 {
+                tf.scale_factor
+            } else {
+                1.0
+            };
+            let rel_x = (cursor.x - origin_x) as f64 / scale;
+            let rel_y = (cursor.y - origin_y) as f64 / scale;
 
             let rect = *hit_box.lock().unwrap();
             let is_left_button_down =
                 unsafe { (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 };
-            let (inside, next_sleep_ms) =
-                evaluate_cursor_hit(rel_x, rel_y, rect, is_left_button_down);
+            if is_left_button_down && !prev_left_button_down {
+                drag_started_outside = currently_ignoring;
+            } else if !is_left_button_down {
+                drag_started_outside = false;
+            }
+            prev_left_button_down = is_left_button_down;
+
+            let (inside, next_sleep_ms) = evaluate_cursor_hit(
+                rel_x,
+                rel_y,
+                rect,
+                is_left_button_down,
+                drag_started_outside,
+            );
 
             let should_ignore = !inside;
             if should_ignore != currently_ignoring
@@ -493,23 +581,63 @@ mod tests {
     }
 
     #[test]
-    fn evaluates_hit_box_padding_drag_expansion_and_polling_cadence() {
-        let rect = LogicalRect {
+    fn evaluates_tight_hit_box_for_hover_internal_hold_and_external_drag() {
+        let bar = LogicalRect {
             x: 200.0,
             y: 0.0,
             width: 400.0,
             height: 36.0,
+            ear_width: 0.0,
         };
         // Dentro la barra normale -> hit e polling veloce 16ms
-        assert_eq!(evaluate_cursor_hit(350.0, 18.0, rect, false), (true, 16));
-        // Leggermente sotto la barra -> fuori ma in zona alta (16ms)
-        assert_eq!(evaluate_cursor_hit(350.0, 100.0, rect, false), (false, 16));
+        assert_eq!(evaluate_cursor_hit(350.0, 18.0, bar, false, false), (true, 16));
+        // Sotto la barra oltre il margine stretto -> fuori ma zona alta (16ms)
+        assert_eq!(evaluate_cursor_hit(350.0, 42.0, bar, false, false), (false, 16));
         // Lontano in basso -> fuori e polling ridotto 48ms
-        assert_eq!(evaluate_cursor_hit(350.0, 300.0, rect, false), (false, 48));
-        // Durante drag (tasto sinistro premuto): padding e altezza minima 76px
-        assert_eq!(evaluate_cursor_hit(160.0, 90.0, rect, true), (true, 16));
-        assert_eq!(evaluate_cursor_hit(160.0, 90.0, rect, false), (false, 16));
-        // Sopra il margine negativo consentito (-4px)
-        assert_eq!(evaluate_cursor_hit(300.0, -5.0, rect, false), (false, 16));
+        assert_eq!(evaluate_cursor_hit(350.0, 300.0, bar, false, false), (false, 48));
+        // Drag esterno (es. icone desktop adiacenti) -> nessuna espansione a 48/76/112px
+        assert_eq!(evaluate_cursor_hit(160.0, 90.0, bar, true, true), (false, 16));
+        assert_eq!(evaluate_cursor_hit(350.0, 40.0, bar, true, true), (false, 16));
+        assert_eq!(evaluate_cursor_hit(199.0, 18.0, bar, true, true), (false, 16));
+        // Drag esterno sopra la barra -> intercettato per consentire il drop
+        assert_eq!(evaluate_cursor_hit(350.0, 18.0, bar, true, true), (true, 16));
+        assert_eq!(evaluate_cursor_hit(350.0, 38.0, bar, true, true), (true, 16));
+        // Hold iniziato dentro la barra (slider/riordino) -> tollera piccolo margine
+        assert_eq!(evaluate_cursor_hit(350.0, 41.0, bar, true, false), (true, 16));
+        assert_eq!(evaluate_cursor_hit(350.0, 45.0, bar, true, false), (false, 16));
+        // Sopra il margine negativo consentito (-2px hover, -1px drag esterno)
+        assert_eq!(evaluate_cursor_hit(300.0, -3.0, bar, false, false), (false, 16));
+        assert_eq!(evaluate_cursor_hit(300.0, -2.0, bar, true, true), (false, 16));
+    }
+
+    #[test]
+    fn trims_lower_outer_wings_in_ultra_compact_drag_hit_box() {
+        let ultra = LogicalRect {
+            x: 390.0,
+            y: 0.0,
+            width: 180.0,
+            height: 26.0,
+            ear_width: 12.0,
+        };
+        // Corpo visibile della pillola [402..558] -> drop consentito ovunque
+        assert!(is_point_in_drag_hit_box(480.0, 13.0, ultra));
+        assert!(is_point_in_drag_hit_box(402.0, 24.0, ultra));
+        assert!(is_point_in_drag_hit_box(558.0, 26.0, ultra));
+        // Parte superiore delle ali curve (y <= 13) -> coperta
+        assert!(is_point_in_drag_hit_box(394.0, 4.0, ultra));
+        assert!(is_point_in_drag_hit_box(566.0, 4.0, ultra));
+        // Triangoli trasparenti inferiori sotto le ali (y > 13) -> esclusi
+        assert!(!is_point_in_drag_hit_box(394.0, 20.0, ultra));
+        assert!(!is_point_in_drag_hit_box(566.0, 20.0, ultra));
+        // Subito sotto o oltre la pillola -> escluso
+        assert!(!is_point_in_drag_hit_box(480.0, 29.0, ultra));
+        assert!(!is_point_in_drag_hit_box(389.0, 4.0, ultra));
+        // Valori degeneri -> mai hit
+        assert!(!is_point_in_drag_hit_box(f64::NAN, 10.0, ultra));
+        let zero_w = LogicalRect {
+            width: 0.0,
+            ..ultra
+        };
+        assert!(!is_point_in_drag_hit_box(480.0, 10.0, zero_w));
     }
 }
