@@ -32,7 +32,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
   onOpenExternalUrl,
 }) => {
   const { t } = useI18n();
-  const [appVersion, setAppVersion] = useState<string>("0.77.4");
+  const [appVersion, setAppVersion] = useState<string>("0.78.0");
 
   const [authorInfo, setAuthorInfo] = useState<AuthorInfo>(() => {
     try {

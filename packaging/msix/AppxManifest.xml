@@ -8,7 +8,7 @@
   <Identity
     Name="DomenicoPlacella.Lembo"
     Publisher="CN=FFA08D6F-1F08-4C32-A40B-5626C29B993D"
-    Version="0.77.4.0"
+    Version="0.78.0.0"
     ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Lembo</DisplayName>

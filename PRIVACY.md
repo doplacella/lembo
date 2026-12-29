@@ -1,6 +1,6 @@
 # Privacy Policy for Lembo
 
-**Last Updated:** December 27, 2026  
+**Last Updated:** December 29, 2026  
 **Application:** Lembo (formerly *Win Dynamic Island*) for Windows 10/11  
 **Developer / Data Controller:** Domenico Placella  
 **Distribution:** Microsoft Store (Windows 10/11)  
@@ -29,7 +29,7 @@ To provide its integrated widgets, Lembo accesses the following data strictly on
 - **Local Wi-Fi / QR File Share (On-Demand):** When you explicitly start a LAN share session, Lembo opens a temporary HTTP server on your local network protected by a random URL token, with a 250 MB per-file upload limit and automatic expiration (`5`, `10`, or `30` minutes). Transferred files are saved locally in `%USERPROFILE%\Downloads\DynamicIsland\` (or the app data fallback folder). Because LAN share uses plain HTTP on your local network, use it only on trusted networks.
 - **Optional Backup Exports:** If you export settings, a local JSON file (`lembo-backup-YYYY-MM-DD.json`) is saved to your `Downloads` folder. It includes `wdi_*` preferences and selected system flags, and excludes your DeepL API key (`translator_config.json`) and Google OAuth tokens.
 
-Local configuration and cache files are stored inside `%APPDATA%\com.architect.dynamicisland\` (including `settings.json`, `translator_config.json`, `google_client_config.json`, `google_oauth.json`, `google_contacts_cache.json`, `google_drive_filter.json`, `google_calendar_filter.json`, `clipboard_history.json`, `clipboard_images/`, `tvitalia_icons_cache.json`, `radiobrowser_catalog_cache.json`, and `local_media_playlist.json`).
+Local configuration and cache files are stored inside `%APPDATA%\com.architect.dynamicisland\` (including `settings.json`, `translator_config.json`, `google_client_config.json`, `google_oauth.json`, `google_contacts_cache.json`, `google_drive_filter.json`, `google_calendar_filter.json`, `clipboard_history.json`, `clipboard_images/`, `tvitalia_icons_cache.json`, `radiobrowser_catalog_cache.json`, `local_media_playlist.json`, and `store_reviews_cache.json`).
 
 ---
 
@@ -39,6 +39,7 @@ If you choose to connect your Google account via OAuth 2.0, Lembo communicates d
 
 - `https://www.googleapis.com/auth/calendar.events` — read, create, edit, and delete Google Calendar events.
 - `https://www.googleapis.com/auth/calendar.calendarlist.readonly` — read your calendar list and colors.
+- `https://www.googleapis.com/auth/tasks` — read, create, update (including marking items completed/uncompleted), and delete your Google Tasks and view your task lists (up to 6 lists).
 - `https://www.googleapis.com/auth/drive.readonly` — list recent Google Drive files and shared drives metadata for quick access.
 - `https://www.googleapis.com/auth/contacts.readonly` — read Google Contacts to display favorites and quick-contact actions (cached locally in `google_contacts_cache.json`).
 - `https://www.googleapis.com/auth/gmail.readonly` — retrieve your unread Gmail count.
@@ -54,6 +55,8 @@ Lembo's use and transfer to any other app of information received from Google AP
 - No human (including the developer) reads your Google user data.
 
 You can disconnect your account at any time in **Lembo Settings** (which removes local tokens) and revoke Lembo's access directly in your Google Account permissions settings (`myaccount.google.com/permissions`).
+
+Existing connected accounts must select **Reconnect Google** (*Ricollega Google*) in **Lembo Settings** to grant the optional `tasks` permission; Calendar, Drive, Contacts, and Gmail continue working without re-authorization.
 
 ---
 
@@ -76,7 +79,7 @@ When you use online widgets, your device sends requests directly to the respecti
 - **News & Radio Bulletins (RSS):**
   - When enabled, Lembo fetches RSS/podcast feeds and artwork/audio from **ANSA**, **Sky TG24**, and **Rai News** (cached locally for 10 minutes).
 - **Feedback, Support & Microsoft Store Reviews (Optional Widget):**
-  - When you open the **Recensioni** tab in the optional *Feedback e Supporto* widget (disabled by default), Lembo fetches the public Microsoft Store product page (`https://apps.microsoft.com/detail/9PGLG0VFZ2R1`) to display publicly available ratings/reviews and caches the result locally for 24 hours in `store_reviews_cache.json`.
+  - When you open the **Reviews** (*Recensioni*) tab in the optional *Feedback & Support* (*Feedback e Supporto*) widget (disabled by default), Lembo fetches the public Microsoft Store product page (`https://apps.microsoft.com/detail/9PGLG0VFZ2R1`) to display publicly available ratings/reviews and caches the result locally for 24 hours in `store_reviews_cache.json`.
   - Submitting feedback, feature requests, or bug reports opens your own email client (`mailto:domenico.placella@outlook.com`) or a prefilled GitHub issue page (`github.com/doplacella/lembo/issues/new`); optional system diagnostics on bug reports contain only app version, OS build, architecture, monitor count, theme, and DPI/canvas dimensions, and are included only when you tick the checkbox.
 - **Software Updates:**
   - Lembo is distributed exclusively through the **Microsoft Store**. Application updates are delivered and verified directly by the Microsoft Store under Microsoft's privacy terms; the app does not contact external update servers.

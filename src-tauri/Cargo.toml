@@ -1,6 +1,6 @@
 [package]
 name = "lembo"
-version = "0.77.4"
+version = "0.78.0"
 edition = "2021"
 
 [lib]

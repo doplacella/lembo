@@ -45,14 +45,32 @@ try {
     Write-Error "package-lock.json non generato."
     exit 1
   }
-  $lockData = Get-Content "package-lock.json" -Raw | ConvertFrom-Json
+  $rawLock = Get-Content "package-lock.json" -Raw -Encoding UTF8
   $externalUrls = @()
-  if ($null -ne $lockData.packages) {
-    $externalUrls = @(
-      $lockData.packages.PSObject.Properties.Value |
-        Where-Object { $_.resolved -and $_.resolved -notlike "https://registry.npmjs.org/*" } |
-        Select-Object -ExpandProperty resolved -Unique
-    )
+  if ($PSVersionTable.PSVersion.Major -ge 6) {
+    # PowerShell 6+/7+ richiede -AsHashTable per chiavi JSON vuote (es. packages[""] in lockfile v3)
+    $lockData = $rawLock | ConvertFrom-Json -AsHashTable
+    if ($null -ne $lockData -and $null -ne $lockData["packages"]) {
+      $externalUrls = @(
+        $lockData["packages"].Values |
+          Where-Object {
+            $_ -is [System.Collections.IDictionary] -and
+            $_["resolved"] -and
+            $_["resolved"] -notlike "https://registry.npmjs.org/*"
+          } |
+          ForEach-Object { [string]$_["resolved"] } |
+          Sort-Object -Unique
+      )
+    }
+  } else {
+    $lockData = $rawLock | ConvertFrom-Json
+    if ($null -ne $lockData.packages) {
+      $externalUrls = @(
+        $lockData.packages.PSObject.Properties.Value |
+          Where-Object { $_.resolved -and $_.resolved -notlike "https://registry.npmjs.org/*" } |
+          Select-Object -ExpandProperty resolved -Unique
+      )
+    }
   }
   if ($externalUrls.Count -gt 0) {
     Write-Error ("Trovati URL esterni a https://registry.npmjs.org/ in package-lock.json: " + ($externalUrls -join ", "))
