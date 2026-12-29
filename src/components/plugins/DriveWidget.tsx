@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import {
@@ -175,6 +176,7 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
   onClearCompletedDownloads,
 }) => {
   const { t } = useI18n();
+  const prefersReducedMotion = useReducedMotion();
   const [searchFilter, setSearchFilter] = useState("");
   const q = searchFilter.trim().toLowerCase();
   const visibleLocalFiles = recentFiles.items
@@ -346,14 +348,28 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                     <div className="truncate text-[10.5px] font-medium leading-tight">
                       {item.displayName}
                     </div>
-                    <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-                      <div
-                        className={`h-full rounded-full ${
-                          item.isStalled
-                            ? "w-1/3 bg-amber-500/75"
-                            : "w-2/5 wdi-accent-bg animate-pulse"
-                        }`}
-                      />
+                    <div
+                      role="progressbar"
+                      aria-label={item.displayName}
+                      className="relative mt-0.5 h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12"
+                    >
+                      {item.isStalled ? (
+                        <div className="h-full w-full rounded-full bg-amber-500/45" />
+                      ) : prefersReducedMotion ? (
+                        <div className="h-full w-full rounded-full wdi-accent-bg opacity-65" />
+                      ) : (
+                        <motion.div
+                          aria-hidden="true"
+                          initial={{ x: "-100%" }}
+                          animate={{ x: "300%" }}
+                          transition={{
+                            duration: 1.35,
+                            ease: "easeInOut",
+                            repeat: Infinity,
+                          }}
+                          className="h-full w-1/3 rounded-full wdi-accent-bg"
+                        />
+                      )}
                     </div>
                   </div>
                   <div className="shrink-0 text-right leading-tight tabular-nums">
