@@ -1325,9 +1325,10 @@ export const UltraCompactPill: React.FC<{
             progressPct={ultraBottomProgress.pct}
             accentColor={ultraBottomProgress.color}
             insetX={10}
-            heightPx={1.5}
-            bottomOffsetPx={0.5}
+            heightPx={2}
+            bottomOffsetPx={1.5}
             animationsEnabled={appearancePrefs.animationsEnabled}
+            variant="ultra"
           />
         )}
         {systemHud && !isExiting && (

@@ -26,6 +26,8 @@ export interface CalendarHeaderProps {
   resetToToday: () => void;
   handleToggleCreateForm: () => void;
   handleToggleSearch: () => void;
+  isExpandedView?: boolean;
+  onToggleExpandedView?: () => void;
 }
 
 export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
@@ -47,6 +49,8 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
   resetToToday,
   handleToggleCreateForm,
   handleToggleSearch,
+  isExpandedView = false,
+  onToggleExpandedView,
 }) => {
   const { t } = useI18n();
   return (
@@ -180,6 +184,45 @@ export const CalendarHeader: React.FC<CalendarHeaderProps> = ({
             </svg>
           </button>
 
+
+          {onToggleExpandedView && (
+            <button
+              type="button"
+              onClick={onToggleExpandedView}
+              aria-pressed={isExpandedView}
+              aria-label={
+                isExpandedView
+                  ? t("calendar.collapseView")
+                  : t("calendar.expandView")
+              }
+              title={
+                isExpandedView
+                  ? t("calendar.collapseView")
+                  : t("calendar.expandView")
+              }
+              className={`flex h-6.5 w-6.5 items-center justify-center rounded-lg transition cursor-pointer ${
+                isExpandedView
+                  ? "wdi-accent-soft wdi-accent-text"
+                  : "text-zinc-500 hover:bg-black/6 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+              }`}
+            >
+              <svg
+                className="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.95"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                viewBox="0 0 24 24"
+              >
+                {isExpandedView ? (
+                  <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+                ) : (
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                )}
+              </svg>
+            </button>
+          )}
           {google.authenticated ? (
             <button
               type="button"

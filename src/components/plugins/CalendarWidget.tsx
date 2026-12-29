@@ -40,6 +40,20 @@ function formatShortDateLocale(iso: string, locale: "it" | "en"): string {
   return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "it-IT", { weekday: "short", day: "numeric", month: "short" }).format(dt);
 }
 
+function formatFullDateLocale(iso: string, locale: "it" | "en"): string {
+  const parts = iso.split("-");
+  if (parts.length !== 3) return iso;
+  const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return capitalize(
+    new Intl.DateTimeFormat(locale === "en" ? "en-US" : "it-IT", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(dt)
+  );
+}
+
 export const CalendarCompact: React.FC<{
   google: GoogleWorkspacePayload;
   prefs: CalendarPreferences;
@@ -89,6 +103,8 @@ interface CalendarExpandedCardProps {
   onUpdateEvent?: (input: UpdateCalendarEventInput) => Promise<CalendarEventItem>;
   onDeleteEvent?: (eventId: string, calendarId?: string | null) => Promise<void>;
   onOpenUrl: (url: string | null) => void;
+  isExpandedView?: boolean;
+  onToggleExpandedView?: () => void;
 }
 
 export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
@@ -103,6 +119,8 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
   onUpdateEvent,
   onDeleteEvent,
   onOpenUrl,
+  isExpandedView = false,
+  onToggleExpandedView,
 }) => {
   const { locale, t } = useI18n();
   const [todayIso, setTodayIso] = useState<string>(() =>
@@ -174,6 +192,18 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
   const trimmedSearch = searchQuery.trim().toLowerCase();
   const isSearching = trimmedSearch.length > 0;
   const hasMultipleCalendars = (google.calendars?.length ?? 0) > 1;
+  const selectedEventsCount = eventsCountByDate.get(selectedIso) ?? 0;
+
+  useEffect(() => {
+    if (!isExpandedView || !onToggleExpandedView) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showSearch || showCreateForm || showConfig) return;
+      onToggleExpandedView();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isExpandedView, onToggleExpandedView, showSearch, showCreateForm, showConfig]);
 
   const displayedEvents = useMemo(
     () =>
@@ -181,7 +211,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
         selectedIso,
         isTodaySelected,
         showPastEvents: prefs.showPastEvents,
-        maxItems: prefs.maxItems,
+        maxItems: isExpandedView ? Math.max(prefs.maxItems, 20) : prefs.maxItems,
         searchQuery,
       }),
     [
@@ -190,6 +220,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
       isTodaySelected,
       prefs.showPastEvents,
       prefs.maxItems,
+      isExpandedView,
       searchQuery,
     ]
   );
@@ -492,8 +523,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
       onClick={(e) => e.stopPropagation()}
       className="flex flex-col px-1.5 pb-0 pt-0.5"
     >
-      {/* INTESTAZIONE MINIMALE: pillola Oggi, mese/anno e icone vista/ricerca */}
-      {/* INTESTAZIONE MINIMALE: pillola Oggi, mese/anno e icone vista/ricerca */}
+      {/* INTESTAZIONE MINIMALE: pillola Oggi, mese/anno e icone vista/ricerca/espansione */}
       <CalendarHeader
         google={google}
         monthTitle={monthTitle}
@@ -513,10 +543,18 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
         resetToToday={resetToToday}
         handleToggleCreateForm={handleToggleCreateForm}
         handleToggleSearch={handleToggleSearch}
+        isExpandedView={isExpandedView}
+        onToggleExpandedView={onToggleExpandedView}
       />
 
       {/* CORPO BORDERLESS A DUE COLONNE */}
-      <div className="grid grid-cols-[1.15fr_1fr] items-stretch gap-4">
+      <div
+        className={`grid items-stretch ${
+          isExpandedView
+            ? "grid-cols-[316px_minmax(0,1fr)] gap-5"
+            : "grid-cols-[1.15fr_1fr] gap-4"
+        }`}
+      >
         {/* COLONNA SINISTRA: Rail verticale 3 mesi + Griglia mensile / striscia settimanale */}
         <div className="min-w-0">
           {calendarView === "month" ? (
@@ -584,23 +622,31 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                             <div
                               key={cell.iso}
                               aria-hidden="true"
-                              className="h-7.5"
+                              className={isExpandedView ? "h-9" : "h-7.5"}
                             />
                           );
                         }
                         const isToday = cell.iso === todayIso;
                         const isSelected = cell.iso === selectedIso;
-                        const hasEvents = (eventsCountByDate.get(cell.iso) ?? 0) > 0;
+                        const dayEvCount = eventsCountByDate.get(cell.iso) ?? 0;
+                        const hasEvents = dayEvCount > 0;
+                        const dotsToShow = isExpandedView ? Math.min(3, dayEvCount) : hasEvents ? 1 : 0;
 
                         return (
                           <div
                             key={cell.iso}
-                            className="relative flex h-7.5 items-center justify-center"
+                            className={`relative flex items-center justify-center ${
+                              isExpandedView ? "h-9" : "h-7.5"
+                            }`}
                           >
                             <button
                               type="button"
                               onClick={() => handleSelectDate(cell.iso)}
-                              className={`flex h-7 w-7 items-center justify-center rounded-full text-[12px] tabular-nums transition cursor-pointer ${
+                              className={`flex items-center justify-center rounded-full tabular-nums transition cursor-pointer ${
+                                isExpandedView
+                                  ? "h-8 w-8 text-[12.5px]"
+                                  : "h-7 w-7 text-[12px]"
+                              } ${
                                 isSelected
                                   ? "bg-zinc-950 font-extrabold text-white shadow-xs dark:bg-white dark:text-zinc-950"
                                   : isToday
@@ -610,8 +656,15 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                             >
                               {cell.date.getDate()}
                             </button>
-                            {hasEvents && (
-                              <span className="wdi-accent-bg pointer-events-none absolute -bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full" />
+                            {dotsToShow > 0 && (
+                              <span className="pointer-events-none absolute -bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-[3px]">
+                                {Array.from({ length: dotsToShow }).map((_, dotIdx) => (
+                                  <span
+                                    key={dotIdx}
+                                    className="wdi-accent-bg h-1 w-1 rounded-full"
+                                  />
+                                ))}
+                              </span>
                             )}
                           </div>
                         );
@@ -701,15 +754,61 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                   {isTodaySelected ? t("calendar.today") : formatShortDateLocale(selectedIso, locale)}
                 </span>
                 <span className="font-bold wdi-accent-text tabular-nums">
-                  {eventsCountByDate.get(selectedIso) ?? 0} eventi
+                  {t(
+                    selectedEventsCount === 1
+                      ? "calendar.eventOne"
+                      : "calendar.eventMany",
+                    { count: selectedEventsCount }
+                  )}
                 </span>
               </div>
+            </div>
+          )}
+
+          {isExpandedView && hasMultipleCalendars && (google.calendars?.length ?? 0) > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-black/8 pt-2.5 dark:border-white/10">
+              {(google.calendars ?? [])
+                .filter((c) => {
+                  const activeIds = google.enabledCalendarIds;
+                  if (activeIds === null || activeIds === undefined) {
+                    return c.selected || c.primary;
+                  }
+                  return activeIds.includes(c.id) || (c.primary && activeIds.includes("primary"));
+                })
+                .slice(0, 6)
+                .map((cal) => (
+                  <span
+                    key={cal.id}
+                    className="inline-flex max-w-[140px] items-center gap-1.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300"
+                  >
+                    <span
+                      style={{ backgroundColor: cal.backgroundColor || "var(--wdi-accent)" }}
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    />
+                    <span className="truncate">{cal.summary}</span>
+                  </span>
+                ))}
             </div>
           )}
         </div>
 
         {/* COLONNA DESTRA: Agenda pulita con orario a sinistra e dettagli a destra */}
         <div className="flex min-w-0 flex-col">
+          {isExpandedView && !showCreateForm && !isSearching && (
+            <div className="mb-2 flex items-center justify-between gap-2 border-b border-black/8 pb-1.5 dark:border-white/10">
+              <span className="truncate text-[12px] font-bold text-zinc-900 dark:text-white">
+                {formatFullDateLocale(selectedIso, locale)}
+              </span>
+              <span className="wdi-accent-chip shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                {t(
+                  selectedEventsCount === 1
+                    ? "calendar.eventOne"
+                    : "calendar.eventMany",
+                  { count: selectedEventsCount }
+                )}
+              </span>
+            </div>
+          )}
           {google.authenticated && (showSearch || isSearching) && !showCreateForm && (
             <div className="relative mb-2">
               <svg
@@ -849,7 +948,7 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                     onClick={handleToggleCreateForm}
                     className="wdi-accent-chip wdi-accent-chip-hover rounded-full px-2.5 py-1 text-[10px] font-semibold cursor-pointer"
                   >
-                    + Nuovo evento
+                    {t("calendar.newEventCta")}
                   </button>
                 )}
               </div>
@@ -857,7 +956,13 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
           ) : (
             <div
               className={`${
-                showCreateForm ? "max-h-22" : "max-h-46"
+                isExpandedView
+                  ? showCreateForm
+                    ? "max-h-[168px]"
+                    : "max-h-[340px]"
+                  : showCreateForm
+                  ? "max-h-22"
+                  : "max-h-46"
               } space-y-2 overflow-y-auto pr-0.5`}
             >
               {displayedEvents.map((ev) => {
@@ -869,6 +974,9 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                 if (ev.meetLink) {
                   metaParts.push("Google Meet");
                 }
+                if (ev.location?.trim()) {
+                  metaParts.push(ev.location.trim());
+                }
                 if (hasMultipleCalendars && ev.calendarName) {
                   metaParts.push(ev.calendarName);
                 }
@@ -878,9 +986,11 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                   <div
                     key={ev.id}
                     onClick={() => onOpenUrl(ev.meetLink || ev.htmlLink)}
-                    className={`group grid grid-cols-[42px_minmax(0,1fr)] items-start gap-2.5 rounded-xl px-1.5 py-1.5 transition wdi-accent-row-hover cursor-pointer ${
-                      ev.isPast && !isSearching ? "opacity-50" : ""
-                    }`}
+                    className={`group grid items-start gap-2.5 rounded-xl px-1.5 py-1.5 transition wdi-accent-row-hover cursor-pointer ${
+                      isExpandedView
+                        ? "grid-cols-[54px_minmax(0,1fr)] px-2 py-2"
+                        : "grid-cols-[42px_minmax(0,1fr)]"
+                    } ${ev.isPast && !isSearching ? "opacity-50" : ""}`}
                   >
                     {/* Colonna orari impilati */}
                     <div className="shrink-0 leading-tight tabular-nums">
@@ -897,20 +1007,35 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                     {/* Colonna titolo + metadati */}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-1.5">
-                        <span className="min-w-0 flex-1 truncate text-[12px] font-bold leading-tight text-zinc-950 wdi-group-hover-accent-text dark:text-white">
+                        <span
+                          className={`min-w-0 flex-1 text-[12px] font-bold leading-tight text-zinc-950 wdi-group-hover-accent-text dark:text-white ${
+                            isExpandedView ? "line-clamp-2" : "truncate"
+                          }`}
+                        >
                           {ev.title}
                         </span>
 
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="flex shrink-0 items-center gap-0.5"
+                          className="flex shrink-0 items-center gap-1"
                         >
+                          {isExpandedView && ev.meetLink && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenUrl(ev.meetLink)}
+                              className="wdi-accent-chip wdi-accent-chip-hover rounded-full px-2 py-0.5 text-[10px] font-bold transition cursor-pointer"
+                            >
+                              {t("meetings.joinBtn")}
+                            </button>
+                          )}
                           {onUpdateEvent && (
                             <button
                               type="button"
                               onClick={() => handleStartEditEvent(ev)}
                               title={t("calendar.editEventTitle")}
-                              className="rounded px-1 py-0.5 text-[10px] font-bold opacity-0 transition wdi-accent-soft-hover group-hover:opacity-85 hover:opacity-100! cursor-pointer"
+                              className={`rounded px-1 py-0.5 text-[10px] font-bold transition wdi-accent-soft-hover group-hover:opacity-90 hover:opacity-100! cursor-pointer ${
+                                isExpandedView ? "opacity-55" : "opacity-0"
+                              }`}
                             >
                               ✎
                             </button>
@@ -932,7 +1057,9 @@ export const CalendarExpandedCard: React.FC<CalendarExpandedCardProps> = ({
                                 type="button"
                                 onClick={() => setConfirmDeleteId(ev.id)}
                                 title={t("calendar.deleteEventTitle")}
-                                className="rounded px-1 py-0.5 text-[10px] font-bold text-rose-500 opacity-0 transition hover:bg-rose-500/20 group-hover:opacity-85 hover:opacity-100! cursor-pointer"
+                                className={`rounded px-1 py-0.5 text-[10px] font-bold text-rose-500 transition hover:bg-rose-500/20 group-hover:opacity-90 hover:opacity-100! cursor-pointer ${
+                                  isExpandedView ? "opacity-55" : "opacity-0"
+                                }`}
                               >
                                 ×
                               </button>

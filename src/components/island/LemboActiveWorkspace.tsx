@@ -211,6 +211,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     Boolean(morphFromUltra)
   );
   const [telemetryTab, setTelemetryTab] = useState<TelemetryTab>("sysmon");
+  const [calendarExpandedView, setCalendarExpandedView] = useState<boolean>(false);
   const [barBehaviorPrefs, setBarBehaviorPrefs] =
     useState<BarBehaviorPreferences>(() =>
       loadSavedJson(BAR_BEHAVIOR_PREFS_KEY, DEFAULT_BAR_BEHAVIOR_PREFS)
@@ -1342,12 +1343,13 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   }, [activePlugin, refreshNews]);
 
 
-  const getTabWidth = (pluginId: PluginId): number =>
-    getPluginTabWidth(
-      pluginId,
-      mediaPrefs,
-      Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8)
-    );
+  const getTabWidth = (pluginId: PluginId): number => {
+    const maxInnerW = Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8);
+    if (pluginId === "calendar" && calendarExpandedView) {
+      return Math.min(820, maxInnerW);
+    }
+    return getPluginTabWidth(pluginId, mediaPrefs, maxInnerW);
+  };
 
   // Larghezza adattiva: da chiusa occupa solo la riga icone reale, espandendosi orizzontalmente solo quando serve
   const collapsedWidth = Math.max(96, iconsRowWidth);
@@ -2823,6 +2825,16 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 prefs: calendarPrefs,
                 isSyncing: isGoogleSyncing,
                 animationsEnabled: appearancePrefs.animationsEnabled,
+                isExpandedView: calendarExpandedView,
+                onToggleExpandedView: () => {
+                  setCalendarExpandedView((prev) => {
+                    const next = !prev;
+                    if (next) {
+                      setPinnedPlugin("calendar");
+                    }
+                    return next;
+                  });
+                },
                 onConnect: connectGoogle,
                 onRefresh: refreshGoogle,
                 onSaveCredentialsAndConnect: saveCredentialsAndConnect,
@@ -3115,10 +3127,11 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           <NotchBottomProgress
             progressPct={notchBottomProgress.pct}
             accentColor={notchBottomProgress.color}
-            insetX={activeBotR > 0 ? Math.max(12, Math.round(activeBotR)) : 10}
-            heightPx={2}
-            bottomOffsetPx={0.5}
+            insetX={activeBotR > 0 ? Math.max(16, Math.round(activeBotR + 2)) : 14}
+            heightPx={2.5}
+            bottomOffsetPx={2}
             animationsEnabled={appearancePrefs.animationsEnabled}
+            variant="default"
           />
         )}
       </motion.div>

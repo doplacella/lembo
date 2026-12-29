@@ -75,7 +75,7 @@ export const IT_MESSAGES = {
   "plugins.support": "Feedback e Supporto",
 
   "media.settings.edgeProgressBarTitle": "Barra avanzamento media sul bordo inferiore",
-  "media.settings.edgeProgressBarDesc": "Mostra una sottile barra di avanzamento lungo il bordo della notch durante la riproduzione (disattivata per default).",
+  "media.settings.edgeProgressBarDesc": "Mostra un sottile filamento luminoso lungo il bordo della notch durante la riproduzione (disattivato per default).",
 
   "tray.spotlight": "Ricerca Rapida (Spotlight)",
   "tray.toggleCompact": "Attiva / Disattiva Modalità Ultra-compatta",
@@ -956,6 +956,11 @@ export const IT_MESSAGES = {
   "calendar.updatedMovedOk": "Evento aggiornato e spostato!",
   "calendar.updatedOk": "Evento aggiornato!",
   "calendar.weekView": "Vista settimanale",
+  "calendar.collapseView": "Riduci vista Calendario",
+  "calendar.expandView": "Espandi vista Calendario",
+  "calendar.eventOne": "{count} evento",
+  "calendar.eventMany": "{count} eventi",
+  "calendar.newEventCta": "+ Nuovo evento",
   "clipboard.autoClearTitle": "Rimozione automatica di OTP, chiavi e password dopo {mins} min",
   "clipboard.clearFilterAria": "Svuota ricerca appunti",
   "clipboard.clearHistoryAria": "Svuota cronologia appunti non fissata",

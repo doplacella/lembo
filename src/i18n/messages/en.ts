@@ -77,7 +77,7 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "plugins.support": "Feedback & Support",
 
   "media.settings.edgeProgressBarTitle": "Bottom-edge media progress bar",
-  "media.settings.edgeProgressBarDesc": "Show a thin progress line along the bottom edge of the notch while media plays (off by default).",
+  "media.settings.edgeProgressBarDesc": "Show a sleek luminous progress filament along the bottom edge of the notch while media plays (off by default).",
 
   "tray.spotlight": "Quick Search (Spotlight)",
   "tray.toggleCompact": "Toggle Ultra-compact Mode",
@@ -958,6 +958,11 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "calendar.updatedMovedOk": "Event updated and moved!",
   "calendar.updatedOk": "Event updated!",
   "calendar.weekView": "Week view",
+  "calendar.collapseView": "Collapse Calendar view",
+  "calendar.expandView": "Expand Calendar view",
+  "calendar.eventOne": "{count} event",
+  "calendar.eventMany": "{count} events",
+  "calendar.newEventCta": "+ New event",
   "clipboard.autoClearTitle": "Auto-remove OTPs, keys, and passwords after {mins} min",
   "clipboard.clearFilterAria": "Clear clipboard search",
   "clipboard.clearHistoryAria": "Clear unpinned clipboard history",
