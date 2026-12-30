@@ -208,6 +208,9 @@ export function useSettingsPrefsState() {
     setFileToolsPrefs(
       loadSavedJson(FILETOOLS_PREFS_KEY, DEFAULT_FILETOOLS_PREFS)
     );
+    setPomodoroPrefs(
+      loadSavedJson(POMODORO_PREFS_KEY, DEFAULT_POMODORO_PREFS)
+    );
   }, []);
 
   const restoreAllFromBackup = useCallback((): BackupRestoreSummary => {

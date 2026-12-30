@@ -431,7 +431,7 @@ export const UltraCompactPill: React.FC<{
       const done = Math.max(0, pomodoro.totalSeconds - pomodoro.secondsLeft);
       return {
         pct: (done / pomodoro.totalSeconds) * 100,
-        color: pomodoro.phase === "focus" ? "var(--wdi-accent)" : "#10b981",
+        color: pomodoro.phase === "focus" ? "#f59e0b" : "#10b981",
       };
     }
     return null;
@@ -1274,7 +1274,7 @@ export const UltraCompactPill: React.FC<{
                 pomodoro={pomodoro}
                 slotRef={getSlotRef("pomodoro")}
                 slotStyle={getSideSlotStyle("pomodoro")}
-                onWakeToPomodoro={() => beginSmoothExpandToNormal("notes")}
+                onWakeToPomodoro={() => beginSmoothExpandToNormal("pomodoro")}
               />
             )}
             {compactPrefs.enabled && compactPrefs.showWeather && (

@@ -19,7 +19,8 @@ import type { ScreenshotExpandedCard } from "../plugins/ScreenshotWidget";
 import type { ClipboardDropShelfExpandedCard } from "../plugins/ClipboardDropShelfWidget";
 import type { QuickActionsExpandedCard } from "../plugins/QuickActionsWidget";
 import type { SpotlightExpandedCard } from "../plugins/SpotlightWidget";
-import type { FocusExpandedCard } from "../plugins/FocusWidget";
+import type { NotesExpandedCard } from "../plugins/NotesWidget";
+import type { PomodoroExpandedCard } from "../plugins/PomodoroWidget";
 import type { TranslatorExpandedCard } from "../plugins/TranslatorWidget";
 import type { NewsExpandedCard } from "../plugins/NewsWidget";
 import type { FeedbackSupportExpandedCard } from "../plugins/FeedbackSupportWidget";
@@ -89,9 +90,14 @@ const LazySpotlightExpandedCard = React.lazy(() =>
     default: m.SpotlightExpandedCard,
   }))
 );
-const LazyFocusExpandedCard = React.lazy(() =>
-  import("../plugins/FocusWidget").then((m) => ({
-    default: m.FocusExpandedCard,
+const LazyNotesExpandedCard = React.lazy(() =>
+  import("../plugins/NotesWidget").then((m) => ({
+    default: m.NotesExpandedCard,
+  }))
+);
+const LazyPomodoroExpandedCard = React.lazy(() =>
+  import("../plugins/PomodoroWidget").then((m) => ({
+    default: m.PomodoroExpandedCard,
   }))
 );
 const LazyTranslatorExpandedCard = React.lazy(() =>
@@ -138,7 +144,8 @@ export interface IslandExpandedPanelProps {
   driveProps: React.ComponentProps<typeof DriveExpandedCard>;
   screenshotProps: React.ComponentProps<typeof ScreenshotExpandedCard>;
   clipboardProps: React.ComponentProps<typeof ClipboardDropShelfExpandedCard>;
-  notesProps: React.ComponentProps<typeof FocusExpandedCard>;
+  notesProps: React.ComponentProps<typeof NotesExpandedCard>;
+  pomodoroProps: React.ComponentProps<typeof PomodoroExpandedCard>;
   translatorProps: React.ComponentProps<typeof TranslatorExpandedCard>;
   newsProps: React.ComponentProps<typeof NewsExpandedCard>;
   weatherProps: React.ComponentProps<typeof WeatherExpandedCard>;
@@ -163,6 +170,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
   screenshotProps,
   clipboardProps,
   notesProps,
+  pomodoroProps,
   translatorProps,
   newsProps,
   weatherProps,
@@ -194,7 +202,8 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
           {activePlugin === "drive" && <LazyDriveExpandedCard {...driveProps} />}
           {activePlugin === "screenshot" && <LazyScreenshotExpandedCard {...screenshotProps} />}
           {activePlugin === "clipboard" && <LazyClipboardDropShelfExpandedCard {...clipboardProps} />}
-          {activePlugin === "notes" && <LazyFocusExpandedCard {...notesProps} />}
+          {activePlugin === "notes" && <LazyNotesExpandedCard {...notesProps} />}
+          {activePlugin === "pomodoro" && <LazyPomodoroExpandedCard {...pomodoroProps} />}
           {activePlugin === "translator" && <LazyTranslatorExpandedCard {...translatorProps} />}
           {activePlugin === "news" && <LazyNewsExpandedCard {...newsProps} />}
           {activePlugin === "weather" && <LazyWeatherExpandedCard {...weatherProps} />}

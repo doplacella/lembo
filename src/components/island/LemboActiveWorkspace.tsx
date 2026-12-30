@@ -61,6 +61,7 @@ import {
   NETWORK_PREFS_KEY,
   NEWS_PREFS_KEY,
   NOTES_PREFS_KEY,
+  POMODORO_PREFS_KEY,
   QUICKACTIONS_PREFS_KEY,
   RECENT_FILES_PREFS_KEY,
   savePluginsList,
@@ -95,7 +96,6 @@ import {
 import { PluginIcon } from "../PluginIcon";
 import { useSmtcMedia } from "../../hooks/useSmtcMedia";
 import { useSysMon } from "../../hooks/useSysMon";
-import { pickTodayCalendarEvents } from "../../utils/pomodoroCore";
 import { useWeather } from "../../hooks/useWeather";
 import { useMeetings } from "../../hooks/useMeetings";
 import { useWhatsApp } from "../../hooks/useWhatsApp";
@@ -160,14 +160,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   onPomodoroReset,
   onPomodoroSwitchPhase,
   onPomodoroSetCustomMinutes,
-  pomodoroFocusTarget,
-  onPomodoroSelectTarget,
-  pomodoroEyeBreakEnabled,
-  onPomodoroToggleEyeBreak,
-  pomodoroEyeBreakDue,
-  pomodoroEyeBreakSecondsLeft,
-  onPomodoroStartEyeBreak,
-  onPomodoroDismissEyeBreak,
   webRadio,
   localMedia,
   lastActiveSource,
@@ -774,8 +766,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       const target = (
         raw === "dropshelf"
           ? "clipboard"
-          : raw === "pomodoro"
-          ? "notes"
           : raw === "network" || raw === "battery"
           ? "sysmon"
           : raw
@@ -973,7 +963,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       case "meetings":
         toggleMicMute();
         break;
-      case "notes":
+      case "pomodoro":
         onPomodoroToggleRunning();
         break;
       case "screenshot":
@@ -1281,14 +1271,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       google.events.find((e) => !e.isPast && e.dateIso === todayIsoStr) ??
       null
     : null;
-
-  const todayPomodoroEvents = useMemo(
-    () =>
-      google.authenticated
-        ? pickTodayCalendarEvents(google.events, todayIsoStr, 8)
-        : [],
-    [google.authenticated, google.events, todayIsoStr]
-  );
 
   const pendingNotesCount = notes.items.filter(
     (i) => i.isTodo && !i.done
@@ -2351,29 +2333,27 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               }}
               notesProps={{
                 notes,
-                notesPrefs,
-                onAddNote: addNoteItem,
-                onToggleNoteDone: toggleNoteDone,
-                onToggleNotePin: toggleNotePin,
-                onSetNoteTag: setNoteTag,
-                onDeleteNote: deleteNoteItem,
-                onClearCompletedNotes: clearCompletedNotes,
+                prefs: notesPrefs,
+                onAddItem: addNoteItem,
+                onToggleDone: toggleNoteDone,
+                onTogglePin: toggleNotePin,
+                onSetItemTag: setNoteTag,
+                onDeleteItem: deleteNoteItem,
+                onClearCompleted: clearCompletedNotes,
+              }}
+              pomodoroProps={{
                 pomodoro,
-                pomodoroPrefs,
-                onPomodoroToggleRunning,
-                onPomodoroReset,
-                onPomodoroSwitchPhase,
-                onPomodoroSetCustomMinutes,
-                todayEvents: todayPomodoroEvents,
-                googleAuthenticated: google.authenticated,
-                pomodoroTarget: pomodoroFocusTarget,
-                onPomodoroSelectTarget,
-                eyeBreakEnabled: pomodoroEyeBreakEnabled,
-                onToggleEyeBreak: onPomodoroToggleEyeBreak,
-                eyeBreakDue: pomodoroEyeBreakDue,
-                eyeBreakSecondsLeft: pomodoroEyeBreakSecondsLeft,
-                onStartEyeBreak: onPomodoroStartEyeBreak,
-                onDismissEyeBreak: onPomodoroDismissEyeBreak,
+                prefs: pomodoroPrefs,
+                onToggleRunning: onPomodoroToggleRunning,
+                onReset: onPomodoroReset,
+                onSwitchPhase: onPomodoroSwitchPhase,
+                onSetCustomMinutes: onPomodoroSetCustomMinutes,
+                onToggleSound: () => {
+                  savePrefJson(POMODORO_PREFS_KEY, {
+                    ...pomodoroPrefs,
+                    soundEnabled: !pomodoroPrefs.soundEnabled,
+                  });
+                },
               }}
               translatorProps={{
                 prefs: translatorPrefs,

@@ -15,7 +15,7 @@ const POMODORO_DAILY_KEY = "wdi_pomodoro_daily_v1";
 const POMODORO_TARGET_KEY = "wdi_pomodoro_target_v1";
 const POMODORO_EYEBREAK_KEY = "wdi_pomodoro_eyebreak_v1";
 
-export const POMODORO_MIN_MINUTES = 5;
+export const POMODORO_MIN_MINUTES = 1;
 export const POMODORO_MAX_MINUTES = 60;
 
 export function clampPomodoroMinutes(raw: number): number {

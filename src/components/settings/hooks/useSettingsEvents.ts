@@ -39,8 +39,6 @@ export function useSettingsEvents({
         setActiveSection("bar");
       } else if (rawTarget === "dropshelf") {
         setActiveSection("clipboard");
-      } else if (rawTarget === "pomodoro") {
-        setActiveSection("notes");
       } else if (rawTarget === "network" || rawTarget === "battery") {
         setActiveSection("sysmon");
       } else {

@@ -211,6 +211,7 @@ const PLUGIN_LABEL_KEYS: Record<PluginId, TranslationKey> = {
   whatsapp: "plugins.whatsapp",
   screenshot: "plugins.screenshot",
   notes: "plugins.notes",
+  pomodoro: "plugins.pomodoro",
   weather: "plugins.weather",
   quickactions: "plugins.quickactions",
   sysmon: "plugins.sysmon",

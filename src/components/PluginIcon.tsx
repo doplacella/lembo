@@ -487,13 +487,7 @@ export const PluginIcon: React.FC<PluginIconProps> = ({
 
     case "notes": {
       const hasPending = pendingNotesCount > 0;
-      const running = pomodoro.isRunning;
-      const isBreak = running && pomodoro.phase !== "focus";
-      const colorClass = running
-        ? isBreak
-          ? "text-emerald-500 dark:text-emerald-400"
-          : "text-rose-500 dark:text-rose-400"
-        : hasPending || isHighlighted
+      const colorClass = hasPending || isHighlighted
         ? "wdi-accent-icon"
         : `${MONO_BASE} wdi-group-hover-accent`;
 
@@ -517,16 +511,47 @@ export const PluginIcon: React.FC<PluginIconProps> = ({
               d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"
             />
           </svg>
-          {running ? (
+          {hasPending && (
+            <span className="wdi-accent-bg absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full" />
+          )}
+        </div>
+      );
+    }
+
+    case "pomodoro": {
+      const running = pomodoro.isRunning;
+      const isBreak = running && pomodoro.phase !== "focus";
+      const colorClass = running
+        ? isBreak
+          ? "text-emerald-500 dark:text-emerald-400"
+          : "text-[#d97706] dark:text-[#f59e0b]"
+        : isHighlighted
+        ? "text-[#d97706] dark:text-[#f59e0b]"
+        : `${MONO_BASE} hover:text-[#d97706] dark:hover:text-[#f59e0b]`;
+
+      return (
+        <div className="relative flex items-center justify-center">
+          <svg
+            className={`h-5 w-5 transition-colors duration-200 ${colorClass}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            viewBox="0 0 24 24"
+          >
+            <circle cx="12" cy="13" r="7.5" fill="currentColor" fillOpacity={running ? "0.18" : "0.08"} />
+            <path d="M10 2.5h4" />
+            <path d="M12 2.5v3" />
+            <path d="M12 13V9.5" />
+            <path d="m17.5 7.5 1.2-1.2" />
+          </svg>
+          {running && (
             <span
               className={`absolute -top-0.5 -right-0.5 h-1.5 w-1.5 animate-pulse rounded-full ${
-                isBreak ? "bg-emerald-500" : "bg-rose-500"
+                isBreak ? "bg-emerald-500" : "bg-[#f59e0b]"
               }`}
             />
-          ) : (
-            hasPending && (
-              <span className="wdi-accent-bg absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full" />
-            )
           )}
         </div>
       );

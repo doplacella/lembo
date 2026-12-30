@@ -131,14 +131,14 @@ export function useIslandBottomProgress({
       };
     }
     if (
-      activePlugin !== "notes" &&
+      activePlugin !== "pomodoro" &&
       pomodoro.isRunning &&
       pomodoro.totalSeconds > 0
     ) {
       const done = Math.max(0, pomodoro.totalSeconds - pomodoro.secondsLeft);
       return {
         pct: (done / pomodoro.totalSeconds) * 100,
-        color: pomodoro.phase === "focus" ? "var(--wdi-accent)" : "#10b981",
+        color: pomodoro.phase === "focus" ? "#f59e0b" : "#10b981",
       };
     }
     return null;

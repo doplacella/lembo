@@ -9,13 +9,14 @@ const {
   DEFAULT_BAR_BEHAVIOR_PREFS,
   DEFAULT_COMPACT_INDICATORS_PREFS,
   DEFAULT_PLUGINS,
+  DEFAULT_POMODORO_PREFS,
   mapLegacyPluginId,
   mergeSavedJson,
   mergeSavedPlugins,
 } = prefsCore;
 
 test("DEFAULT_PLUGINS and storage keys are unique and well-formed", () => {
-  assert.equal(DEFAULT_PLUGINS.length, 18);
+  assert.equal(DEFAULT_PLUGINS.length, 19);
   const ids = DEFAULT_PLUGINS.map((p) => p.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const plugin of DEFAULT_PLUGINS) {
@@ -36,7 +37,7 @@ test("DEFAULT_PLUGINS and storage keys are unique and well-formed", () => {
 
 test("mapLegacyPluginId consolidates legacy widget IDs and leaves current IDs intact", () => {
   assert.equal(mapLegacyPluginId("dropshelf"), "clipboard");
-  assert.equal(mapLegacyPluginId("pomodoro"), "notes");
+  assert.equal(mapLegacyPluginId("pomodoro"), "pomodoro");
   assert.equal(mapLegacyPluginId("network"), "sysmon");
   assert.equal(mapLegacyPluginId("battery"), "sysmon");
   assert.equal(mapLegacyPluginId("media"), "media");
@@ -80,9 +81,10 @@ test("mergeSavedPlugins migrates legacy groups with OR semantics, deduplicates, 
 
   assert.equal(migrated.length, DEFAULT_PLUGINS.length);
   assert.deepEqual(
-    migrated.slice(0, 4).map((p) => [p.id, p.enabled]),
+    migrated.slice(0, 5).map((p) => [p.id, p.enabled]),
     [
       ["clipboard", true],
+      ["pomodoro", false],
       ["notes", false],
       ["sysmon", true],
       ["media", false],
@@ -91,6 +93,7 @@ test("mergeSavedPlugins migrates legacy groups with OR semantics, deduplicates, 
   // Missing defaults appended without duplication
   assert.equal(new Set(migrated.map((p) => p.id)).size, DEFAULT_PLUGINS.length);
   assert.equal(DEFAULT_PLUGINS.find((p) => p.id === "notes").enabled, true);
+  assert.equal(DEFAULT_PLUGINS.find((p) => p.id === "pomodoro").enabled, true);
 });
 
 test("mergeSavedJson safely ignores non-object payloads and merges partial preferences", () => {
@@ -115,4 +118,9 @@ test("mergeSavedJson safely ignores non-object payloads and merges partial prefe
   const compactMerged = mergeSavedJson({ showBattery: true }, DEFAULT_COMPACT_INDICATORS_PREFS);
   assert.equal(compactMerged.showBattery, true);
   assert.equal(compactMerged.showPrivacyLeds, true);
+
+  const pomMerged = mergeSavedJson({ dialClickEnabled: false }, DEFAULT_POMODORO_PREFS);
+  assert.equal(pomMerged.dialClickEnabled, false);
+  assert.equal(DEFAULT_POMODORO_PREFS.dialClickEnabled, true);
+  assert.equal(pomMerged.soundEnabled, true);
 });

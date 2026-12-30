@@ -42,7 +42,8 @@ export const DEFAULT_PLUGINS: PluginConfig[] = [
   { id: "filetools", label: "Strumenti File", enabled: true },
   { id: "whatsapp", label: "Contatti", enabled: true },
   { id: "screenshot", label: "Screenshot", enabled: true },
-  { id: "notes", label: "Focus (Note e Timer)", enabled: true },
+  { id: "notes", label: "Note Rapide", enabled: true },
+  { id: "pomodoro", label: "Timer Pomodoro", enabled: true },
   { id: "weather", label: "Meteo", enabled: true },
   { id: "quickactions", label: "Azioni rapide", enabled: true },
   { id: "sysmon", label: "Sistema e Batteria", enabled: true },
@@ -273,6 +274,7 @@ export const DEFAULT_POMODORO_PREFS: PomodoroPreferences = {
   shortBreakMinutes: 5,
   longBreakMinutes: 15,
   soundEnabled: true,
+  dialClickEnabled: true,
 };
 
 export const DEFAULT_TRANSLATOR_PREFS: TranslatorPreferences = {
@@ -287,7 +289,6 @@ export const DEFAULT_TRANSLATOR_PREFS: TranslatorPreferences = {
 export const DEFAULT_NEWS_PREFS: NewsPreferences = DEFAULT_NEWS_PREFS_VALUE;
 
 const CLIP_LEGACY_GROUP = ["clipboard", "dropshelf"];
-const FOCUS_LEGACY_GROUP = ["notes", "pomodoro"];
 const SYS_LEGACY_GROUP = ["sysmon", "network", "battery"];
 
 export interface SavedPluginEntry {
@@ -297,7 +298,6 @@ export interface SavedPluginEntry {
 
 export function mapLegacyPluginId(rawId: string): string {
   if (rawId === "dropshelf") return "clipboard";
-  if (rawId === "pomodoro") return "notes";
   if (rawId === "network" || rawId === "battery") return "sysmon";
   return rawId;
 }
@@ -309,8 +309,8 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 /**
  * Normalizza e migra la lista di plugin salvata in `localStorage`:
  * - ignora payload non validi o voci malformate;
- * - fonde gli ID legacy (`dropshelf`→`clipboard`, `pomodoro`→`notes`,
- *   `network`/`battery`→`sysmon`) mantenendo attivo il gruppo se almeno uno era attivo;
+ * - fonde gli ID legacy (`dropshelf`→`clipboard`, `network`/`battery`→`sysmon`)
+ *   mantenendo attivo il gruppo se almeno uno era attivo;
  * - preserva l'ordine salvato, elimina duplicati e accoda i plugin predefiniti mancanti.
  */
 export function mergeSavedPlugins(raw: unknown): PluginConfig[] {
@@ -341,8 +341,6 @@ export function mergeSavedPlugins(raw: unknown): PluginConfig[] {
       let enabled = item.enabled;
       if (def.id === "clipboard" && hasAnyLegacy(CLIP_LEGACY_GROUP)) {
         enabled = legacyGroupEnabled(CLIP_LEGACY_GROUP);
-      } else if (def.id === "notes" && hasAnyLegacy(FOCUS_LEGACY_GROUP)) {
-        enabled = legacyGroupEnabled(FOCUS_LEGACY_GROUP);
       } else if (def.id === "sysmon" && hasAnyLegacy(SYS_LEGACY_GROUP)) {
         enabled = legacyGroupEnabled(SYS_LEGACY_GROUP);
       }

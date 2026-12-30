@@ -15,7 +15,7 @@ export const WIDGET_GROUPS: { title: string; ids: PluginId[] }[] = [
   },
   {
     title: "Produttività",
-    ids: ["meetings", "calendar", "drive", "clipboard", "filetools", "whatsapp", "notes"],
+    ids: ["meetings", "calendar", "drive", "clipboard", "filetools", "whatsapp", "notes", "pomodoro"],
   },
   {
     title: "Utilità",
@@ -183,6 +183,16 @@ export const SidebarStaticPluginIcon: React.FC<{
             strokeLinejoin="round"
             d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"
           />
+        </svg>
+      );
+    case "pomodoro":
+      return (
+        <svg className={cls} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <circle cx="12" cy="13" r="7.5" fill="currentColor" fillOpacity="0.12" />
+          <path d="M10 2.5h4" />
+          <path d="M12 2.5v3" />
+          <path d="M12 13V9.5" />
+          <path d="m17.5 7.5 1.2-1.2" />
         </svg>
       );
     case "weather":

@@ -13,6 +13,7 @@ export type PluginId =
   | "clipboard"
   | "quickactions"
   | "notes"
+  | "pomodoro"
   | "translator"
   | "news"
   | "whatsapp"
@@ -388,6 +389,7 @@ export interface PomodoroPreferences {
   shortBreakMinutes: number;
   longBreakMinutes: number;
   soundEnabled: boolean;
+  dialClickEnabled?: boolean;
 }
 
 export interface PomodoroState {
