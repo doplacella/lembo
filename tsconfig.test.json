@@ -37,6 +37,7 @@
     "src/utils/downloadsCore.ts",
     "src/utils/pillVisualsCore.ts",
     "src/utils/wavyPathCore.ts",
-    "src/utils/bluetoothCore.ts"
+    "src/utils/bluetoothCore.ts",
+    "src/utils/wifiCore.ts"
   ]
 }

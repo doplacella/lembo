@@ -135,6 +135,10 @@ use plugins::whatsapp::{
     set_whatsapp_detailed_active, set_whatsapp_live_in_ultra, whatsapp_clear_all,
     whatsapp_mark_all_read, whatsapp_mark_read,
 };
+use plugins::wifi_manager::{
+    init_wifi_manager, wifi_clear_transient_state, wifi_connect_network, wifi_disconnect,
+    wifi_forget_profile, wifi_get_state, wifi_refresh_networks,
+};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use serde::{Deserialize, Serialize};
 use std::ffi::c_void;
@@ -1758,6 +1762,12 @@ pub fn run() {
             bt_cancel_custom_pairing,
             bt_set_device_connected,
             bt_unpair_device,
+            wifi_get_state,
+            wifi_refresh_networks,
+            wifi_connect_network,
+            wifi_disconnect,
+            wifi_forget_profile,
+            wifi_clear_transient_state,
             get_notes_state,
             add_note_item,
             toggle_note_done,
@@ -1931,6 +1941,9 @@ pub fn run() {
 
             let bt_manager_state = init_bt_manager();
             app.manage(bt_manager_state);
+
+            let wifi_manager_state = init_wifi_manager();
+            app.manage(wifi_manager_state);
 
             let notes_state = init_notes(app.handle());
             app.manage(notes_state);

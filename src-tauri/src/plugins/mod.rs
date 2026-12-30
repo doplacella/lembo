@@ -27,3 +27,4 @@ pub mod volume;
 pub mod weather;
 pub mod webradio;
 pub mod whatsapp;
+pub mod wifi_manager;

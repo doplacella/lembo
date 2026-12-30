@@ -6,7 +6,9 @@ import {
   QuickActionTileId,
   QuickActionsPayload,
 } from "../../types/plugins";
+import { useWifiManager } from "../../hooks/useWifiManager";
 import { QuickActionsBluetoothPane } from "./QuickActionsBluetoothPane";
+import { QuickActionsWifiPane } from "./QuickActionsWifiPane";
 
 const DEFAULT_ENABLED_TILES: QuickActionTileId[] = [
   "bluetooth",
@@ -52,10 +54,13 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
     "sleep" | "restart" | "recycle" | null
   >(null);
   const [btPaneOpen, setBtPaneOpen] = useState(false);
+  const [wifiPaneOpen, setWifiPaneOpen] = useState(false);
   const btManager = useBluetoothManager(btPaneOpen);
+  const wifiManager = useWifiManager(wifiPaneOpen);
 
   const handleOpenBtPane = () => {
     setConfirmAction(null);
+    setWifiPaneOpen(false);
     setBtPaneOpen(true);
     if (quickActions.bluetoothAvailable && quickActions.bluetoothEnabled) {
       void btManager.startScan();
@@ -69,6 +74,43 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
     void btManager.cancelPairing();
     setBtPaneOpen(false);
   };
+
+  const handleOpenWifiPane = () => {
+    setConfirmAction(null);
+    setBtPaneOpen(false);
+    setWifiPaneOpen(true);
+    if (quickActions.wifiAvailable && quickActions.wifiEnabled) {
+      void wifiManager.refreshNetworks(true);
+    } else {
+      void wifiManager.refreshNetworks(false);
+    }
+  };
+
+  const handleCloseWifiPane = () => {
+    wifiManager.clearTransientState();
+    setWifiPaneOpen(false);
+  };
+
+  if (wifiPaneOpen) {
+    return (
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex flex-col justify-between px-0.5"
+      >
+        <QuickActionsWifiPane
+          wifiEnabled={Boolean(quickActions.wifiEnabled)}
+          wifiAvailable={Boolean(quickActions.wifiAvailable)}
+          toggleBusy={busyAction === "wifi"}
+          animationsEnabled={animationsEnabled}
+          manager={wifiManager}
+          onBack={handleCloseWifiPane}
+          onToggleWifi={() => onToggleWifi?.()}
+          onOpenWifiSettings={() => onRunSystemAction("settings_wifi")}
+          onOpenLocationSettings={() => onRunSystemAction("settings_location")}
+        />
+      </div>
+    );
+  }
 
   if (btPaneOpen) {
     return (
@@ -227,10 +269,11 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
             </button>
             <button
               type="button"
-              onClick={() => onRunSystemAction("settings_wifi")}
-              title={t("quickactions.wifi.openSettings")}
-              aria-label={t("quickactions.wifi.openSettings")}
-              className="flex w-6 shrink-0 items-center justify-center border-l border-black/8 opacity-75 transition hover:bg-black/8 hover:opacity-100 dark:border-white/10 dark:hover:bg-white/10 cursor-pointer"
+              disabled={!quickActions.wifiAvailable}
+              onClick={handleOpenWifiPane}
+              title={t("quickactions.wifi.openNetworks")}
+              aria-label={t("quickactions.wifi.openNetworks")}
+              className="flex w-6 shrink-0 items-center justify-center border-l border-black/8 opacity-75 transition hover:bg-black/8 hover:opacity-100 disabled:opacity-35 dark:border-white/10 dark:hover:bg-white/10 cursor-pointer"
             >
               <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />

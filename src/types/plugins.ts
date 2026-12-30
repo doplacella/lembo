@@ -771,6 +771,66 @@ export interface BluetoothManagerPayload {
   lastError: string | null;
 }
 
+export type WifiSecurityKind =
+  | "open"
+  | "owe"
+  | "wep"
+  | "wpa"
+  | "wpa2"
+  | "wpa3"
+  | "enterprise";
+
+export interface WifiNetworkItem {
+  ssid: string;
+  ssidHex: string;
+  profileName: string;
+  signalQuality: number;
+  isConnected: boolean;
+  hasProfile: boolean;
+  isSecured: boolean;
+  securityKind: WifiSecurityKind;
+  securityLabel: string;
+  phyLabel?: string | null;
+  authAlgo: number;
+  cipherAlgo: number;
+  bssType: number;
+  connectable: boolean;
+  requiresPassword: boolean;
+  needsWindowsSettings: boolean;
+}
+
+export interface WifiSavedProfile {
+  name: string;
+  inRange: boolean;
+  isConnected: boolean;
+}
+
+export interface WifiManagerPayload {
+  adapterAvailable: boolean;
+  adapterName?: string | null;
+  scanning: boolean;
+  connected: WifiNetworkItem | null;
+  savedInRange: WifiNetworkItem[];
+  available: WifiNetworkItem[];
+  savedOutOfRange: WifiSavedProfile[];
+  locationDenied: boolean;
+  lastError: string | null;
+  lastNotice: string | null;
+}
+
+export interface WifiConnectInput {
+  ssid: string;
+  ssidHex?: string | null;
+  profileName?: string | null;
+  password?: string | null;
+  securityKind: WifiSecurityKind;
+  authAlgo: number;
+  cipherAlgo: number;
+  bssType: number;
+  hasProfile: boolean;
+  autoConnect?: boolean;
+}
+
 export interface ClipboardItem {
   id: string;
   itemType?: "text" | "image";
