@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -86,7 +86,6 @@ import {
 import {
   getAccentMeta,
   hexToRgba,
-  isNativeAcrylicOpacityActive,
   opacityToTransparencyPercent,
   resolveBarShadowFilter,
   resolveIconVisibility,
@@ -142,6 +141,11 @@ import { SystemHudStrip } from "./SystemHudStrip";
 import { NotchBottomProgress } from "./NotchBottomProgress";
 import { translatePluginLabel, useI18n } from "../../i18n";
 import type { ActiveWorkspaceProps } from "./lemboTypes";
+import { useIslandSystemHuds } from "./hooks/useIslandSystemHuds";
+import { useIslandLiveActivities } from "./hooks/useIslandLiveActivities";
+import { useIslandActiveTelemetry } from "./hooks/useIslandActiveTelemetry";
+import { useIslandMorphEngine } from "./hooks/useIslandMorphEngine";
+import { useIslandBottomProgress } from "./hooks/useIslandBottomProgress";
 
 export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   effectiveTheme,
@@ -677,82 +681,17 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     };
   }, []);
 
-  handleLanFileReceivedRef.current = (fileName: string) => {
-    triggerSystemHud({ kind: "lanShare", label: t("hud.lanReceived", { file: fileName }) }, 2600);
-  };
-
-  // Mantiene sincronizzati i flag di soppressione HUD letti dal componente radice
-  useEffect(() => {
-    return () => {
-      volumeHudSuppressedRef.current = false;
-      collapsingHudSuppressedRef.current = false;
-    };
-  }, [volumeHudSuppressedRef, collapsingHudSuppressedRef]);
-
-  // HUD luminosità e collegamento/scollegamento alimentazione elettrica
-  const prevBatteryHudRef = useRef<{
-    brightness: number | null;
-    plugged: boolean;
-  } | null>(null);
-  useEffect(() => {
-    if (!battery) return;
-    const plugged = Boolean(battery.isPluggedIn || battery.isCharging);
-    const bright =
-      typeof battery.brightnessPercent === "number" &&
-      Number.isFinite(battery.brightnessPercent)
-        ? Math.round(battery.brightnessPercent)
-        : null;
-    const prev = prevBatteryHudRef.current;
-    prevBatteryHudRef.current = { brightness: bright, plugged };
-    if (!prev) return;
-    if (activePlugin === "sysmon" && telemetryTab === "battery") return;
-
-    if (battery.hasBattery && prev.plugged !== plugged) {
-      triggerSystemHud(
-        {
-          kind: "power",
-          label: plugged ? t("hud.powerAc") : t("hud.powerBattery"),
-          valuePercent: battery.percent,
-          active: plugged,
-        },
-        2200
-      );
-    } else if (bright !== null && prev.brightness !== null && prev.brightness !== bright) {
-      triggerSystemHud(
-        { kind: "brightness", label: t("hud.brightness"), valuePercent: bright },
-        1550
-      );
-    }
-  }, [battery, activePlugin, telemetryTab, triggerSystemHud, t]);
-
-  // HUD batteria periferiche Bluetooth (nuova connessione o soglia <= 20%, solo dopo il primo load)
-  const prevBtMapRef = useRef<Map<string, number> | null>(null);
-  useEffect(() => {
-    if (!btLoaded) return;
-    const nextMap = new Map(btDevices.map((d) => [d.id, d.percent]));
-    const prevMap = prevBtMapRef.current;
-    prevBtMapRef.current = nextMap;
-    if (!prevMap) return;
-    if (activePlugin === "sysmon" && telemetryTab === "battery") return;
-
-    for (const dev of btDevices) {
-      const prevPct = prevMap.get(dev.id);
-      if (prevPct === undefined) {
-        triggerSystemHud(
-          { kind: "btBattery", label: dev.name, valuePercent: dev.percent },
-          2200
-        );
-        break;
-      }
-      if (prevPct > 20 && dev.percent <= 20) {
-        triggerSystemHud(
-          { kind: "btBattery", label: t("hud.btLow", { name: dev.name }), valuePercent: dev.percent },
-          2600
-        );
-        break;
-      }
-    }
-  }, [btDevices, btLoaded, activePlugin, telemetryTab, triggerSystemHud, t]);
+  useIslandSystemHuds({
+    handleLanFileReceivedRef,
+    volumeHudSuppressedRef,
+    collapsingHudSuppressedRef,
+    battery,
+    btDevices,
+    btLoaded,
+    activePlugin,
+    telemetryTab,
+    triggerSystemHud,
+  });
 
   // Auto-rimozione opzionale delle voci sensibili (OTP, chiavi, password) dagli Appunti
   useEffect(() => {
@@ -928,150 +867,19 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     };
   }, []);
 
-  // --- LIVE ACTIVITIES TRIGGERS ---
-  // 1. Cambio brano su Media Player
-  const lastTrackRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!media || !media.isPlaying || !media.title) return;
-    const key = `${media.appId}::${media.title}::${media.artist}`;
-    if (lastTrackRef.current === null) {
-      lastTrackRef.current = key;
-      return;
-    }
-    if (lastTrackRef.current !== key) {
-      lastTrackRef.current = key;
-      if (liveActivityPrefs.mediaTrackChange) {
-        triggerLiveActivity("media");
-      }
-    }
-  }, [
+  useIslandLiveActivities({
     media,
-    liveActivityPrefs.mediaTrackChange,
-    triggerLiveActivity,
-  ]);
-
-  // 2. Completamento ciclo Timer Pomodoro
-  const prevPomodoroSessionsRef = useRef<number>(pomodoro.completedSessions);
-  const prevPomodoroRunningRef = useRef<boolean>(pomodoro.isRunning);
-  useEffect(() => {
-    const justFinished =
-      prevPomodoroRunningRef.current &&
-      !pomodoro.isRunning &&
-      pomodoro.secondsLeft === pomodoro.totalSeconds;
-    const sessionsIncreased =
-      pomodoro.completedSessions > prevPomodoroSessionsRef.current;
-
-    prevPomodoroRunningRef.current = pomodoro.isRunning;
-    prevPomodoroSessionsRef.current = pomodoro.completedSessions;
-
-    if ((justFinished || sessionsIncreased) && liveActivityPrefs.pomodoroComplete) {
-      triggerLiveActivity("notes");
-    }
-  }, [
-    pomodoro.isRunning,
-    pomodoro.secondsLeft,
-    pomodoro.totalSeconds,
-    pomodoro.completedSessions,
-    liveActivityPrefs.pomodoroComplete,
-    triggerLiveActivity,
-  ]);
-
-  // 3. Riunione/Evento Google Calendar imminente (promemoria per-evento o soglia globale)
-  const alertedEventsRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (!google.authenticated || !liveActivityPrefs.calendarAlert) return;
-    const defaultLeadMins = calendarPrefs.reminderMinutes ?? 2;
-    for (const ev of google.events) {
-      if (ev.isPast || ev.isAllDay || ev.startsInMinutes === null) continue;
-      if (ev.useDefaultReminder === false && ev.reminderMinutes == null) continue;
-      const effectiveLeadMins =
-        ev.reminderMinutes != null && ev.reminderMinutes >= 0
-          ? ev.reminderMinutes
-          : defaultLeadMins;
-      const alertKey = `${ev.id}:${effectiveLeadMins}`;
-      if (
-        ev.startsInMinutes >= 0 &&
-        ev.startsInMinutes <= effectiveLeadMins &&
-        !alertedEventsRef.current.has(alertKey)
-      ) {
-        alertedEventsRef.current.add(alertKey);
-        triggerLiveActivity("calendar");
-        break;
-      }
-    }
-  }, [
-    google.authenticated,
-    google.events,
-    calendarPrefs.reminderMinutes,
-    liveActivityPrefs.calendarAlert,
-    triggerLiveActivity,
-  ]);
-
-  // 4. Nuovi messaggi WhatsApp in arrivo
-  const prevWhatsAppUnreadRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (prevWhatsAppUnreadRef.current === null) {
-      prevWhatsAppUnreadRef.current = whatsapp.unreadCount;
-      return;
-    }
-    const increased = whatsapp.unreadCount > prevWhatsAppUnreadRef.current;
-    prevWhatsAppUnreadRef.current = whatsapp.unreadCount;
-    if (increased && liveActivityPrefs.whatsappAlert) {
-      triggerLiveActivity("whatsapp");
-    }
-  }, [whatsapp.unreadCount, liveActivityPrefs.whatsappAlert, triggerLiveActivity]);
-
-  // 4B. Switch automatico profilo energetico al cambio alimentazione CA / Batteria
-  const lastPluggedStateRef = useRef<boolean | null>(null);
-  useEffect(() => {
-    if (!battery || !battery.hasBattery) return;
-    const isPlugged = Boolean(battery.isPluggedIn || battery.isCharging);
-    if (lastPluggedStateRef.current === null) {
-      lastPluggedStateRef.current = isPlugged;
-      return;
-    }
-    if (lastPluggedStateRef.current !== isPlugged) {
-      lastPluggedStateRef.current = isPlugged;
-      if (batteryPrefs.autoSwitchProfiles) {
-        const desired = isPlugged
-          ? batteryPrefs.preferredAcProfile
-          : batteryPrefs.preferredBatteryProfile;
-        if (desired && desired !== battery.powerProfile) {
-          selectPowerProfile(desired);
-        }
-      }
-    }
-  }, [
+    pomodoro,
+    google,
+    calendarPrefs,
+    whatsapp,
     battery,
-    batteryPrefs.autoSwitchProfiles,
-    batteryPrefs.preferredAcProfile,
-    batteryPrefs.preferredBatteryProfile,
+    batteryPrefs,
+    liveActivityPrefs,
     selectPowerProfile,
-  ]);
-
-  // 5. Batteria scarica sotto la soglia configurata
-  const lowBatteryAlertedRef = useRef<boolean>(false);
-  useEffect(() => {
-    if (!battery || !battery.hasBattery) return;
-    if (battery.isCharging || battery.isPluggedIn) {
-      lowBatteryAlertedRef.current = false;
-      return;
-    }
-    if (
-      battery.percent <= batteryPrefs.lowBatteryThreshold &&
-      !lowBatteryAlertedRef.current &&
-      liveActivityPrefs.batteryLow
-    ) {
-      lowBatteryAlertedRef.current = true;
-      setTelemetryTab("battery");
-      triggerLiveActivity("sysmon");
-    }
-  }, [
-    battery,
-    batteryPrefs.lowBatteryThreshold,
-    liveActivityPrefs.batteryLow,
+    setTelemetryTab,
     triggerLiveActivity,
-  ]);
+  });
 
   const clearCloseTimer = () => {
     if (closeTimerRef.current !== null) {
@@ -1414,370 +1222,39 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     ? COLLAPSED_HEIGHT + contentHeight
     : COLLAPSED_HEIGHT;
 
-  // Attiva cattura spettro audio e telemetria dettagliata solo quando i rispettivi pannelli sono aperti
-  useEffect(() => {
-    if (activePlugin === "volume") {
-      invoke("set_volume_spectrum_active", { active: true }).catch(() => {});
-      return () => {
-        invoke("set_volume_spectrum_active", { active: false }).catch(() => {});
-      };
-    }
-  }, [activePlugin]);
-
-  useEffect(() => {
-    invoke("set_active_drop_target", {
-      target:
-        activePlugin === "filetools"
-          ? "filetools"
-          : activePlugin === "media"
-          ? "media"
-          : "dropshelf",
-    }).catch(() => {});
-  }, [activePlugin]);
-
-  useEffect(() => {
-    setDropShelfClearOnExit(Boolean(dropShelfPrefs.clearOnExit));
-  }, [dropShelfPrefs.clearOnExit, setDropShelfClearOnExit]);
-
-  useEffect(() => {
-    if (activePlugin === "sysmon" && telemetryTab === "sysmon") {
-      invoke("set_sysmon_detailed_active", { active: true }).catch(() => {});
-      return () => {
-        invoke("set_sysmon_detailed_active", { active: false }).catch(() => {});
-      };
-    }
-  }, [activePlugin, telemetryTab]);
-
-  useEffect(() => {
-    if (activePlugin === "sysmon" && telemetryTab === "battery") {
-      invoke("set_battery_detailed_active", { active: true }).catch(() => {});
-      return () => {
-        invoke("set_battery_detailed_active", { active: false }).catch(() => {});
-      };
-    }
-  }, [activePlugin, telemetryTab]);
-
-  useEffect(() => {
-    if (activePlugin === "screenshot") {
-      invoke("set_screenshot_detailed_active", { active: true }).catch(() => {});
-      return () => {
-        invoke("set_screenshot_detailed_active", { active: false }).catch(() => {});
-      };
-    }
-  }, [activePlugin]);
-
-  useEffect(() => {
-    if (activePlugin === "drive") {
-      invoke("set_recent_files_detailed_active", { active: true }).catch(() => {});
-      return () => {
-        invoke("set_recent_files_detailed_active", { active: false }).catch(() => {});
-      };
-    }
-  }, [activePlugin]);
-
-  useEffect(() => {
-    if (activePlugin === "whatsapp") {
-      invoke("set_whatsapp_detailed_active", { active: true }).catch(() => {});
-      return () => {
-        invoke("set_whatsapp_detailed_active", { active: false }).catch(() => {});
-      };
-    }
-  }, [activePlugin]);
-
-  useEffect(() => {
-    if (activePlugin === "meetings") {
-      invoke("set_meetings_detailed_active", { active: true }).catch(() => {});
-      return () => {
-        invoke("set_meetings_detailed_active", { active: false }).catch(() => {});
-      };
-    }
-  }, [activePlugin]);
-
-  const { autoSyncIconsIfNeeded, setMetadataPanelActive } = webRadio;
-  const { setTickActive: setLocalMediaTickActive } = localMedia;
-  useEffect(() => {
-    const isMediaOpen = activePlugin === "media";
-    setMetadataPanelActive(isMediaOpen);
-    setLocalMediaTickActive(isMediaOpen);
-    if (isMediaOpen) {
-      autoSyncIconsIfNeeded();
-    }
-  }, [
+  useIslandActiveTelemetry({
     activePlugin,
-    autoSyncIconsIfNeeded,
-    setMetadataPanelActive,
-    setLocalMediaTickActive,
-  ]);
-
-  useEffect(() => {
-    if (activePlugin === "sysmon" && telemetryTab === "network") {
-      invoke("set_network_detailed_active", { active: true }).catch(() => {});
-      return () => {
-        invoke("set_network_detailed_active", { active: false }).catch(() => {});
-      };
-    }
-  }, [activePlugin, telemetryTab]);
-
-  const lastSentBoundsRef = useRef<{
-    x: number;
-    width: number;
-    height: number;
-  }>({ x: -1, width: -1, height: -1 });
-  const lastSentBackdropRef = useRef<{
-    x: number;
-    width: number;
-    height: number;
-    ear: number;
-    bot: number;
-    opacity: number;
-    visible: boolean;
-  }>({ x: -1, width: -1, height: -1, ear: -1, bot: -1, opacity: -1, visible: false });
-  const nativeAcrylicVisible = Boolean(
-    (appearancePrefs.nativeAcrylic ?? true) &&
-      isNativeAcrylicOpacityActive(appearancePrefs.barOpacity)
-  );
-  const currentFillOpacity = Math.min(
-    1,
-    Math.max(
-      0,
-      Number.isFinite(appearancePrefs.barOpacity)
-        ? Math.round(appearancePrefs.barOpacity) / 100
-        : 1
-    )
-  );
-
-  syncLiveFrameRef.current = (forceCommitState = false): boolean => {
-    const el = notchRef.current;
-    if (!el) return true;
-    const rect = el.getBoundingClientRect();
-    if (rect.height <= 0 || rect.width <= 0) return false;
-
-    const minH =
-      isCollapsingToUltra || isEnteringFromUltra || rect.height < COLLAPSED_HEIGHT
-        ? ULTRA_COMPACT_HEIGHT
-        : COLLAPSED_HEIGHT;
-    const roundedH = Math.round(rect.height);
-    const roundedInnerW = Math.round(rect.width);
-    const safeLiveW = Math.max(74, roundedInnerW);
-    const safeLiveH = Math.max(minH, roundedH);
-    const curEarR = interpolateNotchWingWidth(safeLiveH);
-    const curFootInset = interpolateNotchFootInset(safeLiveH);
-    const geomNow = buildNotchSCurveGeometry(
-      safeLiveW,
-      safeLiveH,
-      curEarR,
-      BOTTOM_RADIUS,
-      curFootInset
-    );
-    const curBotR = safeLiveH > COLLAPSED_HEIGHT ? BOTTOM_RADIUS : 0;
-
-    // Aggiornamento sincrono diretto dei nodi DOM nello stesso frame (0 lag dietro motion.div)
-    const domGeom: NotchBackdropDomGeom = {
-      svgW: geomNow.svgW,
-      svgH: safeLiveH,
-      safeW: safeLiveW,
-      activeEarR: curEarR,
-      activeBotR: geomNow.activeBottomRadius,
-      fillPath: geomNow.fillPath,
-      strokePath: geomNow.strokePath,
-      innerRimPath: geomNow.innerRimPath,
-    };
-    activeEarRRef.current = curEarR;
-    lastLiveGeomRef.current = domGeom;
-    backdropDomRef.current?.applyGeometry(domGeom);
-    if (expandedClipRef.current) {
-      expandedClipRef.current.style.maxHeight = `${Math.max(
-        0,
-        roundedH - COLLAPSED_HEIGHT
-      )}px`;
-    }
-
-    const nextW = Math.round(roundedInnerW + curEarR * 2);
-    const nextX = Math.round(rect.left + rect.width / 2 - nextW / 2);
-    const prevB = lastSentBoundsRef.current;
-
-    if (
-      Math.abs(prevB.x - nextX) >= 1 ||
-      Math.abs(prevB.width - nextW) >= 1 ||
-      Math.abs(prevB.height - roundedH) >= 1
-    ) {
-      lastSentBoundsRef.current = {
-        x: nextX,
-        width: nextW,
-        height: roundedH,
-      };
-      invoke("update_interactive_bounds", {
-        rect: {
-          x: nextX,
-          y: 0,
-          width: nextW,
-          height: roundedH,
-        },
-      }).catch(() => {});
-    }
-
-    const settled =
-      Math.abs(rect.height - targetHeight) < 0.5 &&
-      Math.abs(rect.width - targetWidth) < 0.5;
-    const nearSettled =
-      Math.abs(rect.height - targetHeight) <= 1.5 &&
-      Math.abs(rect.width - targetWidth) <= 1.5 &&
-      !wheelSqueezeActiveRef.current;
-    isAnimatingGeomRef.current = !settled;
-
-    if (nearSettled) {
-      blurSettledFramesRef.current = Math.min(12, blurSettledFramesRef.current + 1);
-    } else {
-      blurSettledFramesRef.current = 0;
-    }
-
-    const prevA = lastSentBackdropRef.current;
-    if (!nativeAcrylicVisible || !nearSettled) {
-      // Sospende la sfocatura nativa durante l'animazione (zero IPC/SetPath per-frame, zero GPU spike)
-      if (prevA.visible) {
-        if (nativeAcrylicVisible) {
-          didHideBackdropForMotionRef.current = true;
-        } else {
-          didHideBackdropForMotionRef.current = false;
-        }
-        lastSentBackdropRef.current = {
-          ...prevA,
-          visible: false,
-        };
-        invoke("update_notch_backdrop_geometry", {
-          geom: {
-            x: nextX,
-            y: 0,
-            width: nextW,
-            height: roundedH,
-            earRadius: curEarR,
-            bottomRadius: curBotR,
-            opacity: 0,
-            fadeIn: false,
-            visible: false,
-          },
-        }).catch(() => {});
-      }
-    } else {
-      const finalH = Math.max(minH, Math.round(targetHeight));
-      const finalInnerW = Math.max(74, Math.round(targetWidth));
-      const finalEarR = interpolateNotchWingWidth(finalH);
-      const finalBotR = finalH > COLLAPSED_HEIGHT ? BOTTOM_RADIUS : 0;
-      const finalW = Math.round(finalInnerW + finalEarR * 2);
-      const finalX = Math.round(rect.left + rect.width / 2 - finalW / 2);
-
-      const readyToShow =
-        prevA.visible ||
-        !appearancePrefs.animationsEnabled ||
-        forceCommitState ||
-        blurSettledFramesRef.current >= 2;
-      const changed =
-        !prevA.visible ||
-        Math.abs(prevA.x - finalX) >= 1 ||
-        Math.abs(prevA.width - finalW) >= 1 ||
-        Math.abs(prevA.height - finalH) >= 1 ||
-        Math.abs(prevA.ear - finalEarR) >= 0.5 ||
-        Math.abs(prevA.bot - finalBotR) >= 0.5 ||
-        Math.abs(prevA.opacity - currentFillOpacity) >= 0.01;
-
-      if (readyToShow && changed) {
-        const shouldFadeIn =
-          !prevA.visible &&
-          appearancePrefs.animationsEnabled &&
-          didHideBackdropForMotionRef.current;
-        didHideBackdropForMotionRef.current = false;
-        lastSentBackdropRef.current = {
-          x: finalX,
-          width: finalW,
-          height: finalH,
-          ear: finalEarR,
-          bot: finalBotR,
-          opacity: currentFillOpacity,
-          visible: true,
-        };
-        invoke("update_notch_backdrop_geometry", {
-          geom: {
-            x: finalX,
-            y: 0,
-            width: finalW,
-            height: finalH,
-            earRadius: finalEarR,
-            bottomRadius: finalBotR,
-            opacity: currentFillOpacity,
-            fadeIn: shouldFadeIn,
-            visible: true,
-          },
-        }).catch(() => {});
-      }
-    }
-
-    if (settled || forceCommitState) {
-      setLiveHeight((prev) =>
-        Math.abs(prev - roundedH) >= 1 ? roundedH : prev
-      );
-      setLiveWidth((prev) =>
-        Math.abs(prev - roundedInnerW) >= 1 ? roundedInnerW : prev
-      );
-    }
-
-    return settled;
-  };
-
-  // Se React ri-renderizza mentre motion.div sta animando, ripristina subito i path correnti prima del paint
-  useLayoutEffect(() => {
-    if (!isAnimatingGeomRef.current || !lastLiveGeomRef.current) return;
-    backdropDomRef.current?.applyGeometry(lastLiveGeomRef.current);
-    if (expandedClipRef.current) {
-      expandedClipRef.current.style.maxHeight = `${Math.max(
-        0,
-        lastLiveGeomRef.current.svgH - COLLAPSED_HEIGHT
-      )}px`;
-    }
+    telemetryTab,
+    dropShelfClearOnExit: dropShelfPrefs.clearOnExit,
+    setDropShelfClearOnExit,
+    autoSyncIconsIfNeeded: webRadio.autoSyncIconsIfNeeded,
+    setMetadataPanelActive: webRadio.setMetadataPanelActive,
+    setLocalMediaTickActive: localMedia.setTickActive,
   });
 
-  useEffect(() => {
-    let rafId = 0;
-    let cancelled = false;
-    let framesAtTarget = 0;
-    isAnimatingGeomRef.current = true;
-
-    const syncGeometry = () => {
-      if (cancelled) return;
-      const vwNow = window.innerWidth;
-      if (vwNow > 0) {
-        setViewportWidth((prev) => (Math.abs(prev - vwNow) > 0.5 ? vwNow : prev));
-      }
-      const settled = syncLiveFrameRef.current?.(false) ?? false;
-      if (settled) {
-        framesAtTarget += 1;
-      } else {
-        framesAtTarget = 0;
-      }
-
-      // Ferma il loop rAF una volta raggiunta la quota finale a riposo
-      if (framesAtTarget < 12) {
-        rafId = window.requestAnimationFrame(syncGeometry);
-      } else {
-        isAnimatingGeomRef.current = false;
-        syncLiveFrameRef.current?.(true);
-      }
-    };
-
-    const handleResize = () => {
-      framesAtTarget = 0;
-      isAnimatingGeomRef.current = true;
-      window.cancelAnimationFrame(rafId);
-      rafId = window.requestAnimationFrame(syncGeometry);
-    };
-
-    rafId = window.requestAnimationFrame(syncGeometry);
-    window.addEventListener("resize", handleResize);
-    return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", handleResize);
-    };
-  }, [targetWidth, targetHeight, activePlugin, nativeAcrylicVisible, currentFillOpacity, viewportWidth, appearancePrefs.barZoom, appearancePrefs.barZoomAuto]);
+  const { lastSentBackdropRef, nativeAcrylicVisible } =
+    useIslandMorphEngine({
+      notchRef,
+      backdropDomRef,
+      expandedClipRef,
+      activeEarRRef,
+      lastLiveGeomRef,
+      isAnimatingGeomRef,
+      didHideBackdropForMotionRef,
+      blurSettledFramesRef,
+      wheelSqueezeActiveRef,
+      syncLiveFrameRef,
+      appearancePrefs,
+      activePlugin,
+      targetWidth,
+      targetHeight,
+      viewportWidth,
+      isCollapsingToUltra,
+      isEnteringFromUltra,
+      setViewportWidth,
+      setLiveHeight,
+      setLiveWidth,
+    });
 
   const todayIsoStr = (() => {
     const d = new Date();
@@ -1935,145 +1412,15 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     "surface"
   );
 
-  // Barra progresso ambient lungo il bordo inferiore della notch (priorità: Locale → GR finito → SMTC → Pomodoro)
-  const smtcDurMs = media
-    ? media.durationMs > 0
-      ? media.durationMs
-      : media.durationSec * 1000
-    : 0;
-  const smtcBasePosMs = media
-    ? livePositionMs > 0
-      ? livePositionMs
-      : media.positionMs > 0
-      ? media.positionMs
-      : media.positionSec * 1000
-    : 0;
-  const showMediaEdgeProgress = Boolean(mediaPrefs.showEdgeProgressBar);
-  const showAmbientLocal =
-    showMediaEdgeProgress &&
-    activePlugin !== "media" &&
-    localMedia.isPlaying &&
-    localMedia.durationMs > 0;
-  const showAmbientRadioFinite =
-    showMediaEdgeProgress &&
-    !showAmbientLocal &&
-    activePlugin !== "media" &&
-    webRadio.isFiniteActive &&
-    webRadio.isPlaying &&
-    webRadio.finiteDurationMs > 0;
-  const showAmbientSmtc =
-    showMediaEdgeProgress &&
-    !showAmbientLocal &&
-    !showAmbientRadioFinite &&
-    activePlugin !== "media" &&
-    Boolean(media?.isPlaying) &&
-    smtcDurMs > 0;
-  const hasAmbientMediaTicker =
-    showAmbientLocal || showAmbientRadioFinite || showAmbientSmtc;
-  const ambientAnchorKey = showAmbientLocal
-    ? `local:${localMedia.activeTrack?.id ?? ""}:${localMedia.durationMs}`
-    : showAmbientRadioFinite
-    ? `radio:${webRadio.activeStationId ?? ""}:${webRadio.finiteDurationMs}`
-    : showAmbientSmtc
-    ? `smtc:${media?.title ?? ""}:${media?.artist ?? ""}:${smtcDurMs}`
-    : "";
-  const ambientBaseMs = showAmbientLocal
-    ? localMedia.positionMs
-    : showAmbientRadioFinite
-    ? webRadio.finitePositionMs
-    : showAmbientSmtc
-    ? smtcBasePosMs
-    : 0;
-  const [ambientProgressTick, setAmbientProgressTick] = useState<number>(0);
-  const ambientAnchorRef = useRef<{ key: string; baseMs: number; at: number } | null>(
-    null
-  );
-
-  useEffect(() => {
-    if (!hasAmbientMediaTicker) {
-      ambientAnchorRef.current = null;
-      return;
-    }
-    ambientAnchorRef.current = {
-      key: ambientAnchorKey,
-      baseMs: ambientBaseMs,
-      at: Date.now(),
-    };
-    const id = window.setInterval(() => {
-      setAmbientProgressTick((t) => (t + 1) % 100000);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [hasAmbientMediaTicker, ambientAnchorKey, ambientBaseMs]);
-
-  const notchBottomProgress = useMemo<{
-    pct: number;
-    color: string;
-  } | null>(() => {
-    if (showAmbientLocal) {
-      const anchor = ambientAnchorRef.current;
-      const elapsed =
-        anchor && anchor.key === ambientAnchorKey
-          ? Math.max(0, Date.now() - anchor.at)
-          : 0;
-      const pos = Math.min(localMedia.durationMs, ambientBaseMs + elapsed);
-      return {
-        pct: (pos / localMedia.durationMs) * 100,
-        color: "var(--wdi-accent)",
-      };
-    }
-    if (showAmbientRadioFinite) {
-      const anchor = ambientAnchorRef.current;
-      const elapsed =
-        anchor && anchor.key === ambientAnchorKey
-          ? Math.max(0, Date.now() - anchor.at)
-          : 0;
-      const pos = Math.min(webRadio.finiteDurationMs, ambientBaseMs + elapsed);
-      return {
-        pct: (pos / webRadio.finiteDurationMs) * 100,
-        color: webRadio.activeStation?.accentHex?.trim() || "var(--wdi-accent)",
-      };
-    }
-    if (showAmbientSmtc) {
-      const anchor = ambientAnchorRef.current;
-      const elapsed =
-        anchor && anchor.key === ambientAnchorKey
-          ? Math.max(0, Date.now() - anchor.at)
-          : 0;
-      const pos = Math.min(smtcDurMs, ambientBaseMs + elapsed);
-      return {
-        pct: (pos / smtcDurMs) * 100,
-        color: "var(--wdi-accent)",
-      };
-    }
-    if (
-      activePlugin !== "notes" &&
-      pomodoro.isRunning &&
-      pomodoro.totalSeconds > 0
-    ) {
-      const done = Math.max(0, pomodoro.totalSeconds - pomodoro.secondsLeft);
-      return {
-        pct: (done / pomodoro.totalSeconds) * 100,
-        color: pomodoro.phase === "focus" ? "var(--wdi-accent)" : "#10b981",
-      };
-    }
-    return null;
-  }, [
-    showAmbientLocal,
-    showAmbientRadioFinite,
-    showAmbientSmtc,
-    ambientAnchorKey,
-    ambientBaseMs,
-    ambientProgressTick,
-    localMedia.durationMs,
-    webRadio.finiteDurationMs,
-    webRadio.activeStation?.accentHex,
-    smtcDurMs,
+  const notchBottomProgress = useIslandBottomProgress({
+    showEdgeProgressBar: Boolean(mediaPrefs.showEdgeProgressBar),
     activePlugin,
-    pomodoro.isRunning,
-    pomodoro.totalSeconds,
-    pomodoro.secondsLeft,
-    pomodoro.phase,
-  ]);
+    media,
+    livePositionMs,
+    localMedia,
+    webRadio,
+    pomodoro,
+  });
 
   return (
     <div
