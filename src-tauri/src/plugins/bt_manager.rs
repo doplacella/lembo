@@ -158,9 +158,7 @@ fn infer_device_kind_from_name(name: &str) -> &'static str {
 }
 
 fn is_bt_base_uuid_tail(data2: u16, data3: u16, data4: &[u8; 8]) -> bool {
-    data2 == 0x0000
-        && data3 == 0x1000
-        && *data4 == [0x80, 0x00, 0x00, 0x80, 0x5F, 0x9B, 0x34, 0xFB]
+    data2 == 0x0000 && data3 == 0x1000 && *data4 == [0x80, 0x00, 0x00, 0x80, 0x5F, 0x9B, 0x34, 0xFB]
 }
 
 fn is_audio_service_uuid(data1: u32, data2: u16, data3: u16, data4: &[u8; 8]) -> bool {
@@ -175,9 +173,11 @@ fn is_audio_service_uuid(data1: u32, data2: u16, data3: u16, data4: &[u8; 8]) ->
 
 fn sort_managed_devices(items: &mut [BluetoothManagedDevice]) {
     items.sort_by(|a, b| {
-        b.is_connected
-            .cmp(&a.is_connected)
-            .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+        b.is_connected.cmp(&a.is_connected).then_with(|| {
+            a.name
+                .to_ascii_lowercase()
+                .cmp(&b.name.to_ascii_lowercase())
+        })
     });
 }
 
@@ -251,7 +251,10 @@ fn map_pairing_status_message(status: &str) -> (bool, String) {
             (false, "Associazione annullata.".to_string())
         }
         "AccessDenied" => (false, "Accesso Bluetooth negato da Windows.".to_string()),
-        "NotReadyToPair" => (false, "Dispositivo non pronto per l'associazione.".to_string()),
+        "NotReadyToPair" => (
+            false,
+            "Dispositivo non pronto per l'associazione.".to_string(),
+        ),
         "OperationAlreadyInProgress" => {
             (false, "Un'altra associazione è già in corso.".to_string())
         }
@@ -286,9 +289,7 @@ fn resolve_active_pairing_decision(
         return false;
     }
     let (lock, cvar) = &*session.responder;
-    let mut slot = lock
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut slot = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     *slot = Some((accept, pin));
     cvar.notify_all();
     true
@@ -304,9 +305,7 @@ fn cancel_any_active_pairing(state: &BtManagerState) {
     };
     if let Some(session) = maybe {
         let (lock, cvar) = &*session.responder;
-        let mut slot = lock
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut slot = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if slot.is_none() {
             *slot = Some((false, String::new()));
             cvar.notify_all();
@@ -343,7 +342,8 @@ mod win {
         BluetoothConnectionStatus, BluetoothDevice, BluetoothLEDevice,
     };
     use windows::Devices::Enumeration::{
-        DeviceInformation, DevicePairingKinds, DevicePairingResultStatus,
+        DeviceInformation, DeviceInformationCustomPairing, DeviceInformationUpdate,
+        DevicePairingKinds, DevicePairingRequestedEventArgs, DevicePairingResultStatus,
         DeviceUnpairingResultStatus, DeviceWatcher, DeviceWatcherStatus,
     };
     use windows::Foundation::{EventRegistrationToken, TypedEventHandler};
@@ -782,16 +782,14 @@ mod win {
     pub fn query_paired_devices() -> Vec<BluetoothManagedDevice> {
         let _com = ComGuard::init();
         let classic_bth = list_classic_bthprops_devices();
-        let connected_classic = collect_connected_winrt_ids(
-            BluetoothDevice::GetDeviceSelectorFromConnectionStatus(
+        let connected_classic =
+            collect_connected_winrt_ids(BluetoothDevice::GetDeviceSelectorFromConnectionStatus(
                 BluetoothConnectionStatus::Connected,
-            ),
-        );
-        let connected_ble = collect_connected_winrt_ids(
-            BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(
+            ));
+        let connected_ble =
+            collect_connected_winrt_ids(BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(
                 BluetoothConnectionStatus::Connected,
-            ),
-        );
+            ));
 
         let mut winrt_paired = list_winrt_paired_for_selector(
             BluetoothDevice::GetDeviceSelectorFromPairingState(true),
@@ -893,77 +891,81 @@ mod win {
         let dirty_add = dirty.clone();
         let paired_add = paired_keys.clone();
         let added_token = watcher
-            .Added(&TypedEventHandler::new(move |_, args| {
-                let Some(info) = args.as_ref() else {
-                    return Ok(());
-                };
-                let Ok(id_h) = info.Id() else {
-                    return Ok(());
-                };
-                let id = id_h.to_string_lossy();
-                let name = info
-                    .Name()
-                    .ok()
-                    .map(|s| s.to_string_lossy().trim().to_string())
-                    .unwrap_or_default();
-                if name.is_empty() {
-                    return Ok(());
-                }
-                let Ok(pairing) = info.Pairing() else {
-                    return Ok(());
-                };
-                if pairing.IsPaired().unwrap_or(false) {
-                    return Ok(());
-                }
-                let can_pair = pairing.CanPair().unwrap_or(true);
-                let transport = classify_transport_from_id(&id);
-                let address_hex = extract_remote_mac_from_device_id(&id).unwrap_or_default();
-                let key = build_device_dedup_key(transport, &address_hex, &id);
-                if paired_add.contains(&key) {
-                    return Ok(());
-                }
+            .Added(&TypedEventHandler::<DeviceWatcher, DeviceInformation>::new(
+                move |_, args| {
+                    let Some(info) = args.as_ref() else {
+                        return Ok(());
+                    };
+                    let Ok(id_h) = info.Id() else {
+                        return Ok(());
+                    };
+                    let id = id_h.to_string_lossy();
+                    let name = info
+                        .Name()
+                        .ok()
+                        .map(|s| s.to_string_lossy().trim().to_string())
+                        .unwrap_or_default();
+                    if name.is_empty() {
+                        return Ok(());
+                    }
+                    let Ok(pairing) = info.Pairing() else {
+                        return Ok(());
+                    };
+                    if pairing.IsPaired().unwrap_or(false) {
+                        return Ok(());
+                    }
+                    let can_pair = pairing.CanPair().unwrap_or(true);
+                    let transport = classify_transport_from_id(&id);
+                    let address_hex = extract_remote_mac_from_device_id(&id).unwrap_or_default();
+                    let key = build_device_dedup_key(transport, &address_hex, &id);
+                    if paired_add.contains(&key) {
+                        return Ok(());
+                    }
 
-                let dev = BluetoothManagedDevice {
-                    id,
-                    device_kind: infer_device_kind_from_name(&name).to_string(),
-                    name,
-                    address_hex,
-                    transport: transport.to_string(),
-                    is_paired: false,
-                    is_connected: false,
-                    can_pair,
-                    can_disconnect: false,
-                };
-                let mut guard = map_add
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                guard.insert(key, dev);
-                dirty_add.store(true, Ordering::SeqCst);
-                Ok(())
-            }))
+                    let dev = BluetoothManagedDevice {
+                        id,
+                        device_kind: infer_device_kind_from_name(&name).to_string(),
+                        name,
+                        address_hex,
+                        transport: transport.to_string(),
+                        is_paired: false,
+                        is_connected: false,
+                        can_pair,
+                        can_disconnect: false,
+                    };
+                    let mut guard = map_add
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    guard.insert(key, dev);
+                    dirty_add.store(true, Ordering::SeqCst);
+                    Ok(())
+                },
+            ))
             .map_err(|e| format!("Errore registrazione handler Added: {e}"))?;
 
         let map_rem = state.discovered_map.clone();
         let dirty_rem = dirty.clone();
         let removed_token = watcher
-            .Removed(&TypedEventHandler::new(move |_, args| {
-                let Some(upd) = args.as_ref() else {
-                    return Ok(());
-                };
-                let Ok(id_h) = upd.Id() else {
-                    return Ok(());
-                };
-                let id = id_h.to_string_lossy();
-                let mut guard = map_rem
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                let before = guard.len();
-                guard.retain(|_, v| v.id != id);
-                if guard.len() != before {
-                    dirty_rem.store(true, Ordering::SeqCst);
-                }
-                Ok(())
-            }))
+            .Removed(&TypedEventHandler::<DeviceWatcher, DeviceInformationUpdate>::new(
+                move |_, args| {
+                    let Some(upd) = args.as_ref() else {
+                        return Ok(());
+                    };
+                    let Ok(id_h) = upd.Id() else {
+                        return Ok(());
+                    };
+                    let id = id_h.to_string_lossy();
+                    let mut guard = map_rem
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    let before = guard.len();
+                    guard.retain(|_, v| v.id != id);
+                    if guard.len() != before {
+                        dirty_rem.store(true, Ordering::SeqCst);
+                    }
+                    Ok(())
+                },
+            ))
             .map_err(|e| format!("Errore registrazione handler Removed: {e}"))?;
 
         let dirty_enum = dirty.clone();
@@ -1175,7 +1177,10 @@ mod win {
             let dev_name_evt = device_name.clone();
             let resp_evt = responder.clone();
 
-            let token = match custom.PairingRequested(&TypedEventHandler::new(move |_, args| {
+            let pairing_handler = TypedEventHandler::<
+                DeviceInformationCustomPairing,
+                DevicePairingRequestedEventArgs,
+            >::new(move |_, args| {
                 let Some(req) = args.as_ref() else {
                     return Ok(());
                 };
@@ -1229,9 +1234,7 @@ mod win {
 
                 let decision = {
                     let (lock, cvar) = &*resp_evt;
-                    let guard = lock
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    let guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                     let (res, _) = cvar
                         .wait_timeout_while(
                             guard,
@@ -1257,7 +1260,8 @@ mod win {
 
                 let _ = deferral.Complete();
                 Ok(())
-            })) {
+            });
+            let token = match custom.PairingRequested(&pairing_handler) {
                 Ok(tok) => tok,
                 Err(e) => {
                     emit_result(
@@ -1334,7 +1338,11 @@ mod win {
         if !any_ok {
             return Err(format!(
                 "Impossibile {} il dispositivo audio (codice {last_rc}).",
-                if connect { "connettere" } else { "disconnettere" }
+                if connect {
+                    "connettere"
+                } else {
+                    "disconnettere"
+                }
             ));
         }
         Ok(())
@@ -1476,10 +1484,7 @@ pub async fn bt_start_scan(app: AppHandle) -> Result<BluetoothManagerPayload, St
 }
 
 #[tauri::command]
-pub fn bt_stop_scan(
-    app: AppHandle,
-    state: State<'_, BtManagerState>,
-) -> BluetoothManagerPayload {
+pub fn bt_stop_scan(app: AppHandle, state: State<'_, BtManagerState>) -> BluetoothManagerPayload {
     win::stop_active_scan(&app, &state);
     state
         .payload

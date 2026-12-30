@@ -23,16 +23,16 @@ use hotkeys::{
     get_hotkey_bindings, is_hotkeys_enabled, set_hotkey_bindings, set_hotkeys_enabled,
     spawn_global_hotkeys, HotkeyBindings,
 };
-use plugins::bt_manager::{
-    bt_cancel_custom_pairing, bt_get_devices_state, bt_refresh_devices, bt_respond_custom_pairing,
-    bt_set_device_connected, bt_start_custom_pairing, bt_start_scan, bt_stop_scan,
-    bt_unpair_device, init_bt_manager,
-};
 use plugins::battery::{
     get_battery_state, init_battery, set_battery_detailed_active, set_battery_live_in_ultra,
     set_monitor_brightness, set_power_profile,
 };
 use plugins::bt_battery::get_bluetooth_battery_devices;
+use plugins::bt_manager::{
+    bt_cancel_custom_pairing, bt_get_devices_state, bt_refresh_devices, bt_respond_custom_pairing,
+    bt_set_device_connected, bt_start_custom_pairing, bt_start_scan, bt_stop_scan,
+    bt_unpair_device, init_bt_manager,
+};
 use plugins::clipboard::{
     clear_clipboard_history, delete_clipboard_item, get_clipboard_state, init_clipboard,
     paste_clipboard_item, set_clipboard_max_items, set_clipboard_save_images,
