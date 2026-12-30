@@ -58,6 +58,7 @@ import {
   LIVE_ACTIVITY_PREFS_KEY,
   loadSavedJson,
   loadSavedPlugins,
+  partitionPluginsByPlacement,
   NETWORK_PREFS_KEY,
   NEWS_PREFS_KEY,
   NOTES_PREFS_KEY,
@@ -878,15 +879,50 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     }
   };
 
+  const isPluginVisibleOnIsland = useCallback(
+    (p: PluginConfig): boolean => {
+      if (!p.enabled) return false;
+      if (
+        p.id === "meetings" &&
+        barBehaviorPrefs.autoHideMeetingsWhenIdle &&
+        !meetings.micInUse &&
+        !meetings.cameraInUse &&
+        activePlugin !== "meetings"
+      ) {
+        return false;
+      }
+      return true;
+    },
+    [
+      barBehaviorPrefs.autoHideMeetingsWhenIdle,
+      meetings.micInUse,
+      meetings.cameraInUse,
+      activePlugin,
+    ]
+  );
+
   const {
     draggingPluginId,
+    dragSource,
     dragOffsetX,
+    dragOffsetY,
+    pointerPos,
+    dropZone,
+    dragOverOverflowButton,
+    dragOverMenuDrawer,
+    menuDropTargetId,
+    barDropTargetIndex,
     registerIconButton,
+    registerMenuTile,
+    registerOverflowButton,
+    registerIconsRow,
+    registerMenuDrawer,
     beginDragPointerDown,
     isDragActivated,
     consumeSuppressedClick,
   } = useBarDragReorder({
     plugins,
+    isPluginVisible: isPluginVisibleOnIsland,
     onSetPlugins: setPlugins,
     onSavePlugins: savePluginsList,
     onDragActivated: () => {
@@ -895,7 +931,19 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       setLiveActivityPlugin(null);
       setHoveredPlugin(null);
     },
+    onDropOntoBar: () => {
+      setOverflowOpen(false);
+    },
   });
+
+  // Se si tiene un'icona trascinata sopra il pulsante `⋯`, apre automaticamente il cassetto per posizionarla con precisione
+  useEffect(() => {
+    if (!dragOverOverflowButton || overflowOpen) return;
+    const timer = window.setTimeout(() => {
+      setOverflowOpen(true);
+    }, 360);
+    return () => window.clearTimeout(timer);
+  }, [dragOverOverflowButton, overflowOpen]);
 
   const scheduleCloseExpanded = () => {
     if (isDragActivated()) return;
@@ -1016,31 +1064,23 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     }
   };
 
-  const enabledPlugins = plugins.filter((p) => p.enabled);
-  const visibleEnabledPlugins = enabledPlugins.filter((p) => {
-    if (
-      p.id === "meetings" &&
-      barBehaviorPrefs.autoHideMeetingsWhenIdle &&
-      !meetings.micInUse &&
-      !meetings.cameraInUse &&
-      activePlugin !== "meetings"
-    ) {
-      return false;
-    }
-    return true;
-  });
-
-  const maxVisibleIcons = barBehaviorPrefs.maxVisibleBarIcons;
-  const hasOverflowIcons =
-    maxVisibleIcons > 0 && visibleEnabledPlugins.length > maxVisibleIcons;
-  const primaryBarPlugins = hasOverflowIcons
-    ? visibleEnabledPlugins.slice(0, maxVisibleIcons)
-    : visibleEnabledPlugins;
-  const overflowBarPlugins = hasOverflowIcons
-    ? visibleEnabledPlugins.slice(maxVisibleIcons)
-    : [];
+  const visibleEnabledPlugins = plugins.filter(isPluginVisibleOnIsland);
+  const { bar: primaryBarPlugins, menu: overflowBarPlugins } =
+    partitionPluginsByPlacement(visibleEnabledPlugins);
+  const hasOverflowIcons = overflowBarPlugins.length > 0;
+  const isDraggingBarIcon =
+    draggingPluginId !== null && dragSource === "bar";
+  const showOverflowButton = hasOverflowIcons || isDraggingBarIcon;
   const isOverflowDrawerVisible =
-    hasOverflowIcons && overflowOpen && !activePlugin;
+    overflowOpen && !activePlugin && (hasOverflowIcons || isDraggingBarIcon);
+  const draggingPluginObj = draggingPluginId
+    ? plugins.find((p) => p.id === draggingPluginId) ?? null
+    : null;
+  const showFloatingDragGhost = Boolean(
+    draggingPluginObj &&
+      pointerPos &&
+      (dragSource === "menu" || dragOverOverflowButton || dragOverMenuDrawer)
+  );
   volumeHudSuppressedRef.current = activePlugin === "volume";
   collapsingHudSuppressedRef.current = isCollapsingToUltra;
 
@@ -1063,7 +1103,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     if (iconsRowRef.current) ro.observe(iconsRowRef.current);
 
     return () => ro.disconnect();
-  }, [primaryBarPlugins.length, hasOverflowIcons, plugins]);
+  }, [primaryBarPlugins.length, showOverflowButton, plugins]);
 
   // Misura altezza del solo pannello espanso attivo
   useEffect(() => {
@@ -1204,7 +1244,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     : activePlugin
     ? Math.max(collapsedWidth, getTabWidth(activePlugin))
     : isOverflowDrawerVisible
-    ? Math.max(collapsedWidth, 300)
+    ? Math.max(collapsedWidth, 340)
     : collapsedWidth;
   const targetHeight = isCollapsingToUltra
     ? ULTRA_COMPACT_HEIGHT
@@ -1532,7 +1572,10 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           style={{ height: safeH < COLLAPSED_HEIGHT ? safeH : COLLAPSED_HEIGHT }}
         >
           <motion.div
-            ref={iconsRowRef}
+            ref={(el) => {
+              iconsRowRef.current = el;
+              registerIconsRow(el);
+            }}
             initial={
               morphFromUltra && appearancePrefs.animationsEnabled
                 ? { opacity: 0, scale: 0.92, y: -2, filter: "blur(1.5px)" }
@@ -1621,18 +1664,40 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             }`}
           >
           {primaryBarPlugins.length === 0 ? (
-            <span className="wdi-icon-glyph px-1.5 text-[11px] font-semibold opacity-80">
-              Lembo
+            <span
+              className={`wdi-icon-glyph rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
+                dropZone === "bar" && dragSource === "menu"
+                  ? "wdi-accent-soft wdi-accent-text ring-1 ring-dashed ring-[var(--wdi-accent)]"
+                  : "opacity-80"
+              }`}
+            >
+              {dropZone === "bar" && dragSource === "menu" ? t("bar.dropHereToBar") : "Lembo"}
             </span>
           ) : (
-            primaryBarPlugins.map((plugin) => {
+            primaryBarPlugins.map((plugin, idx) => {
               const isActive = activePlugin === plugin.id;
               const isPinned = pinnedPlugin === plugin.id;
               const isDraggingThis = draggingPluginId === plugin.id;
+              const showInsertBefore =
+                dragSource === "menu" &&
+                dropZone === "bar" &&
+                barDropTargetIndex === idx;
+              const showInsertAfterLast =
+                dragSource === "menu" &&
+                dropZone === "bar" &&
+                idx === primaryBarPlugins.length - 1 &&
+                barDropTargetIndex !== null &&
+                barDropTargetIndex >= primaryBarPlugins.length;
 
               return (
+                <React.Fragment key={plugin.id}>
+                {showInsertBefore && (
+                  <span
+                    aria-hidden="true"
+                    className="h-5 w-[2.5px] shrink-0 rounded-full bg-[var(--wdi-accent)] shadow-[0_0_6px_var(--wdi-accent)]"
+                  />
+                )}
                 <button
-                  key={plugin.id}
                   ref={(el) => registerIconButton(plugin.id, el)}
                   type="button"
                   title={
@@ -1645,7 +1710,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                   aria-label={translatePluginLabel(plugin.id, plugin.label, t)}
                   onPointerDown={(e) => {
                     if (e.button !== 0) return;
-                    beginDragPointerDown(plugin.id, e.clientX);
+                    beginDragPointerDown(plugin.id, e.clientX, e.clientY, "bar");
                   }}
                   onMouseEnter={() => handleIconEnter(plugin.id)}
                   onContextMenu={(e) => {
@@ -1679,7 +1744,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                   style={
                     isDraggingThis
                       ? {
-                          transform: `translateX(${dragOffsetX}px) scale(1.14)`,
+                          transform: `translate(${dragOffsetX}px, ${dragOffsetY}px) scale(1.14)`,
+                          opacity: dragOverOverflowButton || dragOverMenuDrawer ? 0.35 : 1,
                           zIndex: 50,
                         }
                       : isPinned
@@ -1688,7 +1754,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                         }
                       : undefined
                   }
-                  className={`wdi-icon-chip group relative flex h-7 w-7 select-none items-center justify-center rounded-full
+                  className={`wdi-icon-chip group relative flex h-7 w-7 touch-none select-none items-center justify-center rounded-full
                     ${
                       isDraggingThis
                         ? "wdi-chip-active bg-black/15 shadow-md ring-1 ring-current/40 cursor-grabbing transition-none dark:bg-white/20"
@@ -1730,15 +1796,27 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                     />
                   </span>
                 </button>
+                {showInsertAfterLast && (
+                  <span
+                    aria-hidden="true"
+                    className="h-5 w-[2.5px] shrink-0 rounded-full bg-[var(--wdi-accent)] shadow-[0_0_6px_var(--wdi-accent)]"
+                  />
+                )}
+                </React.Fragment>
               );
             })
           )}
 
-          {/* Pulsante Overflow `⋯` per icone secondarie */}
-          {hasOverflowIcons && (
+          {/* Pulsante Overflow `⋯` per menu elenco secondario (funge anche da zona drop) */}
+          {showOverflowButton && (
             <button
+              ref={registerOverflowButton}
               type="button"
-              title={t("bar.overflowTitle", { count: overflowBarPlugins.length })}
+              title={
+                hasOverflowIcons
+                  ? t("bar.overflowTitle", { count: overflowBarPlugins.length })
+                  : t("bar.dropHereToMenu")
+              }
               aria-label={t("bar.overflowAria")}
               onMouseEnter={() => {
                 clearCloseTimer();
@@ -1753,7 +1831,11 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 setOverflowOpen((v) => !v);
               }}
               className={`wdi-icon-chip flex h-7 w-7 items-center justify-center rounded-full text-sm font-extrabold transition cursor-pointer ${
-                isOverflowDrawerVisible
+                dragOverOverflowButton
+                  ? "wdi-accent-border-strong wdi-accent-soft wdi-accent-text scale-110 ring-2 ring-[var(--wdi-accent)]"
+                  : !hasOverflowIcons && isDraggingBarIcon
+                  ? "border border-dashed border-[var(--wdi-accent)]/70 wdi-accent-soft opacity-90"
+                  : isOverflowDrawerVisible
                   ? "wdi-chip-active bg-black/12 dark:bg-white/18"
                   : "text-zinc-900 hover:bg-black/10 dark:text-white dark:hover:bg-white/15"
               }`}
@@ -1993,6 +2075,16 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 radioIsPlaying: webRadio.isPlaying,
                 radioIsBuffering: webRadio.isBuffering,
               }}
+              draggingPluginId={draggingPluginId}
+              dragSource={dragSource}
+              menuDropTargetId={menuDropTargetId}
+              isDropZoneActive={dropZone === "menu" && (dragOverOverflowButton || dragOverMenuDrawer || dragSource === "menu")}
+              registerDrawerEl={registerMenuDrawer}
+              registerMenuTile={registerMenuTile}
+              onBeginTilePointerDown={(id, clientX, clientY) =>
+                beginDragPointerDown(id, clientX, clientY, "menu")
+              }
+              consumeSuppressedClick={consumeSuppressedClick}
             />
           )}
           {activePlugin && (
@@ -2519,6 +2611,25 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           />
         )}
       </motion.div>
+
+      {showFloatingDragGhost && draggingPluginObj && pointerPos && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: pointerPos.x,
+            top: pointerPos.y,
+          }}
+          className="pointer-events-none fixed z-50 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full border border-[var(--wdi-accent)] bg-zinc-900/92 px-2.5 py-1 text-[10.5px] font-bold text-white shadow-xl backdrop-blur-md"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--wdi-accent)]" />
+          <span className="max-w-36 truncate">
+            {translatePluginLabel(draggingPluginObj.id, draggingPluginObj.label, t)}
+          </span>
+          <span className="opacity-75">
+            {dropZone === "menu" ? "→ ⋯" : "→ ↑"}
+          </span>
+        </div>
+      )}
     </div>
   );
 };

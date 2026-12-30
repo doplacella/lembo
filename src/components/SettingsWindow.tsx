@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { EtchedDivider } from "./ui/EtchedDivider";
 import type {
   HotkeyBindings,
+  PluginConfig,
   PluginId,
   TranslatorConfigStatus,
 } from "../types/plugins";
@@ -314,13 +315,21 @@ export const SettingsWindow: React.FC = () => {
     savePluginsList(next);
   };
 
+  const updatePluginsList = (next: PluginConfig[]) => {
+    setPlugins(next);
+    savePluginsList(next);
+  };
+
   const resetPluginOrder = () => {
     const reset = DEFAULT_PLUGINS.map((def) => {
       const existing = plugins.find((p) => p.id === def.id);
-      return { ...def, enabled: existing ? existing.enabled : def.enabled };
+      return {
+        ...def,
+        enabled: existing ? existing.enabled : def.enabled,
+        placement: "bar" as const,
+      };
     });
-    setPlugins(reset);
-    savePluginsList(reset);
+    updatePluginsList(reset);
   };
 
   const updateWeatherPrefs = createPrefUpdater(
@@ -493,6 +502,7 @@ export const SettingsWindow: React.FC = () => {
     plugins,
     activeWidgetsCount,
     resetPluginOrder,
+    updatePluginsList,
     settings,
     selectMonitor,
     setHideInFullscreen,

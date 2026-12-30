@@ -10,9 +10,16 @@ const {
   DEFAULT_COMPACT_INDICATORS_PREFS,
   DEFAULT_PLUGINS,
   DEFAULT_POMODORO_PREFS,
+  applyQuickMaxVisibleLimit,
+  getPluginPlacement,
+  hasExplicitPluginPlacements,
+  insertPluginInZoneAtIndex,
   mapLegacyPluginId,
   mergeSavedJson,
   mergeSavedPlugins,
+  movePluginToPlacement,
+  normalizePluginPlacement,
+  partitionPluginsByPlacement,
 } = prefsCore;
 
 test("DEFAULT_PLUGINS and storage keys are unique and well-formed", () => {
@@ -23,6 +30,7 @@ test("DEFAULT_PLUGINS and storage keys are unique and well-formed", () => {
     assert.equal(typeof plugin.label, "string");
     assert.ok(plugin.label.trim().length > 0);
     assert.equal(plugin.enabled, plugin.id !== "support");
+    assert.equal(plugin.placement, "bar");
   }
 
   const keyNames = Object.keys(prefsCore).filter((k) => k.endsWith("_KEY"));
@@ -123,4 +131,98 @@ test("mergeSavedJson safely ignores non-object payloads and merges partial prefe
   assert.equal(pomMerged.dialClickEnabled, false);
   assert.equal(DEFAULT_POMODORO_PREFS.dialClickEnabled, true);
   assert.equal(pomMerged.soundEnabled, true);
+});
+
+test("handles bar/menu placement normalization, legacy migration, and drag helpers", () => {
+  assert.equal(normalizePluginPlacement("bar"), "bar");
+  assert.equal(normalizePluginPlacement("menu"), "menu");
+  assert.equal(normalizePluginPlacement("drawer"), undefined);
+
+  assert.equal(
+    hasExplicitPluginPlacements([{ id: "media", enabled: true }]),
+    false
+  );
+  assert.equal(
+    hasExplicitPluginPlacements([{ id: "media", enabled: true, placement: "menu" }]),
+    true
+  );
+
+  const migrated = mergeSavedPlugins([
+    { id: "dropshelf", enabled: true, placement: "menu" },
+    { id: "clipboard", enabled: false, placement: "bar" },
+    { id: "weather", enabled: true, placement: "menu" },
+    { id: "pomodoro", enabled: true, placement: "menu" },
+  ]);
+  assert.equal(
+    getPluginPlacement(migrated.find((p) => p.id === "clipboard")),
+    "bar"
+  );
+  assert.equal(
+    getPluginPlacement(migrated.find((p) => p.id === "weather")),
+    "menu"
+  );
+  assert.equal(
+    getPluginPlacement(migrated.find((p) => p.id === "pomodoro")),
+    "menu"
+  );
+
+  const base = [
+    { id: "dashboard", label: "Dashboard", enabled: true, placement: "bar" },
+    { id: "media", label: "Media", enabled: true, placement: "bar" },
+    { id: "notes", label: "Notes", enabled: false, placement: "bar" },
+    { id: "weather", label: "Weather", enabled: true, placement: "bar" },
+    { id: "news", label: "News", enabled: true, placement: "menu" },
+  ];
+
+  // Quick limit moves enabled plugins beyond 2 to menu, keeping disabled intact
+  const limited = applyQuickMaxVisibleLimit(base, 2);
+  assert.deepEqual(
+    partitionPluginsByPlacement(limited).bar.map((p) => p.id),
+    ["dashboard", "media", "notes"]
+  );
+  assert.deepEqual(
+    partitionPluginsByPlacement(limited).menu.map((p) => p.id),
+    ["weather", "news"]
+  );
+  assert.equal(
+    applyQuickMaxVisibleLimit(limited, 0).every((p) => p.placement === "bar"),
+    true
+  );
+
+  // Move bar -> menu before specific item
+  const toMenu = movePluginToPlacement(base, "media", "menu", "news");
+  assert.deepEqual(
+    partitionPluginsByPlacement(toMenu).menu.map((p) => p.id),
+    ["media", "news"]
+  );
+
+  // Insert visible index inside bar (skips disabled "notes")
+  const fromMenu = insertPluginInZoneAtIndex(
+    toMenu,
+    "media",
+    "bar",
+    1,
+    (p) => p.enabled
+  );
+  assert.deepEqual(
+    partitionPluginsByPlacement(fromMenu)
+      .bar.filter((p) => p.enabled)
+      .map((p) => p.id),
+    ["dashboard", "media", "weather"]
+  );
+
+  // Reorder right inside bar past last visible icon
+  const movedEnd = insertPluginInZoneAtIndex(
+    fromMenu,
+    "dashboard",
+    "bar",
+    2,
+    (p) => p.enabled
+  );
+  assert.deepEqual(
+    partitionPluginsByPlacement(movedEnd)
+      .bar.filter((p) => p.enabled)
+      .map((p) => p.id),
+    ["media", "weather", "dashboard"]
+  );
 });

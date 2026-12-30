@@ -1,8 +1,12 @@
 import { emit } from "@tauri-apps/api/event";
 import type { PluginConfig } from "../types/plugins";
 import {
+  BAR_BEHAVIOR_PREFS_KEY,
   DEFAULT_PLUGINS,
   PLUGIN_STORAGE_KEY,
+  applyQuickMaxVisibleLimit,
+  getPluginPlacement,
+  hasExplicitPluginPlacements,
   mergeSavedJson,
   mergeSavedPlugins,
 } from "./preferencesCore";
@@ -60,27 +64,61 @@ export {
   DEFAULT_POMODORO_PREFS,
   DEFAULT_TRANSLATOR_PREFS,
   DEFAULT_NEWS_PREFS,
+  applyQuickMaxVisibleLimit,
+  getPluginPlacement,
+  hasExplicitPluginPlacements,
+  insertPluginInZoneAtIndex,
   mapLegacyPluginId,
   mergeSavedJson,
   mergeSavedPlugins,
+  movePluginToPlacement,
+  normalizePluginPlacement,
+  partitionPluginsByPlacement,
 } from "./preferencesCore";
 export type { SavedPluginEntry } from "./preferencesCore";
 
 export function loadSavedPlugins(): PluginConfig[] {
   try {
     const raw = localStorage.getItem(PLUGIN_STORAGE_KEY);
-    if (!raw) return DEFAULT_PLUGINS;
+    if (!raw) {
+      return DEFAULT_PLUGINS.map((def) => ({ ...def }));
+    }
     const parsed: unknown = JSON.parse(raw);
-    return mergeSavedPlugins(parsed);
+    const merged = mergeSavedPlugins(parsed);
+    // Migrazione one-shot dal vecchio limite `maxVisibleBarIcons` finché non esistono `placement` espliciti
+    if (!hasExplicitPluginPlacements(parsed)) {
+      const barRaw = localStorage.getItem(BAR_BEHAVIOR_PREFS_KEY);
+      if (barRaw) {
+        const barParsed: unknown = JSON.parse(barRaw);
+        if (
+          barParsed &&
+          typeof barParsed === "object" &&
+          !Array.isArray(barParsed) &&
+          typeof (barParsed as { maxVisibleBarIcons?: unknown }).maxVisibleBarIcons === "number"
+        ) {
+          const legacyMax = (barParsed as { maxVisibleBarIcons: number }).maxVisibleBarIcons;
+          if (legacyMax > 0) {
+            return applyQuickMaxVisibleLimit(merged, legacyMax);
+          }
+        }
+      }
+    }
+    return merged;
   } catch {
-    return DEFAULT_PLUGINS;
+    return DEFAULT_PLUGINS.map((def) => ({ ...def }));
   }
 }
 
 export function savePluginsList(next: PluginConfig[]): void {
   localStorage.setItem(
     PLUGIN_STORAGE_KEY,
-    JSON.stringify(next.map((p) => ({ id: p.id, enabled: p.enabled })))
+    JSON.stringify(
+      next.map((p) => ({
+        id: p.id,
+        enabled: p.enabled,
+        placement: getPluginPlacement(p),
+      }))
+    )
   );
   emit("settings:prefs-updated", { key: PLUGIN_STORAGE_KEY }).catch(() => {});
 }
