@@ -11,10 +11,14 @@ import {
   evaluateWcagOnWhiteBlack,
   formatColorValue,
   hexToRgb,
+  HsvColor,
+  hsvToRgb,
   normalizeColorCopyFormat,
   normalizeHexColor,
   pushColorHistory,
   removeColorFromHistory,
+  rgbToHex,
+  rgbToHsv,
   sanitizeColorHistory,
 } from "../../utils/colorPickerCore";
 
@@ -25,6 +29,14 @@ interface PickedColorPayload {
   b: number;
   screenX: number;
   screenY: number;
+}
+
+const HUE_SLIDER_GRADIENT =
+  "linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)";
+
+function clampUnit(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
 }
 
 function loadLastColor(): string {
@@ -65,7 +77,11 @@ export const ColorPickerPanel: React.FC<{
 }> = ({ onPickingChange }) => {
   const { t } = useI18n();
   const [activeHex, setActiveHex] = useState<string>(loadLastColor);
-  const [hexDraft, setHexDraft] = useState<string>(loadLastColor);
+  const [hexDraft, setHexDraft] = useState<string>(() => activeHex);
+  const [hsv, setHsv] = useState<HsvColor>(() => {
+    const rgb = hexToRgb(activeHex) ?? { r: 14, g: 165, b: 233 };
+    return rgbToHsv(rgb.r, rgb.g, rgb.b);
+  });
   const [history, setHistory] = useState<string[]>(loadColorHistory);
   const [lastFormat, setLastFormat] = useState<ColorCopyFormat>(loadLastFormat);
   const [isPicking, setIsPicking] = useState<boolean>(false);
@@ -73,6 +89,12 @@ export const ColorPickerPanel: React.FC<{
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [isError, setIsError] = useState<boolean>(false);
 
+  const svFieldRef = useRef<HTMLDivElement | null>(null);
+  const hueTrackRef = useRef<HTMLDivElement | null>(null);
+  const activeDragKindRef = useRef<"sv" | "hue" | null>(null);
+  const dragHexRef = useRef<string | null>(null);
+  const hsvRef = useRef<HsvColor>(hsv);
+  hsvRef.current = hsv;
   const feedbackTimerRef = useRef<number | null>(null);
   const historyRef = useRef<string[]>(history);
   historyRef.current = history;
@@ -125,6 +147,70 @@ export const ColorPickerPanel: React.FC<{
     }
   }, []);
 
+  const syncHsvFromHex = useCallback((hex: string) => {
+    const rgb = hexToRgb(hex);
+    if (!rgb) return;
+    const nextHsv = rgbToHsv(rgb.r, rgb.g, rgb.b);
+    setHsv((prev) => ({
+      h: nextHsv.s === 0 ? prev.h : nextHsv.h,
+      s: nextHsv.s,
+      v: nextHsv.v,
+    }));
+  }, []);
+
+  const applyHsvChange = useCallback(
+    (next: HsvColor, commitHistory: boolean) => {
+      const clamped: HsvColor = {
+        h: ((next.h % 360) + 360) % 360,
+        s: Math.max(0, Math.min(100, next.s)),
+        v: Math.max(0, Math.min(100, next.v)),
+      };
+      setHsv(clamped);
+      hsvRef.current = clamped;
+      const rgb = hsvToRgb(clamped.h, clamped.s, clamped.v);
+      const nextHex = rgbToHex(rgb.r, rgb.g, rgb.b);
+      dragHexRef.current = nextHex;
+      persistActiveHex(nextHex);
+      if (commitHistory) {
+        persistHistory(pushColorHistory(historyRef.current, nextHex));
+      }
+    },
+    [persistActiveHex, persistHistory]
+  );
+
+  const updateSvFromPointer = useCallback(
+    (clientX: number, clientY: number) => {
+      const el = svFieldRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const s = clampUnit((clientX - rect.left) / rect.width) * 100;
+      const v = (1 - clampUnit((clientY - rect.top) / rect.height)) * 100;
+      applyHsvChange({ h: hsvRef.current.h, s, v }, false);
+    },
+    [applyHsvChange]
+  );
+
+  const updateHueFromPointer = useCallback(
+    (clientX: number) => {
+      const el = hueTrackRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const h = clampUnit((clientX - rect.left) / rect.width) * 359.99;
+      applyHsvChange({ h, s: hsvRef.current.s, v: hsvRef.current.v }, false);
+    },
+    [applyHsvChange]
+  );
+
+  const finishDragCommit = useCallback(() => {
+    activeDragKindRef.current = null;
+    if (dragHexRef.current) {
+      persistHistory(pushColorHistory(historyRef.current, dragHexRef.current));
+      dragHexRef.current = null;
+    }
+  }, [persistHistory]);
+
   const copyFormatted = useCallback(
     async (hex: string, format: ColorCopyFormat, pickedPrefix = false) => {
       const value = formatColorValue(hex, format);
@@ -165,6 +251,7 @@ export const ColorPickerPanel: React.FC<{
       const norm = normalizeHexColor(picked.hex);
       if (!norm) return;
       persistActiveHex(norm);
+      syncHsvFromHex(norm);
       const nextHistory = pushColorHistory(historyRef.current, norm);
       persistHistory(nextHistory);
       await copyFormatted(norm, lastFormat, true);
@@ -174,7 +261,16 @@ export const ColorPickerPanel: React.FC<{
       setIsPicking(false);
       onPickingChangeRef.current?.(false);
     }
-  }, [copyFormatted, isPicking, lastFormat, persistActiveHex, persistHistory, showStatus, t]);
+  }, [
+    copyFormatted,
+    isPicking,
+    lastFormat,
+    persistActiveHex,
+    persistHistory,
+    showStatus,
+    syncHsvFromHex,
+    t,
+  ]);
 
   const commitHexDraft = useCallback(
     (raw: string, saveToHistory: boolean) => {
@@ -185,11 +281,12 @@ export const ColorPickerPanel: React.FC<{
         return;
       }
       persistActiveHex(norm);
+      syncHsvFromHex(norm);
       if (saveToHistory) {
         persistHistory(pushColorHistory(history, norm));
       }
     },
-    [activeHex, history, persistActiveHex, persistHistory, showStatus, t]
+    [activeHex, history, persistActiveHex, persistHistory, showStatus, syncHsvFromHex, t]
   );
 
   const activeRgb = useMemo(
@@ -206,10 +303,12 @@ export const ColorPickerPanel: React.FC<{
       ? t("colorPicker.wcagLarge")
       : t("colorPicker.wcagLow");
 
+  const pureHueColor = `hsl(${Math.round(hsv.h)}, 100%, 50%)`;
+
   return (
     <div className="flex min-w-0 flex-col justify-between gap-1.5">
-      {/* Intestazione compatta: Swatch + input HEX + contrasto WCAG */}
-      <div className="flex items-center gap-2">
+      {/* Intestazione compatta: Swatch + HEX/WCAG + Contagocce */}
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => void copyFormatted(activeHex, "hex")}
@@ -219,51 +318,50 @@ export const ColorPickerPanel: React.FC<{
             backgroundColor: activeHex,
             color: wcag.bestText,
           }}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[10px] font-extrabold shadow-sm ring-1 ring-inset ring-black/15 transition hover:scale-105 active:scale-95 dark:ring-white/20 cursor-pointer"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[10px] font-extrabold shadow-sm ring-1 ring-inset ring-black/15 transition hover:scale-105 active:scale-95 dark:ring-white/20 cursor-pointer"
         >
           Aa
         </button>
 
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-1">
-            <input
-              type="text"
-              value={hexDraft}
-              maxLength={7}
-              spellCheck={false}
-              aria-label={t("colorPicker.hexInputAria")}
-              onChange={(e) => {
-                const val = e.target.value;
-                setHexDraft(val);
-                const norm = normalizeHexColor(val);
-                if (norm && val.trim().replace(/^#/, "").length === 6) {
-                  persistActiveHex(norm);
-                }
-              }}
-              onBlur={() => commitHexDraft(hexDraft, true)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  commitHexDraft(hexDraft, true);
-                } else if (e.key === "Escape") {
-                  setHexDraft(activeHex);
-                }
-              }}
-              className="w-full min-w-0 rounded-lg border border-black/10 bg-black/4 px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wide outline-none focus:border-[var(--wdi-accent)] dark:border-white/12 dark:bg-white/6"
-            />
-          </div>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <input
+            type="text"
+            value={hexDraft}
+            maxLength={7}
+            spellCheck={false}
+            aria-label={t("colorPicker.hexInputAria")}
+            onChange={(e) => {
+              const val = e.target.value;
+              setHexDraft(val);
+              const norm = normalizeHexColor(val);
+              if (norm && val.trim().replace(/^#/, "").length === 6) {
+                persistActiveHex(norm);
+                syncHsvFromHex(norm);
+              }
+            }}
+            onBlur={() => commitHexDraft(hexDraft, true)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitHexDraft(hexDraft, true);
+              } else if (e.key === "Escape") {
+                setHexDraft(activeHex);
+              }
+            }}
+            className="w-full min-w-0 rounded-lg border border-black/10 bg-black/4 px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wide outline-none focus:border-[var(--wdi-accent)] dark:border-white/12 dark:bg-white/6"
+          />
           <div
             title={t("colorPicker.wcagTitle", {
               white: wcag.onWhite.toFixed(1),
               black: wcag.onBlack.toFixed(1),
             })}
-            className="flex items-center justify-between gap-1 text-[10px] tabular-nums"
+            className="flex items-center justify-between gap-1 text-[9.5px] leading-none tabular-nums"
           >
             <span className="truncate opacity-65">
               {wcag.bestRatio.toFixed(1)}:1
             </span>
             <span
-              className={`shrink-0 rounded px-1 py-px text-[9.5px] font-bold leading-tight ${
+              className={`shrink-0 rounded px-1 py-px text-[9px] font-bold leading-tight ${
                 wcag.badge === "low"
                   ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
                   : wcag.badge === "large"
@@ -275,33 +373,175 @@ export const ColorPickerPanel: React.FC<{
             </span>
           </div>
         </div>
+
+        <button
+          type="button"
+          disabled={isPicking}
+          onClick={() => void handlePickFromScreen()}
+          title={t("colorPicker.eyedropperTitle")}
+          aria-label={t("colorPicker.eyedropper")}
+          className="wdi-accent-soft wdi-accent-soft-hover flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-[10px] font-bold transition active:scale-96 disabled:opacity-65 cursor-pointer"
+        >
+          <svg
+            className="wdi-accent-icon h-3.5 w-3.5 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            viewBox="0 0 24 24"
+          >
+            <path d="m2 22 1-1h3l9-9" />
+            <path d="M3 21v-3l9-9" />
+            <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+          </svg>
+          <span className="max-w-[68px] truncate wdi-accent-text">
+            {isPicking ? t("colorPicker.pickingShort") : t("colorPicker.eyedropper")}
+          </span>
+        </button>
       </div>
 
-      {/* CTA principale: Contagocce con lente 11×11 */}
-      <button
-        type="button"
-        disabled={isPicking}
-        onClick={() => void handlePickFromScreen()}
-        title={t("colorPicker.eyedropperTitle")}
-        className="wdi-accent-soft wdi-accent-soft-hover flex h-8 w-full items-center justify-center gap-1.5 rounded-xl px-2 text-[10.5px] font-bold transition active:scale-98 disabled:opacity-65 cursor-pointer"
+      {/* Mini-Studio: Campo 2D Saturazione / Luminosità (SV) */}
+      <div
+        ref={svFieldRef}
+        role="slider"
+        tabIndex={0}
+        aria-label={t("colorPicker.svFieldAria")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(hsv.s)}
+        title={t("colorPicker.svFieldTitle")}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          e.currentTarget.focus();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          activeDragKindRef.current = "sv";
+          updateSvFromPointer(e.clientX, e.clientY);
+        }}
+        onPointerMove={(e) => {
+          if (activeDragKindRef.current !== "sv") return;
+          e.stopPropagation();
+          updateSvFromPointer(e.clientX, e.clientY);
+        }}
+        onPointerUp={(e) => {
+          if (activeDragKindRef.current !== "sv") return;
+          e.stopPropagation();
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+          finishDragCommit();
+        }}
+        onPointerCancel={() => {
+          if (activeDragKindRef.current === "sv") {
+            finishDragCommit();
+          }
+        }}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 10 : 1;
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            e.stopPropagation();
+            applyHsvChange({ ...hsvRef.current, s: hsvRef.current.s - step }, false);
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            e.stopPropagation();
+            applyHsvChange({ ...hsvRef.current, s: hsvRef.current.s + step }, false);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            e.stopPropagation();
+            applyHsvChange({ ...hsvRef.current, v: hsvRef.current.v + step }, false);
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            e.stopPropagation();
+            applyHsvChange({ ...hsvRef.current, v: hsvRef.current.v - step }, false);
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            e.stopPropagation();
+            persistHistory(pushColorHistory(historyRef.current, activeHex));
+          }
+        }}
+        style={{
+          backgroundColor: pureHueColor,
+          backgroundImage:
+            "linear-gradient(to top, #000000, rgba(0, 0, 0, 0)), linear-gradient(to right, #ffffff, rgba(255, 255, 255, 0))",
+        }}
+        className="relative h-[84px] w-full select-none touch-none overflow-hidden rounded-xl ring-1 ring-inset ring-black/15 outline-none focus-visible:ring-2 focus-visible:ring-[var(--wdi-accent)] dark:ring-white/18 cursor-crosshair"
       >
-        <svg
-          className="wdi-accent-icon h-3.5 w-3.5 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          viewBox="0 0 24 24"
-        >
-          <path d="m2 22 1-1h3l9-9" />
-          <path d="M3 21v-3l9-9" />
-          <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
-        </svg>
-        <span className="truncate wdi-accent-text">
-          {isPicking ? t("colorPicker.picking") : t("colorPicker.eyedropper")}
-        </span>
-      </button>
+        <span
+          aria-hidden="true"
+          style={{
+            left: `${hsv.s}%`,
+            top: `${100 - hsv.v}%`,
+            backgroundColor: activeHex,
+          }}
+          className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.55),0_2px_4px_rgba(0,0,0,0.4)]"
+        />
+      </div>
+
+      {/* Mini-Studio: Slider Tonalità (Hue) */}
+      <div
+        ref={hueTrackRef}
+        role="slider"
+        tabIndex={0}
+        aria-label={t("colorPicker.hueAria")}
+        aria-valuemin={0}
+        aria-valuemax={360}
+        aria-valuenow={Math.round(hsv.h)}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          e.currentTarget.focus();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          activeDragKindRef.current = "hue";
+          updateHueFromPointer(e.clientX);
+        }}
+        onPointerMove={(e) => {
+          if (activeDragKindRef.current !== "hue") return;
+          e.stopPropagation();
+          updateHueFromPointer(e.clientX);
+        }}
+        onPointerUp={(e) => {
+          if (activeDragKindRef.current !== "hue") return;
+          e.stopPropagation();
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+          finishDragCommit();
+        }}
+        onPointerCancel={() => {
+          if (activeDragKindRef.current === "hue") {
+            finishDragCommit();
+          }
+        }}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 10 : 1;
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            e.stopPropagation();
+            applyHsvChange({ ...hsvRef.current, h: hsvRef.current.h - step }, false);
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            e.stopPropagation();
+            applyHsvChange({ ...hsvRef.current, h: hsvRef.current.h + step }, false);
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            e.stopPropagation();
+            persistHistory(pushColorHistory(historyRef.current, activeHex));
+          }
+        }}
+        style={{ backgroundImage: HUE_SLIDER_GRADIENT }}
+        className="relative h-3 w-full select-none touch-none rounded-full ring-1 ring-inset ring-black/18 outline-none focus-visible:ring-2 focus-visible:ring-[var(--wdi-accent)] dark:ring-white/20 cursor-pointer"
+      >
+        <span
+          aria-hidden="true"
+          style={{
+            left: `${(hsv.h / 360) * 100}%`,
+            backgroundColor: pureHueColor,
+          }}
+          className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.45),0_1px_3px_rgba(0,0,0,0.45)]"
+        />
+      </div>
 
       {/* Copia rapida HEX / RGB / HSL */}
       <div className="grid grid-cols-3 gap-1">
@@ -315,7 +555,7 @@ export const ColorPickerPanel: React.FC<{
               type="button"
               onClick={() => void copyFormatted(activeHex, fmt)}
               title={t("colorPicker.copyFormatTitle", { value: val })}
-              className={`rounded-lg py-1 text-[10px] font-bold uppercase tracking-wide transition active:scale-96 cursor-pointer ${
+              className={`rounded-lg py-0.5 text-[10px] font-bold uppercase tracking-wide transition active:scale-96 cursor-pointer ${
                 isCopied
                   ? "bg-emerald-500 text-white"
                   : isActiveFmt
@@ -346,10 +586,10 @@ export const ColorPickerPanel: React.FC<{
 
       <EtchedDivider />
 
-      {/* Colori recenti */}
+      {/* Colori recenti (1 riga compatta da 12 swatch) */}
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
+          <span className="text-[10px] font-bold uppercase tracking-wider leading-none opacity-60">
             {t("colorPicker.recent")}
           </span>
           {history.length > 0 && (
@@ -358,7 +598,7 @@ export const ColorPickerPanel: React.FC<{
               onClick={() => persistHistory([])}
               title={t("colorPicker.clearRecent")}
               aria-label={t("colorPicker.clearRecent")}
-              className="rounded px-1 text-[10px] font-semibold opacity-55 transition hover:bg-black/6 hover:opacity-100 dark:hover:bg-white/10 cursor-pointer"
+              className="rounded px-1 text-[10px] font-semibold leading-none opacity-55 transition hover:bg-black/6 hover:opacity-100 dark:hover:bg-white/10 cursor-pointer"
             >
               {t("common.clear")}
             </button>
@@ -366,11 +606,11 @@ export const ColorPickerPanel: React.FC<{
         </div>
 
         {history.length === 0 ? (
-          <div className="flex h-[46px] items-center justify-center rounded-lg bg-black/4 px-2 text-center text-[10px] opacity-55 dark:bg-white/5">
+          <div className="flex h-5 items-center justify-center rounded-md bg-black/4 px-2 text-center text-[9.5px] opacity-55 dark:bg-white/5">
             {t("colorPicker.recentEmpty")}
           </div>
         ) : (
-          <div className="grid grid-cols-6 gap-1">
+          <div className="grid grid-cols-12 gap-1">
             {history.map((hex) => {
               const isSelected = hex === activeHex;
               return (
@@ -379,6 +619,7 @@ export const ColorPickerPanel: React.FC<{
                   type="button"
                   onClick={() => {
                     persistActiveHex(hex);
+                    syncHsvFromHex(hex);
                   }}
                   onDoubleClick={() => void copyFormatted(hex, lastFormat)}
                   onContextMenu={(e) => {

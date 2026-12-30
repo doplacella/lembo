@@ -7,12 +7,14 @@ import {
   formatColorValue,
   hexToRgb,
   hslToRgb,
+  hsvToRgb,
   normalizeColorCopyFormat,
   normalizeHexColor,
   pushColorHistory,
   removeColorFromHistory,
   rgbToHex,
   rgbToHsl,
+  rgbToHsv,
   sanitizeColorHistory,
 } from "../.tmp-tests/src/utils/colorPickerCore.js";
 
@@ -65,4 +67,19 @@ test("manages deduplicated color history and copy format safely", () => {
   );
   assert.equal(normalizeColorCopyFormat("hsl"), "hsl");
   assert.equal(normalizeColorCopyFormat("cmyk"), "hex");
+});
+
+test("converts between RGB and HSV accurately", () => {
+  assert.deepEqual(rgbToHsv(14, 163, 232), { h: 199, s: 94, v: 91 });
+  assert.deepEqual(hsvToRgb(199, 94, 91), { r: 14, g: 163, b: 232 });
+  assert.deepEqual(rgbToHsv(255, 0, 0), { h: 0, s: 100, v: 100 });
+  assert.deepEqual(rgbToHsv(0, 255, 0), { h: 120, s: 100, v: 100 });
+  assert.deepEqual(rgbToHsv(0, 0, 255), { h: 240, s: 100, v: 100 });
+  assert.deepEqual(rgbToHsv(255, 255, 255), { h: 0, s: 0, v: 100 });
+  assert.deepEqual(rgbToHsv(0, 0, 0), { h: 0, s: 0, v: 0 });
+  assert.deepEqual(rgbToHsv(128, 128, 128), { h: 0, s: 0, v: 50 });
+  assert.deepEqual(hsvToRgb(360, 100, 100), { r: 255, g: 0, b: 0 });
+  assert.deepEqual(hsvToRgb(-60, 100, 100), { r: 255, g: 0, b: 255 });
+  assert.deepEqual(hsvToRgb(60, 100, 100), { r: 255, g: 255, b: 0 });
+  assert.deepEqual(hsvToRgb(Number.NaN, 120, -10), { r: 0, g: 0, b: 0 });
 });

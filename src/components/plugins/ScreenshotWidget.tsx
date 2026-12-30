@@ -56,6 +56,16 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (isColorPicking || visibleItems.length === 0) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.getAttribute("role") === "slider" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         setSelectedIndex((prev) =>
@@ -101,7 +111,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="grid grid-cols-[minmax(0,1fr)_2px_74px_2px_minmax(0,1fr)] items-stretch gap-2.5"
+      className="grid grid-cols-[minmax(0,1fr)_2px_36px_2px_minmax(0,1fr)] items-stretch gap-2.5"
     >
       {/* COLONNA SINISTRA: Cover-Flow compatto + metadati & azioni */}
       <div className="flex min-w-0 flex-col justify-between">
@@ -124,7 +134,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                 else stepCover(-1);
               }}
               style={{ perspective: "860px" }}
-              className="relative flex h-34 w-full items-center justify-center overflow-hidden rounded-xl bg-black/4 dark:bg-white/4"
+              className="relative flex h-[158px] w-full items-center justify-center overflow-hidden rounded-xl bg-black/4 dark:bg-white/4"
             >
               {visibleItems.length > 1 && (
                 <>
@@ -154,7 +164,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                 if (Math.abs(offset) > 2) return null;
 
                 const isCenter = offset === 0;
-                const translateX = offset * 42;
+                const translateX = offset * 52;
                 const scale = isCenter ? 1 : Math.abs(offset) === 1 ? 0.78 : 0.62;
                 const rotateY = offset === 0 ? 0 : offset < 0 ? 26 : -26;
                 const opacity = isCenter ? 1 : Math.abs(offset) === 1 ? 0.74 : 0.36;
@@ -189,7 +199,7 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
                           })`
                         : t("screenshot.selectFile", { name: item.fileName })
                     }
-                    className={`absolute flex h-28 w-44 overflow-hidden rounded-lg shadow-lg cursor-pointer select-none ${
+                    className={`absolute flex h-[124px] w-[198px] overflow-hidden rounded-lg shadow-lg cursor-pointer select-none ${
                       isCenter
                         ? "wdi-accent-ring-2 shadow-black/35"
                         : "ring-1 ring-white/20 shadow-black/25"
@@ -333,91 +343,79 @@ export const ScreenshotExpandedCard: React.FC<ScreenshotExpandedCardProps> = ({
 
       <EtchedDivider orientation="vertical" />
 
-      {/* COLONNA CENTRALE: Cattura / Cartella / Aggiorna in verticale, pari dimensione */}
-      <div className="flex min-w-0 flex-col justify-between gap-2">
+      {/* COLONNA CENTRALE (36 px): solo icone senza bordo né sfondo */}
+      <div className="flex w-9 min-w-0 flex-col items-center justify-evenly py-1">
         <button
           type="button"
           onClick={onCaptureNow}
           title={t("screenshot.captureTitle")}
-          className="wdi-accent-soft wdi-accent-soft-hover group flex flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-center transition active:scale-98 cursor-pointer"
+          aria-label={t("screenshot.capture")}
+          className="group flex h-9 w-9 items-center justify-center rounded-lg border-0 bg-transparent p-0 wdi-accent-icon opacity-90 transition-all duration-150 hover:scale-110 hover:opacity-100 active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--wdi-accent)] cursor-pointer"
         >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl wdi-accent-solid shadow-sm transition-transform group-hover:scale-105">
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
-              />
-              <circle cx="12" cy="13" r="4" />
-            </svg>
-          </div>
-          <span className="truncate text-[10px] font-bold leading-tight wdi-accent-text">
-            {t("screenshot.capture")}
-          </span>
+          <svg
+            className="h-[19px] w-[19px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+            />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
         </button>
 
         <button
           type="button"
           onClick={onOpenFolder}
           title={t("screenshot.openFolderTitle")}
-          className="group flex flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-black/4 px-1.5 py-2 text-center transition hover:bg-black/8 active:scale-98 dark:bg-white/5 dark:hover:bg-white/10 cursor-pointer"
+          aria-label={t("screenshot.folder")}
+          className="group flex h-9 w-9 items-center justify-center rounded-lg border-0 bg-transparent p-0 opacity-70 transition-all duration-150 hover:scale-110 hover:text-[var(--wdi-accent)] hover:opacity-100 active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--wdi-accent)] cursor-pointer"
         >
-          <div className="wdi-accent-chip flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105">
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
-              />
-            </svg>
-          </div>
-          <span className="truncate text-[10px] font-bold leading-tight">
-            {t("screenshot.folder")}
-          </span>
+          <svg
+            className="h-[18px] w-[18px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"
+            />
+          </svg>
         </button>
 
         <button
           type="button"
           onClick={onRefresh}
           title={t("screenshot.refreshTitle")}
-          className="group flex flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-black/4 px-1.5 py-2 text-center transition hover:bg-black/8 active:scale-98 dark:bg-white/5 dark:hover:bg-white/10 cursor-pointer"
+          aria-label={t("common.refresh")}
+          className="group flex h-9 w-9 items-center justify-center rounded-lg border-0 bg-transparent p-0 opacity-70 transition-all duration-150 hover:scale-110 hover:text-[var(--wdi-accent)] hover:opacity-100 active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--wdi-accent)] cursor-pointer"
         >
-          <div className="wdi-accent-chip flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105">
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4 4v5h5M20 20v-5h-5M5.64 18.36A9 9 0 0 0 19.95 13M18.36 5.64A9 9 0 0 0 4.05 11"
-              />
-            </svg>
-          </div>
-          <span className="truncate text-[10px] font-bold leading-tight">
-            {t("common.refresh")}
-          </span>
+          <svg
+            className="h-[18px] w-[18px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M4 4v5h5M20 20v-5h-5M5.64 18.36A9 9 0 0 0 19.95 13M18.36 5.64A9 9 0 0 0 4.05 11"
+            />
+          </svg>
         </button>
       </div>
 
       <EtchedDivider orientation="vertical" />
 
-      {/* COLONNA DESTRA: Color Picker (Layout A — Compatto) */}
+      {/* COLONNA DESTRA: Color Picker (Mini-Studio SV + Hue) */}
       <ColorPickerPanel onPickingChange={setIsColorPicking} />
     </div>
   );

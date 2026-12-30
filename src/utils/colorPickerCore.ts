@@ -10,6 +10,12 @@ export interface HslColor {
   l: number;
 }
 
+export interface HsvColor {
+  h: number;
+  s: number;
+  v: number;
+}
+
 export type ColorCopyFormat = "hex" | "rgb" | "hsl";
 
 export type WcagBadge = "AAA" | "AA" | "large" | "low";
@@ -104,6 +110,79 @@ export function hslToRgb(h: number, s: number, l: number): RgbColor {
   const c = (1 - Math.abs(2 * ln - 1)) * sn;
   const x = c * (1 - Math.abs(((hn / 60) % 2) - 1));
   const m = ln - c / 2;
+
+  let rp = 0;
+  let gp = 0;
+  let bp = 0;
+  if (hn < 60) {
+    rp = c;
+    gp = x;
+  } else if (hn < 120) {
+    rp = x;
+    gp = c;
+  } else if (hn < 180) {
+    gp = c;
+    bp = x;
+  } else if (hn < 240) {
+    gp = x;
+    bp = c;
+  } else if (hn < 300) {
+    rp = x;
+    bp = c;
+  } else {
+    rp = c;
+    bp = x;
+  }
+
+  return {
+    r: clampByte((rp + m) * 255),
+    g: clampByte((gp + m) * 255),
+    b: clampByte((bp + m) * 255),
+  };
+}
+
+export function rgbToHsv(r: number, g: number, b: number): HsvColor {
+  const rn = clampByte(r) / 255;
+  const gn = clampByte(g) / 255;
+  const bn = clampByte(b) / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const delta = max - min;
+
+  let h = 0;
+  if (delta !== 0) {
+    if (max === rn) {
+      h = ((gn - bn) / delta) % 6;
+    } else if (max === gn) {
+      h = (bn - rn) / delta + 2;
+    } else {
+      h = (rn - gn) / delta + 4;
+    }
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+
+  const s = max === 0 ? 0 : delta / max;
+  const v = max;
+
+  return {
+    h: Math.round(h) % 360,
+    s: Math.round(s * 100),
+    v: Math.round(v * 100),
+  };
+}
+
+export function hsvToRgb(h: number, s: number, v: number): RgbColor {
+  const safeH = Number.isFinite(h) ? h : 0;
+  const safeS = Number.isFinite(s) ? s : 0;
+  const safeV = Number.isFinite(v) ? v : 0;
+  const hn = ((safeH % 360) + 360) % 360;
+  const sn = Math.max(0, Math.min(100, safeS)) / 100;
+  const vn = Math.max(0, Math.min(100, safeV)) / 100;
+
+  const c = vn * sn;
+  const x = c * (1 - Math.abs(((hn / 60) % 2) - 1));
+  const m = vn - c;
 
   let rp = 0;
   let gp = 0;
