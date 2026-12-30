@@ -17,6 +17,7 @@ interface TooltipSnapshot {
   seq: number;
 }
 
+const TOOLTIP_ID = "wdi-global-tooltip";
 const SHOW_DELAY_MS = 300;
 const WARM_WINDOW_MS = 450;
 const VIEWPORT_PAD_PX = 8;
@@ -46,10 +47,19 @@ function readTooltipTheme(el: Element): {
   };
 }
 
+function isElementDisabled(el: Element): boolean {
+  try {
+    return el.matches(":disabled");
+  } catch {
+    return false;
+  }
+}
+
 function readParkedOrTitle(el: Element): string {
-  const liveTitle = el.getAttribute("title");
-  if (liveTitle !== null) return liveTitle;
-  return el.getAttribute("data-wdi-tooltip") ?? "";
+  if (el.hasAttribute("data-wdi-tooltip")) {
+    return el.getAttribute("data-wdi-tooltip") ?? "";
+  }
+  return el.getAttribute("title") ?? "";
 }
 
 /**
@@ -64,8 +74,11 @@ export const GlobalTooltip: React.FC = () => {
   const tipRef = useRef<HTMLDivElement | null>(null);
 
   const activeElRef = useRef<Element | null>(null);
+  const describedElRef = useRef<Element | null>(null);
+  const isShowingRef = useRef<boolean>(false);
   const parkedRef = useRef<Map<Element, string>>(new Map());
-  const observerRef = useRef<MutationObserver | null>(null);
+  const titleObserverRef = useRef<MutationObserver | null>(null);
+  const domObserverRef = useRef<MutationObserver | null>(null);
   const showTimerRef = useRef<number | null>(null);
   const lastHiddenAtRef = useRef<number>(0);
   const pointerXRef = useRef<number>(0);
@@ -79,11 +92,50 @@ export const GlobalTooltip: React.FC = () => {
       }
     };
 
-    const disconnectObserver = () => {
-      if (observerRef.current) {
-        observerRef.current.disconnect();
-        observerRef.current = null;
+    const disconnectObservers = () => {
+      if (titleObserverRef.current) {
+        titleObserverRef.current.disconnect();
+        titleObserverRef.current = null;
       }
+      if (domObserverRef.current) {
+        domObserverRef.current.disconnect();
+        domObserverRef.current = null;
+      }
+    };
+
+    const recordHidden = () => {
+      if (isShowingRef.current) {
+        isShowingRef.current = false;
+        lastHiddenAtRef.current = Date.now();
+      }
+    };
+
+    const detachAriaDescribedBy = () => {
+      const prevEl = describedElRef.current;
+      describedElRef.current = null;
+      if (!prevEl || !prevEl.isConnected) return;
+      const current = prevEl.getAttribute("aria-describedby")?.trim() ?? "";
+      if (!current) return;
+      const next = current
+        .split(/\s+/)
+        .filter((token) => token !== TOOLTIP_ID);
+      if (next.length > 0) {
+        prevEl.setAttribute("aria-describedby", next.join(" "));
+      } else {
+        prevEl.removeAttribute("aria-describedby");
+      }
+    };
+
+    const attachAriaDescribedBy = (el: Element) => {
+      if (describedElRef.current === el) return;
+      detachAriaDescribedBy();
+      const current = el.getAttribute("aria-describedby")?.trim() ?? "";
+      const tokens = current ? current.split(/\s+/) : [];
+      if (!tokens.includes(TOOLTIP_ID)) {
+        tokens.push(TOOLTIP_ID);
+        el.setAttribute("aria-describedby", tokens.join(" "));
+      }
+      describedElRef.current = el;
     };
 
     const restoreParkedTitles = (keepFor?: Element | null) => {
@@ -98,7 +150,8 @@ export const GlobalTooltip: React.FC = () => {
         if (keepSet.has(el)) continue;
         parkedRef.current.delete(el);
         if (!el.isConnected) continue;
-        if (!el.hasAttribute("title") && el.hasAttribute("data-wdi-tooltip")) {
+        const liveTitle = el.getAttribute("title");
+        if (liveTitle === "" && el.hasAttribute("data-wdi-tooltip")) {
           el.setAttribute("title", saved);
         }
         el.removeAttribute("data-wdi-tooltip");
@@ -110,27 +163,52 @@ export const GlobalTooltip: React.FC = () => {
       while (cur && cur !== document.body && cur !== document.documentElement) {
         if (cur.hasAttribute("title")) {
           const val = cur.getAttribute("title") ?? "";
-          parkedRef.current.set(cur, val);
-          cur.setAttribute("data-wdi-tooltip", val);
-          cur.removeAttribute("title");
+          if (!parkedRef.current.has(cur) || val !== "") {
+            parkedRef.current.set(cur, val);
+            cur.setAttribute("data-wdi-tooltip", val);
+            cur.setAttribute("title", "");
+          }
         }
         cur = cur.parentElement;
       }
     };
 
+    const hideTooltip = (restoreAll: boolean) => {
+      clearShowTimer();
+      recordHidden();
+      detachAriaDescribedBy();
+      setTooltip(null);
+      setCoords(null);
+      if (restoreAll) {
+        disconnectObservers();
+        activeElRef.current = null;
+        restoreParkedTitles(null);
+      }
+    };
+
     const commitShow = (el: Element) => {
-      if (!el.isConnected) return;
+      if (!el.isConnected || isElementDisabled(el)) {
+        hideTooltip(true);
+        return;
+      }
       const text = readParkedOrTitle(el).trim();
       if (!text) {
+        hideTooltip(true);
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        recordHidden();
+        detachAriaDescribedBy();
         setTooltip(null);
         setCoords(null);
         return;
       }
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) return;
 
       const theme = readTooltipTheme(el);
       seqRef.current += 1;
+      isShowingRef.current = true;
+      attachAriaDescribedBy(el);
       setCoords(null);
       setTooltip({
         text,
@@ -150,73 +228,85 @@ export const GlobalTooltip: React.FC = () => {
       });
     };
 
-    const hideTooltip = (restoreAll: boolean) => {
-      clearShowTimer();
-      setTooltip((prev) => {
-        if (prev !== null) {
-          lastHiddenAtRef.current = Date.now();
-        }
-        return null;
-      });
-      setCoords(null);
-      if (restoreAll) {
-        disconnectObserver();
-        activeElRef.current = null;
-        restoreParkedTitles(null);
-      }
-    };
-
-    const attachObserver = (el: Element) => {
-      disconnectObserver();
-      const observer = new MutationObserver(() => {
+    const attachObservers = (el: Element) => {
+      disconnectObservers();
+      const titleObserver = new MutationObserver(() => {
         if (!el.isConnected) {
           hideTooltip(true);
           return;
         }
-        if (el.hasAttribute("title")) {
-          const updated = el.getAttribute("title") ?? "";
-          parkedRef.current.set(el, updated);
-          el.setAttribute("data-wdi-tooltip", updated);
-          el.removeAttribute("title");
-          const trimmed = updated.trim();
-          setTooltip((prev) => {
-            if (!prev || activeElRef.current !== el) return prev;
-            if (!trimmed) {
-              lastHiddenAtRef.current = Date.now();
-              return null;
-            }
-            const theme = readTooltipTheme(el);
-            return {
-              ...prev,
-              text: trimmed,
-              isDark: theme.isDark,
-              isLiquid: theme.isLiquid,
-              accentColor: theme.accentColor,
-            };
-          });
+        if (!el.hasAttribute("title")) {
+          parkedRef.current.delete(el);
+          el.removeAttribute("data-wdi-tooltip");
+          hideTooltip(true);
+          return;
         }
+
+        const updated = el.getAttribute("title") ?? "";
+        parkedRef.current.set(el, updated);
+        el.setAttribute("data-wdi-tooltip", updated);
+        el.setAttribute("title", "");
+        titleObserver.takeRecords();
+
+        const trimmed = updated.trim();
+        if (!trimmed) {
+          hideTooltip(true);
+          return;
+        }
+        if (!isShowingRef.current) return;
+
+        const theme = readTooltipTheme(el);
+        setTooltip((prev) => {
+          if (!prev || activeElRef.current !== el) return prev;
+          return {
+            ...prev,
+            text: trimmed,
+            isDark: theme.isDark,
+            isLiquid: theme.isLiquid,
+            accentColor: theme.accentColor,
+          };
+        });
       });
-      observer.observe(el, { attributes: true, attributeFilter: ["title"] });
-      observerRef.current = observer;
+      titleObserver.observe(el, { attributes: true, attributeFilter: ["title"] });
+      titleObserverRef.current = titleObserver;
+
+      if (document.body) {
+        const domObserver = new MutationObserver(() => {
+          const active = activeElRef.current;
+          if (!active || !active.isConnected) {
+            hideTooltip(true);
+          }
+        });
+        domObserver.observe(document.body, { childList: true, subtree: true });
+        domObserverRef.current = domObserver;
+      }
     };
 
     const activateElement = (el: Element, immediateIfWarm: boolean) => {
       if (activeElRef.current === el) return;
+      if (isElementDisabled(el)) {
+        hideTooltip(true);
+        return;
+      }
+
       clearShowTimer();
+      recordHidden();
+      detachAriaDescribedBy();
       restoreParkedTitles(el);
       parkTitleChain(el);
 
       const text = readParkedOrTitle(el).trim();
       if (!text) {
-        disconnectObserver();
+        disconnectObservers();
         activeElRef.current = null;
+        restoreParkedTitles(null);
         setTooltip(null);
         setCoords(null);
         return;
       }
 
       activeElRef.current = el;
-      attachObserver(el);
+      attachObservers(el);
 
       const isWarm =
         immediateIfWarm && Date.now() - lastHiddenAtRef.current < WARM_WINDOW_MS;
@@ -253,6 +343,10 @@ export const GlobalTooltip: React.FC = () => {
     const handlePointerMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
       pointerXRef.current = e.clientX;
+      const active = activeElRef.current;
+      if (active && (!active.isConnected || isElementDisabled(active))) {
+        hideTooltip(true);
+      }
     };
 
     const handlePointerOut = (e: PointerEvent) => {
@@ -261,7 +355,7 @@ export const GlobalTooltip: React.FC = () => {
       if (!active) return;
       const nextTarget = findTooltipTarget(e.relatedTarget);
       if (nextTarget === active) return;
-      if (!nextTarget) {
+      if (!nextTarget || isElementDisabled(nextTarget)) {
         hideTooltip(true);
       }
     };
@@ -328,7 +422,8 @@ export const GlobalTooltip: React.FC = () => {
 
     return () => {
       clearShowTimer();
-      disconnectObserver();
+      disconnectObservers();
+      detachAriaDescribedBy();
       restoreParkedTitles(null);
       document.removeEventListener("pointerover", handlePointerOver, true);
       document.removeEventListener("pointermove", handlePointerMove, true);
@@ -373,8 +468,8 @@ export const GlobalTooltip: React.FC = () => {
     const fitsAbove = aboveTop >= VIEWPORT_PAD_PX;
     const rawTop = fitsBelow || !fitsAbove ? belowTop : aboveTop;
     const top = Math.max(
-      6,
-      Math.min(vh - tipRect.height - 6, rawTop)
+      VIEWPORT_PAD_PX,
+      Math.min(vh - tipRect.height - VIEWPORT_PAD_PX, rawTop)
     );
 
     setCoords({ left: Math.round(left), top: Math.round(top) });
@@ -390,6 +485,7 @@ export const GlobalTooltip: React.FC = () => {
 
   return (
     <div
+      id={TOOLTIP_ID}
       ref={tipRef}
       key={tooltip.seq}
       role="tooltip"

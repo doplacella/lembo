@@ -1,6 +1,6 @@
 # Privacy Policy for Lembo
 
-**Last Updated:** December 29, 2026  
+**Last Updated:** December 30, 2026  
 **Application:** Lembo (formerly *Win Dynamic Island*) for Windows 10/11  
 **Developer / Data Controller:** Domenico Placella  
 **Distribution:** Microsoft Store (Windows 10/11)  
@@ -21,6 +21,7 @@ To provide its integrated widgets, Lembo accesses the following data strictly on
 - **Application Preferences & Notes:** UI preferences, quick notes/to-dos, Pomodoro statistics, saved weather cities, and recent translation history (up to 10 entries) are stored in the app's local WebView2 `localStorage` (`wdi_*` keys).
 - **Clipboard History (Optional Widget):** When enabled, a local Windows clipboard listener (`AddClipboardFormatListener`) captures copied text and, if enabled, images (`CF_DIB`) to disk (`clipboard_history.json` and `clipboard_images/`). Lembo includes automatic local masking for common sensitive patterns (such as OTP codes, API keys, JWT/Bearer tokens, passwords, and Luhn-valid payment card numbers) and optional automatic expiration (`2`, `5`, or `15` minutes).
 - **Screenshots & Offline OCR:** Lembo monitors your chosen screenshot folder locally (`ReadDirectoryChangesW`) to display thumbnails. Text recognition (OCR) runs offline on your device via `Windows.Media.Ocr`.
+- **Color Picker (On-Demand):** The screen eyedropper integrated in the *Screenshot* panel captures the screen pixel under your cursor strictly locally via Win32 GDI/User32 only when you activate it; nothing is saved to disk or transmitted except up to 12 recent color codes stored in local `localStorage`.
 - **Microphone, Camera & Meetings:** Lembo checks Windows hardware status to display microphone/camera in-use indicators and offers a universal microphone mute button. The optional on-demand pre-call webcam mirror renders locally inside the app window and does not record, store, or upload video or audio.
 - **System Telemetry, Media & Notifications:** CPU, RAM, disk, network speed/latency, battery status, Bluetooth peripheral battery levels (via Windows PnP), active media playback metadata/artwork (via Windows SMTC), on-demand audio spectrum data (via WASAPI loopback), recent local files, and local Windows notification previews (e.g., WhatsApp Desktop/Web) are read locally for display only.
 - **Global Hotkeys, Window Focus & Cursor Position:** Used locally to detect fullscreen applications, bar hover interactions, and user-configured global keyboard shortcuts.

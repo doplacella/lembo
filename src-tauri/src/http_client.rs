@@ -8,7 +8,7 @@ pub fn shared_http_client() -> &'static reqwest::Client {
         reqwest::Client::builder()
             .timeout(Duration::from_secs(12))
             .pool_idle_timeout(Duration::from_secs(90))
-            .user_agent("Lembo/0.78.0 (Windows; Microsoft Store)")
+            .user_agent("Lembo/0.86.0 (Windows; Microsoft Store)")
             .build()
             .unwrap_or_else(|_| reqwest::Client::new())
     })
