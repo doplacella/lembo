@@ -1,36 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { EtchedDivider } from "./ui/EtchedDivider";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import {
-  BarBehaviorPreferences,
-  BatteryPreferences,
-  CalendarPreferences,
-  ClipboardPreferences,
-  CompactIndicatorsPreferences,
-  ContactsPreferences,
-  DashboardPreferences,
-  DrivePreferences,
-  DropShelfPreferences,
-  FileToolsPreferences,
+import type {
   HotkeyBindings,
-  LiveActivityPreferences,
-  MediaPreferences,
-  NetworkPreferences,
-  NewsPreferences,
-  NotesPreferences,
-  PluginConfig,
   PluginId,
-  PomodoroPreferences,
-  QuickActionsPreferences,
-  RecentFilesPreferences,
-  ScreenshotPreferences,
-  SysMonPreferences,
   TranslatorConfigStatus,
-  TranslatorPreferences,
-  VolumePreferences,
-  WeatherPreferences,
-  WhatsAppPreferences,
 } from "../types/plugins";
 import {
   BAR_BEHAVIOR_PREFS_KEY,
@@ -40,37 +13,11 @@ import {
   COMPACT_INDICATORS_PREFS_KEY,
   CONTACTS_PREFS_KEY,
   DASHBOARD_PREFS_KEY,
-  DEFAULT_BAR_BEHAVIOR_PREFS,
-  DEFAULT_BATTERY_PREFS,
-  DEFAULT_CALENDAR_PREFS,
-  DEFAULT_CLIPBOARD_PREFS,
-  DEFAULT_COMPACT_INDICATORS_PREFS,
-  DEFAULT_CONTACTS_PREFS,
-  DEFAULT_DASHBOARD_PREFS,
-  DEFAULT_DRIVE_PREFS,
-  DEFAULT_DROPSHELF_PREFS,
-  DEFAULT_FILETOOLS_PREFS,
-  DEFAULT_LIVE_ACTIVITY_PREFS,
-  DEFAULT_MEDIA_PREFS,
-  DEFAULT_NETWORK_PREFS,
-  DEFAULT_NEWS_PREFS,
-  DEFAULT_NOTES_PREFS,
   DEFAULT_PLUGINS,
-  DEFAULT_POMODORO_PREFS,
-  DEFAULT_QUICKACTIONS_PREFS,
-  DEFAULT_RECENT_FILES_PREFS,
-  DEFAULT_SCREENSHOT_PREFS,
-  DEFAULT_SYSMON_PREFS,
-  DEFAULT_TRANSLATOR_PREFS,
-  DEFAULT_VOLUME_PREFS,
-  DEFAULT_WEATHER_PREFS,
-  DEFAULT_WHATSAPP_PREFS,
   DRIVE_PREFS_KEY,
   DROPSHELF_PREFS_KEY,
   FILETOOLS_PREFS_KEY,
   LIVE_ACTIVITY_PREFS_KEY,
-  loadSavedJson,
-  loadSavedPlugins,
   MEDIA_PREFS_KEY,
   NETWORK_PREFS_KEY,
   NEWS_PREFS_KEY,
@@ -79,7 +26,6 @@ import {
   QUICKACTIONS_PREFS_KEY,
   RECENT_FILES_PREFS_KEY,
   savePluginsList,
-  savePrefJson,
   SCREENSHOT_PREFS_KEY,
   SYSMON_PREFS_KEY,
   TRANSLATOR_PREFS_KEY,
@@ -111,14 +57,19 @@ import {
   type SystemSectionId,
 } from "./settings/shared";
 import {
-  applyBackupLocalStorage,
-  exportSettingsBackupJson,
-  isValidSettingsBackupPayload,
   readHideGoogleAvatar,
   resolveInitialSettingsSection,
   writeHideGoogleAvatar,
 } from "./settings/settingsWindowHelpers";
-import { LOCALE_CHANGE_EVENT } from "../i18n/i18nCore";
+import {
+  buildHotkeyComboFromEvent,
+  computeNextCalendarIds,
+  computeNextSharedDriveIds,
+  createPrefUpdater,
+} from "./settings/settingsPrefHelpers";
+import { useSettingsPrefsState } from "./settings/hooks/useSettingsPrefsState";
+import { useSettingsEvents } from "./settings/hooks/useSettingsEvents";
+import { useSettingsBackup } from "./settings/hooks/useSettingsBackup";
 import { translatePluginLabel, useI18n } from "../i18n";
 import { SettingsSidebar } from "./settings/SettingsSidebar";
 import type { SettingsSectionsContext } from "./settings/context";
@@ -138,98 +89,82 @@ export const SettingsWindow: React.FC = () => {
   const [activeSection, setActiveSection] = useState<SettingsSection>(
     resolveInitialSettingsSection
   );
-  const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [filesSubmenu, setFilesSubmenu] = useState<"local" | "drive">("local");
   const [previewExpanded, setPreviewExpanded] = useState<boolean>(false);
-  const [plugins, setPlugins] = useState<PluginConfig[]>(loadSavedPlugins);
 
   const { effectiveTheme, osTheme, appearance, updateAppearance } =
     useWindowsTheme();
 
-  const [weatherPrefs, setWeatherPrefs] = useState<WeatherPreferences>(() =>
-    loadSavedJson(WEATHER_PREFS_KEY, DEFAULT_WEATHER_PREFS)
-  );
-  const [cityDraft, setCityDraft] = useState(weatherPrefs.city);
+  const {
+    plugins,
+    setPlugins,
+    weatherPrefs,
+    setWeatherPrefs,
+    cityDraft,
+    setCityDraft,
+    calendarPrefs,
+    setCalendarPrefs,
+    mediaPrefs,
+    setMediaPrefs,
+    recentFilesPrefs,
+    setRecentFilesPrefs,
+    liveActivityPrefs,
+    setLiveActivityPrefs,
+    drivePrefs,
+    setDrivePrefs,
+    dropShelfPrefs,
+    setDropShelfPrefs,
+    fileToolsPrefs,
+    setFileToolsPrefs,
+    screenshotPrefs,
+    setScreenshotPrefs,
+    clipboardPrefs,
+    setClipboardPrefs,
+    networkPrefs,
+    setNetworkPrefs,
+    pingHostDraft,
+    setPingHostDraft,
+    notesPrefs,
+    setNotesPrefs,
+    newNoteDraft,
+    setNewNoteDraft,
+    newNoteIsTodo,
+    setNewNoteIsTodo,
+    sysMonPrefs,
+    setSysMonPrefs,
+    volumePrefs,
+    setVolumePrefs,
+    pomodoroPrefs,
+    setPomodoroPrefs,
+    whatsappPrefs,
+    setWhatsappPrefs,
+    contactsPrefs,
+    setContactsPrefs,
+    barBehaviorPrefs,
+    setBarBehaviorPrefs,
+    dashboardPrefs,
+    setDashboardPrefs,
+    quickActionsPrefs,
+    setQuickActionsPrefs,
+    translatorPrefs,
+    setTranslatorPrefs,
+    newsPrefs,
+    setNewsPrefs,
+    batteryPrefs,
+    setBatteryPrefs,
+    compactPrefs,
+    setCompactPrefs,
+    folderDraft,
+    setFolderDraft,
+    reloadPartialOnPrefsUpdated,
+    restoreAllFromBackup,
+  } = useSettingsPrefsState();
 
-  const [calendarPrefs, setCalendarPrefs] = useState<CalendarPreferences>(() =>
-    loadSavedJson(CALENDAR_PREFS_KEY, DEFAULT_CALENDAR_PREFS)
-  );
-  const [mediaPrefs, setMediaPrefs] = useState<MediaPreferences>(() =>
-    loadSavedJson(MEDIA_PREFS_KEY, DEFAULT_MEDIA_PREFS)
-  );
-  const [recentFilesPrefs, setRecentFilesPrefs] =
-    useState<RecentFilesPreferences>(() =>
-      loadSavedJson(RECENT_FILES_PREFS_KEY, DEFAULT_RECENT_FILES_PREFS)
-    );
-  const [liveActivityPrefs, setLiveActivityPrefs] =
-    useState<LiveActivityPreferences>(() =>
-      loadSavedJson(LIVE_ACTIVITY_PREFS_KEY, DEFAULT_LIVE_ACTIVITY_PREFS)
-    );
-  const [drivePrefs, setDrivePrefs] = useState<DrivePreferences>(() =>
-    loadSavedJson(DRIVE_PREFS_KEY, DEFAULT_DRIVE_PREFS)
-  );
-  const [dropShelfPrefs, setDropShelfPrefs] = useState<DropShelfPreferences>(() =>
-    loadSavedJson(DROPSHELF_PREFS_KEY, DEFAULT_DROPSHELF_PREFS)
-  );
-  const [fileToolsPrefs, setFileToolsPrefs] = useState<FileToolsPreferences>(() =>
-    loadSavedJson(FILETOOLS_PREFS_KEY, DEFAULT_FILETOOLS_PREFS)
-  );
-  const [screenshotPrefs, setScreenshotPrefs] = useState<ScreenshotPreferences>(
-    () => loadSavedJson(SCREENSHOT_PREFS_KEY, DEFAULT_SCREENSHOT_PREFS)
-  );
-  const [clipboardPrefs, setClipboardPrefs] = useState<ClipboardPreferences>(
-    () => loadSavedJson(CLIPBOARD_PREFS_KEY, DEFAULT_CLIPBOARD_PREFS)
-  );
-  const [networkPrefs, setNetworkPrefs] = useState<NetworkPreferences>(() =>
-    loadSavedJson(NETWORK_PREFS_KEY, DEFAULT_NETWORK_PREFS)
-  );
-  const [pingHostDraft, setPingHostDraft] = useState(networkPrefs.pingHost);
-
-  const [notesPrefs, setNotesPrefs] = useState<NotesPreferences>(() =>
-    loadSavedJson(NOTES_PREFS_KEY, DEFAULT_NOTES_PREFS)
-  );
-  const [newNoteDraft, setNewNoteDraft] = useState("");
-  const [newNoteIsTodo, setNewNoteIsTodo] = useState(notesPrefs.defaultIsTodo);
-
-  const [sysMonPrefs, setSysMonPrefs] = useState<SysMonPreferences>(() =>
-    loadSavedJson(SYSMON_PREFS_KEY, DEFAULT_SYSMON_PREFS)
-  );
-  const [volumePrefs, setVolumePrefs] = useState<VolumePreferences>(() =>
-    loadSavedJson(VOLUME_PREFS_KEY, DEFAULT_VOLUME_PREFS)
-  );
-  const [pomodoroPrefs, setPomodoroPrefs] = useState<PomodoroPreferences>(() =>
-    loadSavedJson(POMODORO_PREFS_KEY, DEFAULT_POMODORO_PREFS)
-  );
-  const [whatsappPrefs, setWhatsappPrefs] = useState<WhatsAppPreferences>(() =>
-    loadSavedJson(WHATSAPP_PREFS_KEY, DEFAULT_WHATSAPP_PREFS)
-  );
-  const [contactsPrefs, setContactsPrefs] = useState<ContactsPreferences>(() =>
-    loadSavedJson(CONTACTS_PREFS_KEY, DEFAULT_CONTACTS_PREFS)
-  );
-  const [barBehaviorPrefs, setBarBehaviorPrefs] = useState<BarBehaviorPreferences>(() =>
-    loadSavedJson(BAR_BEHAVIOR_PREFS_KEY, DEFAULT_BAR_BEHAVIOR_PREFS)
-  );
-  const [dashboardPrefs, setDashboardPrefs] = useState<DashboardPreferences>(() =>
-    loadSavedJson(DASHBOARD_PREFS_KEY, DEFAULT_DASHBOARD_PREFS)
-  );
-  const [quickActionsPrefs, setQuickActionsPrefs] = useState<QuickActionsPreferences>(() =>
-    loadSavedJson(QUICKACTIONS_PREFS_KEY, DEFAULT_QUICKACTIONS_PREFS)
-  );
-  const [translatorPrefs, setTranslatorPrefs] = useState<TranslatorPreferences>(() =>
-    loadSavedJson(TRANSLATOR_PREFS_KEY, DEFAULT_TRANSLATOR_PREFS)
-  );
   const [translatorConfig, setTranslatorConfig] =
     useState<TranslatorConfigStatus | null>(null);
-  const [newsPrefs, setNewsPrefs] = useState<NewsPreferences>(() =>
-    loadSavedJson(NEWS_PREFS_KEY, DEFAULT_NEWS_PREFS)
-  );
-  const [batteryPrefs, setBatteryPrefs] = useState<BatteryPreferences>(() =>
-    loadSavedJson(BATTERY_PREFS_KEY, DEFAULT_BATTERY_PREFS)
-  );
-  const [compactPrefs, setCompactPrefs] = useState<CompactIndicatorsPreferences>(() =>
-    loadSavedJson(COMPACT_INDICATORS_PREFS_KEY, DEFAULT_COMPACT_INDICATORS_PREFS)
-  );
-  const [recordingHotkey, setRecordingHotkey] = useState<keyof HotkeyBindings | null>(null);
+  const [recordingHotkey, setRecordingHotkey] = useState<
+    keyof HotkeyBindings | null
+  >(null);
 
   const [oauthClientId, setOauthClientId] = useState("");
   const [oauthClientSecret, setOauthClientSecret] = useState("");
@@ -323,8 +258,6 @@ export const SettingsWindow: React.FC = () => {
     setMaxItems: setClipboardMaxItems,
   } = useClipboard();
 
-  const [folderDraft, setFolderDraft] = useState("");
-
   const {
     settings,
     setAutostart,
@@ -346,94 +279,32 @@ export const SettingsWindow: React.FC = () => {
     runSystemAction,
   } = useQuickActions();
 
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    listen<string>("settings:select-section", (event) => {
-      const rawTarget = event.payload || "bar";
-      if (rawTarget === "drive:google") {
-        setActiveSection("drive");
-        setFilesSubmenu("drive");
-        refreshGoogle();
-      } else if (rawTarget === "general") {
-        setActiveSection("bar");
-      } else if (rawTarget === "dropshelf") {
-        setActiveSection("clipboard");
-      } else if (rawTarget === "pomodoro") {
-        setActiveSection("notes");
-      } else if (rawTarget === "network" || rawTarget === "battery") {
-        setActiveSection("sysmon");
-      } else {
-        const target = rawTarget as SettingsSection;
-        setActiveSection(target);
-        if (target === "drive") {
-          setFilesSubmenu("local");
-          refreshRecentFiles();
-        }
-        if (target === "media") {
-          refreshDetectedApps();
-        }
-        if (target === "screenshot") {
-          refreshScreenshots();
-        }
-      }
-      refreshSettings();
-    }).then((fn) => {
-      unlisten = fn;
+  const { handleSelectSection } = useSettingsEvents({
+    setActiveSection,
+    setFilesSubmenu,
+    setTranslatorConfig,
+    reloadPartialOnPrefsUpdated,
+    refreshGoogle,
+    refreshRecentFiles,
+    refreshDetectedApps,
+    refreshScreenshots,
+    refreshSettings,
+  });
+
+  const { backupStatus, handleExportBackup, handleImportBackup } =
+    useSettingsBackup({
+      activeMonitorId: settings.activeMonitorId,
+      startInUltraCompact: settings.startInUltraCompact,
+      hideInFullscreen: settings.hideInFullscreen,
+      globalHotkeysEnabled: settings.globalHotkeysEnabled,
+      restoreAllFromBackup,
+      setCity,
+      syncSharedDriveFilter,
+      setPingTarget,
+      setStartInUltraCompact,
+      setHideInFullscreen,
+      setGlobalHotkeys,
     });
-
-    let unlistenPrefs: (() => void) | undefined;
-    listen("settings:prefs-updated", () => {
-      setPlugins(loadSavedPlugins());
-      setCompactPrefs(
-        loadSavedJson(
-          COMPACT_INDICATORS_PREFS_KEY,
-          DEFAULT_COMPACT_INDICATORS_PREFS
-        )
-      );
-      setContactsPrefs(loadSavedJson(CONTACTS_PREFS_KEY, DEFAULT_CONTACTS_PREFS));
-      setBarBehaviorPrefs(loadSavedJson(BAR_BEHAVIOR_PREFS_KEY, DEFAULT_BAR_BEHAVIOR_PREFS));
-      setDashboardPrefs(loadSavedJson(DASHBOARD_PREFS_KEY, DEFAULT_DASHBOARD_PREFS));
-      setQuickActionsPrefs(loadSavedJson(QUICKACTIONS_PREFS_KEY, DEFAULT_QUICKACTIONS_PREFS));
-      setBatteryPrefs(loadSavedJson(BATTERY_PREFS_KEY, DEFAULT_BATTERY_PREFS));
-      setTranslatorPrefs(loadSavedJson(TRANSLATOR_PREFS_KEY, DEFAULT_TRANSLATOR_PREFS));
-      setNewsPrefs(loadSavedJson(NEWS_PREFS_KEY, DEFAULT_NEWS_PREFS));
-      setMediaPrefs(loadSavedJson(MEDIA_PREFS_KEY, DEFAULT_MEDIA_PREFS));
-      setDropShelfPrefs(loadSavedJson(DROPSHELF_PREFS_KEY, DEFAULT_DROPSHELF_PREFS));
-      setFileToolsPrefs(loadSavedJson(FILETOOLS_PREFS_KEY, DEFAULT_FILETOOLS_PREFS));
-    }).then((fn) => {
-      unlistenPrefs = fn;
-    });
-
-    invoke<TranslatorConfigStatus>("get_translator_config_status")
-      .then(setTranslatorConfig)
-      .catch(() => {});
-
-    return () => {
-      if (unlisten) unlisten();
-      if (unlistenPrefs) unlistenPrefs();
-    };
-  }, [refreshDetectedApps, refreshRecentFiles, refreshScreenshots, refreshSettings]);
-
-  const handleSelectSection = (sec: SettingsSection) => {
-    setActiveSection(sec);
-    if (sec === "drive") {
-      refreshRecentFiles();
-    }
-    if (sec === "media") {
-      refreshDetectedApps();
-    }
-    if (sec === "screenshot") {
-      refreshScreenshots();
-    }
-    if (sec === "bar" || sec === "system" || sec === "automation") {
-      refreshSettings();
-    }
-    if (sec === "translator") {
-      invoke<TranslatorConfigStatus>("get_translator_config_status")
-        .then(setTranslatorConfig)
-        .catch(() => {});
-    }
-  };
 
   const togglePlugin = (id: PluginId) => {
     const next = plugins.map((p) =>
@@ -452,69 +323,40 @@ export const SettingsWindow: React.FC = () => {
     savePluginsList(reset);
   };
 
-  const updateWeatherPrefs = (patch: Partial<WeatherPreferences>) => {
-    setWeatherPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(WEATHER_PREFS_KEY, next);
+  const updateWeatherPrefs = createPrefUpdater(
+    setWeatherPrefs,
+    WEATHER_PREFS_KEY,
+    (patch) => {
       if (patch.city !== undefined) {
         setCity(patch.city.trim() || null);
       }
-      return next;
-    });
-  };
-
-  const updateCalendarPrefs = (patch: Partial<CalendarPreferences>) => {
-    setCalendarPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(CALENDAR_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateRecentFilesPrefs = (patch: Partial<RecentFilesPreferences>) => {
-    setRecentFilesPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(RECENT_FILES_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateLiveActivityPrefs = (patch: Partial<LiveActivityPreferences>) => {
-    setLiveActivityPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(LIVE_ACTIVITY_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateDropShelfPrefs = (patch: Partial<DropShelfPreferences>) => {
-    setDropShelfPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(DROPSHELF_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateMediaPrefs = (patch: Partial<MediaPreferences>) => {
-    setMediaPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(MEDIA_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateFileToolsPrefs = (patch: Partial<FileToolsPreferences>) => {
-    setFileToolsPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(FILETOOLS_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateDrivePrefs = (patch: Partial<DrivePreferences>) => {
-    setDrivePrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(DRIVE_PREFS_KEY, next);
+    }
+  );
+  const updateCalendarPrefs = createPrefUpdater(
+    setCalendarPrefs,
+    CALENDAR_PREFS_KEY
+  );
+  const updateRecentFilesPrefs = createPrefUpdater(
+    setRecentFilesPrefs,
+    RECENT_FILES_PREFS_KEY
+  );
+  const updateLiveActivityPrefs = createPrefUpdater(
+    setLiveActivityPrefs,
+    LIVE_ACTIVITY_PREFS_KEY
+  );
+  const updateDropShelfPrefs = createPrefUpdater(
+    setDropShelfPrefs,
+    DROPSHELF_PREFS_KEY
+  );
+  const updateMediaPrefs = createPrefUpdater(setMediaPrefs, MEDIA_PREFS_KEY);
+  const updateFileToolsPrefs = createPrefUpdater(
+    setFileToolsPrefs,
+    FILETOOLS_PREFS_KEY
+  );
+  const updateDrivePrefs = createPrefUpdater(
+    setDrivePrefs,
+    DRIVE_PREFS_KEY,
+    (patch, next) => {
       if (
         patch.includeSharedDrives !== undefined ||
         patch.enabledSharedDriveIds !== undefined
@@ -524,298 +366,90 @@ export const SettingsWindow: React.FC = () => {
           next.enabledSharedDriveIds
         );
       }
-      return next;
-    });
-  };
-
-  const toggleSingleCalendar = (calendarId: string) => {
-    const allCals = google.calendars ?? [];
-    if (allCals.length === 0) return;
-    const defaultIds = allCals
-      .filter((c) => c.selected || c.primary)
-      .map((c) => (c.primary ? "primary" : c.id));
-    const currentSet = new Set(
-      google.enabledCalendarIds === null || google.enabledCalendarIds === undefined
-        ? defaultIds.length > 0
-          ? defaultIds
-          : [allCals[0].primary ? "primary" : allCals[0].id]
-        : google.enabledCalendarIds
-    );
-    if (currentSet.has(calendarId)) {
-      if (currentSet.size <= 1) return;
-      currentSet.delete(calendarId);
-    } else {
-      currentSet.add(calendarId);
     }
-    const nextIds = Array.from(currentSet);
-    syncCalendarFilter(nextIds);
-  };
-
-  const toggleSingleSharedDrive = (driveId: string) => {
-    const allIds = google.sharedDrives.map((d) => d.id);
-    const currentSet = new Set(
-      drivePrefs.enabledSharedDriveIds === null
-        ? allIds
-        : drivePrefs.enabledSharedDriveIds
-    );
-    if (currentSet.has(driveId)) {
-      currentSet.delete(driveId);
-    } else {
-      currentSet.add(driveId);
-    }
-    const nextIds = Array.from(currentSet);
-    updateDrivePrefs({
-      enabledSharedDriveIds:
-        nextIds.length === allIds.length ? null : nextIds,
-    });
-  };
-
-  const handleExportBackup = async () => {
-    try {
-      await exportSettingsBackupJson({
-        activeMonitorId: settings.activeMonitorId,
-        startInUltraCompact: settings.startInUltraCompact,
-        hideInFullscreen: settings.hideInFullscreen,
-        globalHotkeysEnabled: settings.globalHotkeysEnabled,
-      });
-      setBackupStatus(t("settings.backup.exported"));
-    } catch (err) {
-      setBackupStatus(t("settings.backup.exportError", { error: String(err) }));
-    }
-  };
-
-  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed: unknown = JSON.parse(text);
-      if (!isValidSettingsBackupPayload(parsed)) {
-        setBackupStatus(t("settings.backup.invalid"));
-        return;
-      }
-      applyBackupLocalStorage(parsed.localStorage);
-      setPlugins(loadSavedPlugins());
-      setLiveActivityPrefs(
-        loadSavedJson(LIVE_ACTIVITY_PREFS_KEY, DEFAULT_LIVE_ACTIVITY_PREFS)
-      );
-      const importedWeather = loadSavedJson(
-        WEATHER_PREFS_KEY,
-        DEFAULT_WEATHER_PREFS
-      );
-      setWeatherPrefs(importedWeather);
-      setCityDraft(importedWeather.city);
-      setCity(importedWeather.city.trim() || null);
-      setCalendarPrefs(loadSavedJson(CALENDAR_PREFS_KEY, DEFAULT_CALENDAR_PREFS));
-      setMediaPrefs(loadSavedJson(MEDIA_PREFS_KEY, DEFAULT_MEDIA_PREFS));
-      const importedDrive = loadSavedJson(DRIVE_PREFS_KEY, DEFAULT_DRIVE_PREFS);
-      const importedRecent = loadSavedJson(
-        RECENT_FILES_PREFS_KEY,
-        DEFAULT_RECENT_FILES_PREFS
-      );
-      const unifiedFilesMax = importedRecent.maxItems || importedDrive.maxItems || 4;
-      const nextIncludeShared = importedDrive.includeSharedDrives ?? true;
-      const nextEnabledSharedIds = Array.isArray(importedDrive.enabledSharedDriveIds)
-        ? importedDrive.enabledSharedDriveIds
-        : null;
-      setDrivePrefs({
-        maxItems: unifiedFilesMax,
-        includeSharedDrives: nextIncludeShared,
-        enabledSharedDriveIds: nextEnabledSharedIds,
-      });
-      syncSharedDriveFilter(nextIncludeShared, nextEnabledSharedIds);
-      setRecentFilesPrefs({ maxItems: unifiedFilesMax });
-      setDropShelfPrefs(
-        loadSavedJson(DROPSHELF_PREFS_KEY, DEFAULT_DROPSHELF_PREFS)
-      );
-      setFileToolsPrefs(
-        loadSavedJson(FILETOOLS_PREFS_KEY, DEFAULT_FILETOOLS_PREFS)
-      );
-      setScreenshotPrefs(
-        loadSavedJson(SCREENSHOT_PREFS_KEY, DEFAULT_SCREENSHOT_PREFS)
-      );
-      setClipboardPrefs(
-        loadSavedJson(CLIPBOARD_PREFS_KEY, DEFAULT_CLIPBOARD_PREFS)
-      );
-      const importedNetwork = loadSavedJson(
-        NETWORK_PREFS_KEY,
-        DEFAULT_NETWORK_PREFS
-      );
-      setNetworkPrefs(importedNetwork);
-      setPingHostDraft(importedNetwork.pingHost);
-      if (importedNetwork.pingHost.trim()) {
-        setPingTarget(importedNetwork.pingHost.trim());
-      }
-      const importedNotes = loadSavedJson(NOTES_PREFS_KEY, DEFAULT_NOTES_PREFS);
-      setNotesPrefs(importedNotes);
-      setNewNoteIsTodo(importedNotes.defaultIsTodo);
-      setSysMonPrefs(loadSavedJson(SYSMON_PREFS_KEY, DEFAULT_SYSMON_PREFS));
-      setVolumePrefs(loadSavedJson(VOLUME_PREFS_KEY, DEFAULT_VOLUME_PREFS));
-      setPomodoroPrefs(loadSavedJson(POMODORO_PREFS_KEY, DEFAULT_POMODORO_PREFS));
-      setWhatsappPrefs(loadSavedJson(WHATSAPP_PREFS_KEY, DEFAULT_WHATSAPP_PREFS));
-      setContactsPrefs(loadSavedJson(CONTACTS_PREFS_KEY, DEFAULT_CONTACTS_PREFS));
-      setBarBehaviorPrefs(loadSavedJson(BAR_BEHAVIOR_PREFS_KEY, DEFAULT_BAR_BEHAVIOR_PREFS));
-      setDashboardPrefs(loadSavedJson(DASHBOARD_PREFS_KEY, DEFAULT_DASHBOARD_PREFS));
-      setQuickActionsPrefs(loadSavedJson(QUICKACTIONS_PREFS_KEY, DEFAULT_QUICKACTIONS_PREFS));
-      setBatteryPrefs(loadSavedJson(BATTERY_PREFS_KEY, DEFAULT_BATTERY_PREFS));
-      setCompactPrefs(
-        loadSavedJson(
-          COMPACT_INDICATORS_PREFS_KEY,
-          DEFAULT_COMPACT_INDICATORS_PREFS
-        )
-      );
-      setTranslatorPrefs(loadSavedJson(TRANSLATOR_PREFS_KEY, DEFAULT_TRANSLATOR_PREFS));
-      setNewsPrefs(loadSavedJson(NEWS_PREFS_KEY, DEFAULT_NEWS_PREFS));
-
-      if (parsed.system && typeof parsed.system === "object") {
-        if (typeof parsed.system.startInUltraCompact === "boolean") {
-          setStartInUltraCompact(parsed.system.startInUltraCompact);
-        }
-        if (typeof parsed.system.hideInFullscreen === "boolean") {
-          setHideInFullscreen(parsed.system.hideInFullscreen);
-        }
-        if (typeof parsed.system.globalHotkeysEnabled === "boolean") {
-          setGlobalHotkeys(parsed.system.globalHotkeysEnabled);
-        }
-      }
-
-      savePrefJson("wdi_backup_restored", Date.now());
-      window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
-      setBackupStatus(t("settings.backup.restored"));
-    } catch (err) {
-      setBackupStatus(t("settings.backup.importError", { error: String(err) }));
-    }
-  };
-
-  const updateScreenshotPrefs = (patch: Partial<ScreenshotPreferences>) => {
-    setScreenshotPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(SCREENSHOT_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateClipboardPrefs = (patch: Partial<ClipboardPreferences>) => {
-    setClipboardPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(CLIPBOARD_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateNetworkPrefs = (patch: Partial<NetworkPreferences>) => {
-    setNetworkPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(NETWORK_PREFS_KEY, next);
+  );
+  const updateScreenshotPrefs = createPrefUpdater(
+    setScreenshotPrefs,
+    SCREENSHOT_PREFS_KEY
+  );
+  const updateClipboardPrefs = createPrefUpdater(
+    setClipboardPrefs,
+    CLIPBOARD_PREFS_KEY
+  );
+  const updateNetworkPrefs = createPrefUpdater(
+    setNetworkPrefs,
+    NETWORK_PREFS_KEY,
+    (patch) => {
       if (patch.pingHost !== undefined && patch.pingHost.trim()) {
         setPingTarget(patch.pingHost.trim());
       }
-      return next;
-    });
+    }
+  );
+  const updateNotesPrefs = createPrefUpdater(setNotesPrefs, NOTES_PREFS_KEY);
+  const updateSysMonPrefs = createPrefUpdater(
+    setSysMonPrefs,
+    SYSMON_PREFS_KEY
+  );
+  const updateVolumePrefs = createPrefUpdater(
+    setVolumePrefs,
+    VOLUME_PREFS_KEY
+  );
+  const updatePomodoroPrefs = createPrefUpdater(
+    setPomodoroPrefs,
+    POMODORO_PREFS_KEY
+  );
+  const updateWhatsAppPrefs = createPrefUpdater(
+    setWhatsappPrefs,
+    WHATSAPP_PREFS_KEY
+  );
+  const updateContactsPrefs = createPrefUpdater(
+    setContactsPrefs,
+    CONTACTS_PREFS_KEY
+  );
+  const updateBarBehaviorPrefs = createPrefUpdater(
+    setBarBehaviorPrefs,
+    BAR_BEHAVIOR_PREFS_KEY
+  );
+  const updateDashboardPrefs = createPrefUpdater(
+    setDashboardPrefs,
+    DASHBOARD_PREFS_KEY
+  );
+  const updateQuickActionsPrefs = createPrefUpdater(
+    setQuickActionsPrefs,
+    QUICKACTIONS_PREFS_KEY
+  );
+  const updateTranslatorPrefs = createPrefUpdater(
+    setTranslatorPrefs,
+    TRANSLATOR_PREFS_KEY
+  );
+  const updateNewsPrefs = createPrefUpdater(setNewsPrefs, NEWS_PREFS_KEY);
+  const updateBatteryPrefs = createPrefUpdater(
+    setBatteryPrefs,
+    BATTERY_PREFS_KEY
+  );
+  const updateCompactPrefs = createPrefUpdater(
+    setCompactPrefs,
+    COMPACT_INDICATORS_PREFS_KEY
+  );
+
+  const toggleSingleCalendar = (calendarId: string) => {
+    const nextIds = computeNextCalendarIds(
+      google.calendars ?? [],
+      google.enabledCalendarIds,
+      calendarId
+    );
+    if (nextIds) {
+      syncCalendarFilter(nextIds);
+    }
   };
 
-  const updateNotesPrefs = (patch: Partial<NotesPreferences>) => {
-    setNotesPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(NOTES_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateSysMonPrefs = (patch: Partial<SysMonPreferences>) => {
-    setSysMonPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(SYSMON_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateVolumePrefs = (patch: Partial<VolumePreferences>) => {
-    setVolumePrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(VOLUME_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updatePomodoroPrefs = (patch: Partial<PomodoroPreferences>) => {
-    setPomodoroPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(POMODORO_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateWhatsAppPrefs = (patch: Partial<WhatsAppPreferences>) => {
-    setWhatsappPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(WHATSAPP_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateContactsPrefs = (patch: Partial<ContactsPreferences>) => {
-    setContactsPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(CONTACTS_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateBarBehaviorPrefs = (patch: Partial<BarBehaviorPreferences>) => {
-    setBarBehaviorPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(BAR_BEHAVIOR_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateDashboardPrefs = (patch: Partial<DashboardPreferences>) => {
-    setDashboardPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(DASHBOARD_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateQuickActionsPrefs = (patch: Partial<QuickActionsPreferences>) => {
-    setQuickActionsPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(QUICKACTIONS_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateTranslatorPrefs = (patch: Partial<TranslatorPreferences>) => {
-    setTranslatorPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(TRANSLATOR_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateNewsPrefs = (patch: Partial<NewsPreferences>) => {
-    setNewsPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(NEWS_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateBatteryPrefs = (patch: Partial<BatteryPreferences>) => {
-    setBatteryPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(BATTERY_PREFS_KEY, next);
-      return next;
-    });
-  };
-
-  const updateCompactPrefs = (patch: Partial<CompactIndicatorsPreferences>) => {
-    setCompactPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      savePrefJson(COMPACT_INDICATORS_PREFS_KEY, next);
-      return next;
+  const toggleSingleSharedDrive = (driveId: string) => {
+    updateDrivePrefs({
+      enabledSharedDriveIds: computeNextSharedDriveIds(
+        google.sharedDrives,
+        drivePrefs.enabledSharedDriveIds,
+        driveId
+      ),
     });
   };
 
@@ -825,20 +459,8 @@ export const SettingsWindow: React.FC = () => {
   ) => {
     e.preventDefault();
     e.stopPropagation();
-    if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) return;
-
-    const parts: string[] = [];
-    if (e.ctrlKey) parts.push("Ctrl");
-    if (e.altKey) parts.push("Alt");
-    if (e.shiftKey) parts.push("Shift");
-    if (e.metaKey) parts.push("Win");
-    if (parts.length === 0) return;
-
-    let mainKey = e.key === " " ? "Space" : e.key.toUpperCase();
-    if (mainKey.startsWith("ARROW")) mainKey = mainKey.replace("ARROW", "");
-    parts.push(mainKey);
-
-    const combo = parts.join("+");
+    const combo = buildHotkeyComboFromEvent(e);
+    if (!combo) return;
     updateHotkeyBindings({
       ...settings.hotkeyBindings,
       [keyField]: combo,
