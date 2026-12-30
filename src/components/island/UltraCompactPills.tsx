@@ -1,4 +1,6 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { motion, useReducedMotion } from "motion/react";
 import type {
   AppearancePreferences,
   DownloadsStatePayload,
@@ -6,10 +8,15 @@ import type {
   WeatherPreferences,
 } from "../../types/plugins";
 import {
-  formatDownloadBytes,
-  formatDownloadSpeed,
+  buildDownloadPillFrames,
+  buildDownloadPillTooltipDetail,
   summarizeActiveDownloads,
 } from "../../utils/downloadsCore";
+import {
+  DEFAULT_ENERGY_SAVER_THRESHOLD,
+  computeBatteryFillStyle,
+  normalizeEnergySaverThreshold,
+} from "../../utils/pillVisualsCore";
 import { WeatherConditionGraphic } from "../WeatherConditionGraphic";
 import { useSmtcMedia } from "../../hooks/useSmtcMedia";
 import { useWeather } from "../../hooks/useWeather";
@@ -462,6 +469,14 @@ export const UltraWhatsAppPill: React.FC<{
   );
 };
 
+interface EnergySaverThresholdPayload {
+  thresholdPercent: number;
+  fromOs: boolean;
+}
+
+const DOWNLOAD_PILL_CYCLE_MS = 2_600;
+const ENERGY_SAVER_POLL_MS = 60_000;
+
 export const UltraBatteryPill: React.FC<{
   slotRef?: UltraSlotRefFn;
   slotStyle?: React.CSSProperties;
@@ -469,29 +484,96 @@ export const UltraBatteryPill: React.FC<{
 }> = ({ slotRef, slotStyle, onWakeToBattery }) => {
   const { t } = useI18n();
   const { battery } = useBattery();
+  const [btnNode, setBtnNode] = useState<HTMLButtonElement | null>(null);
+  const isDarkSurface = useIsDarkSurface(btnNode);
+  const [energyThreshold, setEnergyThreshold] = useState<number>(
+    DEFAULT_ENERGY_SAVER_THRESHOLD
+  );
+
+  const setCombinedRef = useCallback(
+    (el: HTMLButtonElement | null) => {
+      setBtnNode(el);
+      if (typeof slotRef === "function") {
+        slotRef(el);
+      }
+    },
+    [slotRef]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshThreshold = () => {
+      invoke<EnergySaverThresholdPayload>("get_energy_saver_threshold")
+        .then((res) => {
+          if (!cancelled && res) {
+            setEnergyThreshold(
+              normalizeEnergySaverThreshold(res.thresholdPercent)
+            );
+          }
+        })
+        .catch(() => {});
+    };
+
+    refreshThreshold();
+    const timer = window.setInterval(refreshThreshold, ENERGY_SAVER_POLL_MS);
+    const onFocusOrVis = () => {
+      if (document.visibilityState === "visible") {
+        refreshThreshold();
+      }
+    };
+    window.addEventListener("focus", onFocusOrVis);
+    document.addEventListener("visibilitychange", onFocusOrVis);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocusOrVis);
+      document.removeEventListener("visibilitychange", onFocusOrVis);
+    };
+  }, [battery?.batterySaverActive]);
+
   if (!battery || !battery.hasBattery) return null;
 
-  const isLow = battery.percent <= 20 && !battery.isCharging;
-  const toneClass = battery.isCharging
-    ? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-200"
-    : isLow
-    ? "bg-rose-500/25 text-rose-800 dark:text-rose-200"
-    : "wdi-accent-chip";
+  const fill = computeBatteryFillStyle(
+    battery.percent,
+    energyThreshold,
+    isDarkSurface
+  );
+  const hasMidEdge = fill.widthPercent > 0 && fill.widthPercent < 100;
+  const thresholdSuffix =
+    energyThreshold > 0
+      ? t("pills.battery.thresholdSuffix", { threshold: energyThreshold })
+      : t("pills.battery.thresholdNever");
+  const titleText =
+    t("pills.battery.title", {
+      pct: battery.percent,
+      charging: battery.isCharging ? t("pills.battery.chargingSuffix") : "",
+    }) + thresholdSuffix;
 
   return (
     <button
-      ref={slotRef}
+      ref={setCombinedRef}
       style={slotStyle}
       type="button"
       onClick={(e) => {
         e.stopPropagation();
         onWakeToBattery();
       }}
-      title={t("pills.battery.title", { pct: battery.percent, charging: battery.isCharging ? t("pills.battery.chargingSuffix") : "" })}
-      className={`mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full px-1.5 text-[10px] font-bold tabular-nums transition hover:opacity-85 cursor-pointer ${toneClass}`}
+      title={titleText}
+      className="relative mx-[3px] flex h-4.5 shrink-0 items-center gap-1 overflow-hidden rounded-full bg-black/10 px-1.5 text-[10px] font-bold text-zinc-900 tabular-nums transition hover:opacity-85 dark:bg-white/12 dark:text-white cursor-pointer"
     >
+      <span
+        aria-hidden="true"
+        style={{
+          width: `${fill.widthPercent}%`,
+          backgroundColor: fill.backgroundColor,
+        }}
+        className={`pointer-events-none absolute inset-y-0 left-0 transition-[width,background-color] duration-300 ease-out ${
+          hasMidEdge ? "border-r border-black/12 dark:border-white/25" : ""
+        }`}
+      />
       <svg
-        className="h-2.5 w-3 shrink-0"
+        className="relative z-10 h-2.5 w-3 shrink-0"
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
@@ -500,13 +582,12 @@ export const UltraBatteryPill: React.FC<{
         <rect x="2" y="7" width="18" height="10" rx="2" />
         <path strokeLinecap="round" d="M22 10v4" />
       </svg>
-      <span className="leading-none">
+      <span className="relative z-10 leading-none">
         {battery.percent}%{battery.isCharging ? "⚡" : ""}
       </span>
     </button>
   );
 };
-
 
 export const UltraDownloadsPill: React.FC<{
   downloads: DownloadsStatePayload;
@@ -515,35 +596,61 @@ export const UltraDownloadsPill: React.FC<{
   onWakeToDownloads: () => void;
 }> = ({ downloads, slotRef, slotStyle, onWakeToDownloads }) => {
   const { t } = useI18n();
+  const prefersReducedMotion = useReducedMotion();
+  const [btnNode, setBtnNode] = useState<HTMLButtonElement | null>(null);
+  const isDarkSurface = useIsDarkSurface(btnNode);
+  const [cycleIndex, setCycleIndex] = useState(0);
+
+  const setCombinedRef = useCallback(
+    (el: HTMLButtonElement | null) => {
+      setBtnNode(el);
+      if (typeof slotRef === "function") {
+        slotRef(el);
+      }
+    },
+    [slotRef]
+  );
+
+  const summary = useMemo(
+    () => summarizeActiveDownloads(downloads.active),
+    [downloads.active]
+  );
+  const frames = useMemo(() => buildDownloadPillFrames(summary), [summary]);
+  const frameCount = frames.length;
+
+  useEffect(() => {
+    if (frameCount <= 1) {
+      setCycleIndex(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setCycleIndex((prev) => (prev + 1) % frameCount);
+    }, DOWNLOAD_PILL_CYCLE_MS);
+    return () => window.clearInterval(timer);
+  }, [frameCount]);
+
   if (downloads.active.length === 0) return null;
 
-  const summary = summarizeActiveDownloads(downloads.active);
-  const metricLabel =
-    summary.percent !== null
-      ? `${summary.percent}%`
-      : summary.totalSpeedBps > 0
-      ? formatDownloadSpeed(summary.totalSpeedBps)
-      : formatDownloadBytes(summary.totalBytes);
-  const titleDetail =
-    summary.percent !== null && summary.totalSpeedBps > 0
-      ? `${summary.percent}% · ${formatDownloadSpeed(summary.totalSpeedBps)}`
-      : metricLabel;
+  const activeIdx = cycleIndex % frameCount;
+  const activeLabel = frames[activeIdx] ?? frames[0];
+  const tooltipDetail = buildDownloadPillTooltipDetail(summary);
   const titleText = summary.allStalled
     ? t("pills.downloads.stalledTitle", {
         count: summary.count,
-        size:
-          summary.percent !== null
-            ? `${summary.percent}% · ${formatDownloadBytes(summary.totalBytes)}`
-            : formatDownloadBytes(summary.totalBytes),
+        size: tooltipDetail,
       })
     : t("pills.downloads.activeTitle", {
         count: summary.count,
-        metric: titleDetail,
+        metric: tooltipDetail,
       });
+
+  const pct = summary.percent;
+  const hasMidEdge = pct !== null && pct > 0 && pct < 100;
+  const accentFillOpacity = isDarkSurface ? 0.56 : 0.4;
 
   return (
     <button
-      ref={slotRef}
+      ref={setCombinedRef}
       style={slotStyle}
       type="button"
       onClick={(e) => {
@@ -551,14 +658,62 @@ export const UltraDownloadsPill: React.FC<{
         onWakeToDownloads();
       }}
       title={titleText}
-      className={`mx-[3px] flex h-4.5 shrink-0 items-center gap-1 rounded-full px-1.5 text-[10px] font-bold tabular-nums transition hover:opacity-85 cursor-pointer ${
-        summary.allStalled
-          ? "bg-amber-500/20 text-amber-800 dark:text-amber-200"
-          : "wdi-accent-chip"
+      className={`relative mx-[3px] flex h-4.5 shrink-0 items-center gap-1 overflow-hidden rounded-full bg-black/10 px-1.5 text-[10px] font-bold text-zinc-900 tabular-nums transition hover:opacity-85 dark:bg-white/12 dark:text-white cursor-pointer ${
+        summary.allStalled ? "text-amber-900 dark:text-amber-100" : ""
       }`}
     >
+      {pct !== null ? (
+        <span
+          aria-hidden="true"
+          style={
+            summary.allStalled
+              ? { width: `${pct}%` }
+              : {
+                  width: `${pct}%`,
+                  backgroundColor: "var(--wdi-accent)",
+                  opacity: accentFillOpacity,
+                }
+          }
+          className={`pointer-events-none absolute inset-y-0 left-0 transition-[width] duration-300 ease-out ${
+            summary.allStalled ? "bg-amber-500/45 dark:bg-amber-500/50" : ""
+          } ${
+            hasMidEdge ? "border-r border-black/15 dark:border-white/30" : ""
+          }`}
+        />
+      ) : summary.allStalled ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-amber-500/25"
+        />
+      ) : prefersReducedMotion ? (
+        <span
+          aria-hidden="true"
+          style={{
+            backgroundColor: "var(--wdi-accent)",
+            opacity: isDarkSurface ? 0.3 : 0.22,
+          }}
+          className="pointer-events-none absolute inset-0"
+        />
+      ) : (
+        <motion.span
+          aria-hidden="true"
+          initial={{ x: "-100%" }}
+          animate={{ x: "300%" }}
+          transition={{
+            duration: 1.35,
+            ease: "easeInOut",
+            repeat: Infinity,
+          }}
+          style={{
+            backgroundColor: "var(--wdi-accent)",
+            opacity: isDarkSurface ? 0.45 : 0.34,
+          }}
+          className="pointer-events-none absolute inset-y-0 left-0 w-1/3"
+        />
+      )}
+
       <svg
-        className={`h-2.5 w-2.5 shrink-0 ${
+        className={`relative z-10 h-2.5 w-2.5 shrink-0 ${
           summary.allStalled ? "" : "animate-pulse"
         }`}
         fill="none"
@@ -570,9 +725,22 @@ export const UltraDownloadsPill: React.FC<{
       >
         <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
       </svg>
-      <span className="leading-none">
-        {summary.count > 1 ? `${summary.count} · ` : ""}
-        {metricLabel}
+
+      <span className="relative z-10 inline-flex items-center leading-none">
+        {summary.count > 1 && <span>{summary.count} ·&nbsp;</span>}
+        <span className="inline-grid items-center text-left">
+          {frames.map((frame, idx) => (
+            <span
+              key={`${idx}-${frame}`}
+              aria-hidden={idx !== activeIdx}
+              className={`col-start-1 row-start-1 whitespace-nowrap ${
+                idx === activeIdx ? "opacity-100" : "invisible"
+              }`}
+            >
+              {idx === activeIdx ? activeLabel : frame}
+            </span>
+          ))}
+        </span>
       </span>
     </button>
   );

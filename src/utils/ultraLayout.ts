@@ -33,7 +33,7 @@ const ULTRA_SIDE_META: Record<
 > = {
   media: { weight: 120, preferSide: "left" },
   calendar: { weight: 105, preferSide: "right" },
-  downloads: { weight: 58, preferSide: "right" },
+  downloads: { weight: 82, preferSide: "right" },
   pomodoro: { weight: 50, preferSide: "left" },
   battery: { weight: 48, preferSide: "right" },
   weather: { weight: 44, preferSide: "left" },

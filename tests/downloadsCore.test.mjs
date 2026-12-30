@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildDownloadPillFrames,
+  buildDownloadPillTooltipDetail,
   cleanDownloadDisplayName,
   computeDownloadPercent,
   estimateDownloadEtaSeconds,
   filterDownloadsByQuery,
   formatDownloadEta,
   formatDownloadBytes,
+  formatDownloadPair,
   formatDownloadSpeed,
   isTempDownloadFileName,
   summarizeActiveDownloads,
@@ -134,4 +137,58 @@ test("estimates and formats download ETA cleanly", () => {
   assert.equal(formatDownloadEta(45), "45s");
   assert.equal(formatDownloadEta(125), "2m 05s");
   assert.equal(formatDownloadEta(3900), "1h 05m");
+});
+
+test("formats compact downloaded/total pairs and pill rotation frames", () => {
+  assert.equal(
+    formatDownloadPair(1.2 * 1024 ** 3, 2.8 * 1024 ** 3),
+    "1.2 / 2.8 GB"
+  );
+  assert.equal(
+    formatDownloadPair(450 * 1024 ** 2, 2.8 * 1024 ** 3),
+    "450 MB / 2.8 GB"
+  );
+
+  const activeKnown = {
+    totalBytes: 1.2 * 1024 ** 3,
+    expectedTotalBytes: 2.8 * 1024 ** 3,
+    percent: 43,
+    totalSpeedBps: 12.4 * 1024 ** 2,
+    allStalled: false,
+  };
+  assert.deepEqual(buildDownloadPillFrames(activeKnown), [
+    "12.4 MB/s",
+    "1.2 / 2.8 GB",
+    "43%",
+  ]);
+  assert.equal(
+    buildDownloadPillTooltipDetail(activeKnown),
+    "43% · 1.2 / 2.8 GB · 12.4 MB/s"
+  );
+
+  const stalledKnown = {
+    ...activeKnown,
+    totalSpeedBps: 0,
+    allStalled: true,
+  };
+  assert.deepEqual(buildDownloadPillFrames(stalledKnown), [
+    "1.2 / 2.8 GB",
+    "43%",
+  ]);
+
+  const activeUnknown = {
+    totalBytes: 450 * 1024 ** 2,
+    expectedTotalBytes: null,
+    percent: null,
+    totalSpeedBps: 8.5 * 1024 ** 2,
+    allStalled: false,
+  };
+  assert.deepEqual(buildDownloadPillFrames(activeUnknown), [
+    "8.5 MB/s",
+    "450 MB",
+  ]);
+  assert.equal(
+    buildDownloadPillTooltipDetail(activeUnknown),
+    "450 MB · 8.5 MB/s"
+  );
 });

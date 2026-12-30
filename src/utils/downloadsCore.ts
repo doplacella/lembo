@@ -154,3 +154,58 @@ export function formatDownloadEta(seconds: number | null | undefined): string {
   const remM = m % 60;
   return `${h}h ${String(remM).padStart(2, "0")}m`;
 }
+
+export function formatDownloadPair(downloadedBytes: number, totalBytes: number): string {
+  const downText = formatDownloadBytes(downloadedBytes);
+  const totText = formatDownloadBytes(totalBytes);
+  const downParts = downText.split(" ");
+  const totParts = totText.split(" ");
+  if (downParts.length === 2 && totParts.length === 2 && downParts[1] === totParts[1]) {
+    return `${downParts[0]} / ${totParts[0]} ${totParts[1]}`;
+  }
+  return `${downText} / ${totText}`;
+}
+
+export interface DownloadPillSummaryLike {
+  totalBytes: number;
+  expectedTotalBytes: number | null;
+  percent: number | null;
+  totalSpeedBps: number;
+  allStalled: boolean;
+}
+
+/**
+ * Costruisce le etichette che si alternano nella pillola Ultra-compatta:
+ * velocità (se attiva), MB/GB scaricati (o scaricati / totali se noto) e percentuale esatta.
+ */
+export function buildDownloadPillFrames(summary: DownloadPillSummaryLike): string[] {
+  const frames: string[] = [];
+  if (!summary.allStalled && summary.totalSpeedBps > 0) {
+    frames.push(formatDownloadSpeed(summary.totalSpeedBps));
+  }
+  if (summary.expectedTotalBytes !== null && summary.expectedTotalBytes > 0) {
+    frames.push(formatDownloadPair(summary.totalBytes, summary.expectedTotalBytes));
+  } else {
+    frames.push(formatDownloadBytes(summary.totalBytes));
+  }
+  if (summary.percent !== null) {
+    frames.push(`${summary.percent}%`);
+  }
+  return frames.length > 0 ? Array.from(new Set(frames)) : ["0 B"];
+}
+
+export function buildDownloadPillTooltipDetail(summary: DownloadPillSummaryLike): string {
+  const parts: string[] = [];
+  if (summary.percent !== null) {
+    parts.push(`${summary.percent}%`);
+  }
+  if (summary.expectedTotalBytes !== null && summary.expectedTotalBytes > 0) {
+    parts.push(formatDownloadPair(summary.totalBytes, summary.expectedTotalBytes));
+  } else {
+    parts.push(formatDownloadBytes(summary.totalBytes));
+  }
+  if (!summary.allStalled && summary.totalSpeedBps > 0) {
+    parts.push(formatDownloadSpeed(summary.totalSpeedBps));
+  }
+  return parts.join(" · ");
+}

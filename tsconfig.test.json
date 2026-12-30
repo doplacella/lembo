@@ -34,6 +34,7 @@
     "src/components/plugins/media/mediaUtils.ts",
     "src/i18n/i18nCore.ts",
     "src/utils/colorPickerCore.ts",
-    "src/utils/downloadsCore.ts"
+    "src/utils/downloadsCore.ts",
+    "src/utils/pillVisualsCore.ts"
   ]
 }
