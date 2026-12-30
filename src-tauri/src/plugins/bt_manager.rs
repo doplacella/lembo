@@ -946,26 +946,28 @@ mod win {
         let map_rem = state.discovered_map.clone();
         let dirty_rem = dirty.clone();
         let removed_token = watcher
-            .Removed(&TypedEventHandler::<DeviceWatcher, DeviceInformationUpdate>::new(
-                move |_, args| {
-                    let Some(upd) = args.as_ref() else {
-                        return Ok(());
-                    };
-                    let Ok(id_h) = upd.Id() else {
-                        return Ok(());
-                    };
-                    let id = id_h.to_string_lossy();
-                    let mut guard = map_rem
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner());
-                    let before = guard.len();
-                    guard.retain(|_, v| v.id != id);
-                    if guard.len() != before {
-                        dirty_rem.store(true, Ordering::SeqCst);
-                    }
-                    Ok(())
-                },
-            ))
+            .Removed(
+                &TypedEventHandler::<DeviceWatcher, DeviceInformationUpdate>::new(
+                    move |_, args| {
+                        let Some(upd) = args.as_ref() else {
+                            return Ok(());
+                        };
+                        let Ok(id_h) = upd.Id() else {
+                            return Ok(());
+                        };
+                        let id = id_h.to_string_lossy();
+                        let mut guard = map_rem
+                            .lock()
+                            .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        let before = guard.len();
+                        guard.retain(|_, v| v.id != id);
+                        if guard.len() != before {
+                            dirty_rem.store(true, Ordering::SeqCst);
+                        }
+                        Ok(())
+                    },
+                ),
+            )
             .map_err(|e| format!("Errore registrazione handler Removed: {e}"))?;
 
         let dirty_enum = dirty.clone();
