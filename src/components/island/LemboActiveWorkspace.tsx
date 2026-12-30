@@ -120,6 +120,11 @@ import { useNotes } from "../../hooks/useNotes";
 import { useTranslator } from "../../hooks/useTranslator";
 import { useNews } from "../../hooks/useNews";
 import { useBarDragReorder } from "../../hooks/useBarDragReorder";
+import { usePanelLayoutState } from "../../hooks/usePanelLayoutState";
+import {
+  computePanelGeometry,
+  createDefaultPanelLayoutsState,
+} from "../../utils/panelLayoutCore";
 import type { TelemetryTab } from "../plugins/SystemTelemetryWidget";
 import {
   BOTTOM_RADIUS,
@@ -218,6 +223,10 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   );
   const [telemetryTab, setTelemetryTab] = useState<TelemetryTab>("sysmon");
   const [calendarExpandedView, setCalendarExpandedView] = useState<boolean>(false);
+  const [focusEditMode, setFocusEditMode] = useState<boolean>(false);
+  const focusEditModeRef = useRef<boolean>(false);
+  focusEditModeRef.current = focusEditMode;
+  const panelLayouts = usePanelLayoutState();
   const [barBehaviorPrefs, setBarBehaviorPrefs] =
     useState<BarBehaviorPreferences>(() =>
       loadSavedJson(BAR_BEHAVIOR_PREFS_KEY, DEFAULT_BAR_BEHAVIOR_PREFS)
@@ -287,6 +296,24 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
 
   const activePlugin: PluginId | null =
     pinnedPlugin ?? hoveredPlugin ?? liveActivityPlugin;
+
+  useEffect(() => {
+    if (activePlugin !== "notes" && focusEditModeRef.current) {
+      setFocusEditMode(false);
+    }
+  }, [activePlugin]);
+
+  useEffect(() => {
+    if (!focusEditMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setFocusEditMode(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [focusEditMode]);
 
   const {
     media,
@@ -909,7 +936,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   });
 
   const scheduleCloseExpanded = () => {
-    if (isDragActivated()) return;
+    if (isDragActivated() || focusEditModeRef.current) return;
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
       setHoveredPlugin(null);
@@ -1183,10 +1210,26 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   }, [activePlugin, refreshNews]);
 
 
+  const focusPanelLayout = useMemo(
+    () =>
+      panelLayouts.layoutsState.panels.find((p) => p.id === "focus") ??
+      createDefaultPanelLayoutsState().panels[0],
+    [panelLayouts.layoutsState.panels]
+  );
+
   const getTabWidth = (pluginId: PluginId): number => {
     const maxInnerW = Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8);
     if (pluginId === "calendar" && calendarExpandedView) {
       return Math.min(820, maxInnerW);
+    }
+    if (pluginId === "notes") {
+      return computePanelGeometry(focusPanelLayout, {
+        gapPx: panelLayouts.layoutsState.gapPx,
+        widthMode: panelLayouts.layoutsState.widthMode,
+        emptyPolicy: panelLayouts.layoutsState.emptyPolicy,
+        editMode: focusEditMode,
+        maxInnerWidth: maxInnerW,
+      }).widthPx;
     }
     return getPluginTabWidth(pluginId, mediaPrefs, maxInnerW);
   };
@@ -1427,6 +1470,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     <div
       className="relative flex h-screen w-screen items-start justify-center pt-0 m-0"
       onClick={() => {
+        if (focusEditModeRef.current) return;
         dragOpenedClipboardRef.current = false;
         suppressHoverUntilRef.current = 0;
         if (hoveredPlugin) setHoveredPlugin(null);
@@ -2381,6 +2425,21 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 eyeBreakSecondsLeft: pomodoroEyeBreakSecondsLeft,
                 onStartEyeBreak: onPomodoroStartEyeBreak,
                 onDismissEyeBreak: onPomodoroDismissEyeBreak,
+                layoutsState: panelLayouts.layoutsState,
+                onChangeLayoutsState: panelLayouts.updateLayoutsState,
+                onResetFocusLayout: panelLayouts.resetFocusPanelLayout,
+                editMode: focusEditMode,
+                onEditModeChange: (next) => {
+                  setFocusEditMode(next);
+                  if (next) {
+                    clearCloseTimer();
+                    setHoveredPlugin(null);
+                    setPinnedPlugin("notes");
+                  }
+                },
+                snapSoundEnabled: panelLayouts.snapSoundEnabled,
+                onToggleSnapSound: panelLayouts.toggleSnapSound,
+                onPlaySnapTick: panelLayouts.playSnapTick,
               }}
               translatorProps={{
                 prefs: translatorPrefs,

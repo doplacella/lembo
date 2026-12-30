@@ -410,7 +410,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="flex h-full w-full min-w-0 flex-col justify-between gap-3"
+      className="flex h-full min-h-0 w-full min-w-0 flex-col justify-between gap-2"
     >
       {/* Top bar: Focus | Preset 5 · 10 · 25 | Break */}
       <div
@@ -422,7 +422,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           type="button"
           onClick={() => onSwitchPhase("focus")}
           title={t("pomodoro.resetFocusPreset", { mins: prefs.focusMinutes })}
-          className={`shrink-0 rounded-full px-3.5 py-1 text-[11.5px] font-bold tracking-tight transition active:scale-96 cursor-pointer ${
+          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold tracking-tight transition active:scale-96 cursor-pointer ${
             isFocusPhase
               ? "bg-[#b45309] text-white shadow-sm"
               : "bg-black/8 text-zinc-700 hover:bg-black/14 dark:bg-white/14 dark:text-zinc-200 dark:hover:bg-white/20"
@@ -465,7 +465,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           type="button"
           onClick={() => onSwitchPhase("shortBreak")}
           title={breakTooltip}
-          className={`shrink-0 rounded-full px-3.5 py-1 text-[11.5px] font-bold tracking-tight transition active:scale-96 cursor-pointer ${
+          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold tracking-tight transition active:scale-96 cursor-pointer ${
             !isFocusPhase
               ? "bg-[#b45309] text-white shadow-sm"
               : "bg-black/8 text-zinc-700 hover:bg-black/14 dark:bg-white/14 dark:text-zinc-200 dark:hover:bg-white/20"
@@ -567,7 +567,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
 
       {/* Bottom row: Play/Pause · Audio · Reset  |  Countdown 25:00 */}
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onToggleRunning}
@@ -676,7 +676,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           </button>
         </div>
 
-        <span className="text-[28px] font-extrabold leading-none tracking-tight tabular-nums text-[#b45309] dark:text-[#f59e0b]">
+        <span className="text-[26px] font-extrabold leading-none tracking-tight tabular-nums text-[#b45309] dark:text-[#f59e0b]">
           {displayClockText}
         </span>
       </div>

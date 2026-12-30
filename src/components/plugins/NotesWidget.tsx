@@ -38,6 +38,7 @@ interface NotesExpandedCardProps {
   onSetItemTag?: (id: string, tag: NoteTag) => void;
   onDeleteItem: (id: string) => void;
   onClearCompleted: () => void;
+  compact?: boolean;
 }
 
 export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
@@ -49,6 +50,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
   onSetItemTag,
   onDeleteItem,
   onClearCompleted,
+  compact = false,
 }) => {
   const { t } = useI18n();
   const [draft, setDraft] = useState("");
@@ -98,7 +100,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="flex h-full min-w-0 flex-col justify-between"
+      className="flex h-full min-h-0 min-w-0 flex-col"
     >
       {(pendingTodosCount > 0 || visibleItems.length > 0 || completedCount > 0) && (
         <div className="flex items-center justify-between gap-1.5">
@@ -157,14 +159,16 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
         >
           {isTodo ? "☑" : "✎"}
         </button>
-        <button
-          type="button"
-          onClick={() => setNewTag((cur) => cycleTag(cur))}
-          title={t("notes.tagCycleTitle", { tag: newTag === "none" ? t("notes.tag.none") : t(TAG_LABEL_KEYS[newTag]) })}
-          className="flex h-6 w-5 shrink-0 items-center justify-center rounded-lg bg-black/5 transition hover:bg-black/10 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
-        >
-          <span className={`h-2 w-2 rounded-full ${TAG_META[newTag].dot}`} />
-        </button>
+        {!compact && (
+          <button
+            type="button"
+            onClick={() => setNewTag((cur) => cycleTag(cur))}
+            title={t("notes.tagCycleTitle", { tag: newTag === "none" ? t("notes.tag.none") : t(TAG_LABEL_KEYS[newTag]) })}
+            className="flex h-6 w-5 shrink-0 items-center justify-center rounded-lg bg-black/5 transition hover:bg-black/10 dark:bg-white/8 dark:hover:bg-white/14 cursor-pointer"
+          >
+            <span className={`h-2 w-2 rounded-full ${TAG_META[newTag].dot}`} />
+          </button>
+        )}
         <input
           type="text"
           value={draft}
@@ -181,7 +185,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
         </button>
       </form>
 
-      {notes.items.some((i) => i.tag && i.tag !== "none") && (
+      {!compact && notes.items.some((i) => i.tag && i.tag !== "none") && (
         <div className="mt-1 flex flex-wrap items-center gap-1">
           {(["all", "lavoro", "personale", "urgente"] as const).map((tf) => {
             const active = tagFilter === tf;
@@ -213,7 +217,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
           </div>
         </div>
       ) : (
-        <div className="mt-1.5 max-h-42 flex-1 space-y-1 overflow-y-auto pr-0.5">
+        <div className="mt-1.5 min-h-0 flex-1 space-y-1 overflow-y-auto pr-0.5">
           {visibleItems.map((item) => {
             const itemTag: NoteTag = item.tag ?? "none";
             return (
@@ -255,24 +259,26 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
                     >
                       {item.text}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] opacity-75">
-                      {item.pinned && (
-                        <span className="font-bold wdi-accent-text">
-                          {t("notes.pinnedBadge")}
-                        </span>
-                      )}
-                      {itemTag !== "none" && (
-                        <span className={`rounded px-1 font-bold ${TAG_META[itemTag].badge}`}>
-                          {t(TAG_LABEL_KEYS[itemTag])}
-                        </span>
-                      )}
-                      <span>{item.timeLabel}</span>
-                    </div>
+                    {!compact && (
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] opacity-75">
+                        {item.pinned && (
+                          <span className="font-bold wdi-accent-text">
+                            {t("notes.pinnedBadge")}
+                          </span>
+                        )}
+                        {itemTag !== "none" && (
+                          <span className={`rounded px-1 font-bold ${TAG_META[itemTag].badge}`}>
+                            {t(TAG_LABEL_KEYS[itemTag])}
+                          </span>
+                        )}
+                        <span>{item.timeLabel}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 <div className="flex items-center gap-0.5 shrink-0">
-                  {onSetItemTag && (
+                  {!compact && onSetItemTag && (
                     <button
                       type="button"
                       onClick={() => onSetItemTag(item.id, cycleTag(itemTag))}
