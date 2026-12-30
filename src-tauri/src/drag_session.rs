@@ -312,11 +312,7 @@ pub(crate) fn handle_main_drag_drop_event(
                 };
                 emit_all_drag_over_false(app);
                 if let Some(my_gen) = restore_gen {
-                    schedule_drag_ultra_restore(
-                        app,
-                        my_gen,
-                        ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS,
-                    );
+                    schedule_drag_ultra_restore(app, my_gen, ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS);
                 }
             } else {
                 let was_paused = is_widgets_paused();
@@ -388,11 +384,7 @@ pub(crate) fn handle_main_drag_drop_event(
                     emit_all_drag_over_false(app);
                 }
                 if let Some(my_gen) = restore_gen {
-                    schedule_drag_ultra_restore(
-                        app,
-                        my_gen,
-                        ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS,
-                    );
+                    schedule_drag_ultra_restore(app, my_gen, ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS);
                 }
             }
         }
@@ -411,12 +403,7 @@ pub(crate) fn handle_main_drag_drop_event(
             };
             emit_all_drag_over_false(app);
             if !inside || paths.is_empty() {
-                if should_restore_ultra_on_drop(
-                    inside,
-                    paths.is_empty(),
-                    prev_woke,
-                    was_paused,
-                ) {
+                if should_restore_ultra_on_drop(inside, paths.is_empty(), prev_woke, was_paused) {
                     apply_widgets_paused_state(app, true);
                 }
             } else {
@@ -446,20 +433,13 @@ pub(crate) fn handle_main_drag_drop_event(
                         let app_clone = app.clone();
                         let paths_owned = paths.clone();
                         tauri::async_runtime::spawn_blocking(move || {
-                            let res = add_local_media_paths_internal(
-                                &app_clone,
-                                &paths_owned,
-                            );
+                            let res = add_local_media_paths_internal(&app_clone, &paths_owned);
                             let _ = app_clone.emit("localmedia:dropped", res);
                         });
                     }
                     _ => {
                         let _ = append_paths_internal(app, paths);
-                        emit_dropshelf_open_respecting_wake(
-                            app,
-                            woke_from_ultra,
-                            wake_ms,
-                        );
+                        emit_dropshelf_open_respecting_wake(app, woke_from_ultra, wake_ms);
                     }
                 }
             }
@@ -474,11 +454,7 @@ pub(crate) fn handle_main_drag_drop_event(
             };
             emit_all_drag_over_false(app);
             if let Some(my_gen) = restore_gen {
-                schedule_drag_ultra_restore(
-                    app,
-                    my_gen,
-                    ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS,
-                );
+                schedule_drag_ultra_restore(app, my_gen, ULTRA_DRAG_LEAVE_RESTORE_DELAY_MS);
             }
         }
         _ => {}
