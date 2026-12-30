@@ -11,6 +11,7 @@ import {
 } from "../../../types/plugins";
 import { useI18n } from "../../../i18n";
 import { formatOffsetLabel, formatTime } from "./mediaUtils";
+import { WavyLinearProgress } from "../../ui/WavyLinearProgress";
 
 const ActiveKaraokeLineContent: React.FC<{
   line: LyricLine;
@@ -538,16 +539,16 @@ export const KaraokeStageColumn: React.FC<KaraokeStageColumnProps> = ({
                           fontSize={karaokeFontSize}
                         />
                         {activeLyrics.status === "synced" && (
-                          <div
-                            aria-hidden="true"
-                            className="h-[2.5px] w-28 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
-                          >
-                            <div
-                              style={{
-                                width: `${verseProgressPct.toFixed(1)}%`,
-                                backgroundColor: "var(--wdi-accent)",
-                              }}
-                              className="h-full rounded-full transition-[width] duration-100"
+                          <div aria-hidden="true" className="w-28">
+                            <WavyLinearProgress
+                              progressPct={verseProgressPct}
+                              defaultWidthPx={112}
+                              heightPx={7}
+                              strokeWidth={2.2}
+                              amplitudePx={1.15}
+                              wavelengthPx={18}
+                              phaseRad={effectivePosMs / 420}
+                              color="var(--wdi-accent)"
                             />
                           </div>
                         )}

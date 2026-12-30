@@ -35,6 +35,7 @@
     "src/i18n/i18nCore.ts",
     "src/utils/colorPickerCore.ts",
     "src/utils/downloadsCore.ts",
-    "src/utils/pillVisualsCore.ts"
+    "src/utils/pillVisualsCore.ts",
+    "src/utils/wavyPathCore.ts"
   ]
 }

@@ -2938,6 +2938,20 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onOpenDownloadedFile: downloadsState.openDownloadedFile,
                 onRevealDownloadedFile: downloadsState.revealDownloadedFile,
                 onClearCompletedDownloads: downloadsState.clearCompletedDownloads,
+                chromiumProgressEnabled: Boolean(
+                  liveActivityPrefs.chromiumDownloadProgress
+                ),
+                onToggleChromiumProgress: () => {
+                  const next: LiveActivityPreferences = {
+                    ...liveActivityPrefs,
+                    chromiumDownloadProgress: !(
+                      liveActivityPrefs.chromiumDownloadProgress ?? false
+                    ),
+                  };
+                  setLiveActivityPrefs(next);
+                  savePrefJson(LIVE_ACTIVITY_PREFS_KEY, next);
+                },
+                animationsEnabled: appearancePrefs.animationsEnabled,
               }}
               screenshotProps={{
                 screenshots,

@@ -3,6 +3,7 @@ import { EtchedDivider } from "../ui/EtchedDivider";
 import { BatteryPayload, BluetoothBatteryDevice, PowerProfileId } from "../../types/plugins";
 import { useI18n } from "../../i18n";
 import { GlassSlider } from "../ui/GlassSlider";
+import { WavyLinearProgress } from "../ui/WavyLinearProgress";
 
 function formatRemaining(
   mins: number,
@@ -250,21 +251,26 @@ export const BatteryExpandedCard: React.FC<BatteryExpandedCardProps> = ({
         ) : (
           <div className="space-y-1.5">
             {btDevices.map((dev) => {
-              const fillCls =
+              const fillColor =
                 dev.percent <= 20
-                  ? "bg-rose-500"
+                  ? "#f43f5e"
                   : dev.percent <= 45
-                  ? "bg-amber-500"
-                  : "bg-emerald-500";
+                  ? "#f59e0b"
+                  : "#10b981";
               return (
                 <div key={dev.id} className="flex items-center gap-2 text-[10px]">
                   <span className="min-w-0 flex-1 truncate font-medium" title={dev.name}>
                     {dev.name}
                   </span>
-                  <div className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
-                    <div
-                      style={{ width: `${Math.max(4, Math.min(100, dev.percent))}%` }}
-                      className={`h-full rounded-full transition-all duration-300 ${fillCls}`}
+                  <div className="w-16 shrink-0">
+                    <WavyLinearProgress
+                      progressPct={Math.max(4, Math.min(100, dev.percent))}
+                      defaultWidthPx={64}
+                      heightPx={7}
+                      strokeWidth={2.2}
+                      amplitudePx={1.05}
+                      wavelengthPx={15}
+                      color={fillColor}
                     />
                   </div>
                   <span className="w-7 shrink-0 text-right font-bold tabular-nums opacity-85">

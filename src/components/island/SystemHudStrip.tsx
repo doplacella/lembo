@@ -2,6 +2,7 @@ import React from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import { motion } from "motion/react";
 import { useI18n } from "../../i18n";
+import { WavyLinearProgress } from "../ui/WavyLinearProgress";
 
 export type SystemHudKind =
   | "volume"
@@ -145,12 +146,12 @@ export const SystemHudStrip: React.FC<{
         : "bg-black/8 opacity-75 dark:bg-white/10"
       : "tabular-nums opacity-85";
 
-  const barFillClass =
+  const barFillColor =
     hud.kind === "brightness"
-      ? "bg-amber-400"
+      ? "#fbbf24"
       : hud.kind === "mute" || (hud.kind === "btBattery" && clampedPct <= 20)
-      ? "bg-rose-500"
-      : "wdi-accent-bg";
+      ? "#f43f5e"
+      : "var(--wdi-accent)";
 
   if (variant === "overlay") {
     return (
@@ -171,10 +172,16 @@ export const SystemHudStrip: React.FC<{
         <HudGlyph hud={hud} />
         <span className="min-w-0 truncate">{hud.label}</span>
         {hasBar && (
-          <div className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-black/12 dark:bg-white/15">
-            <div
-              style={{ width: `${clampedPct}%` }}
-              className={`h-full rounded-full transition-[width] duration-120 ${barFillClass}`}
+          <div className="w-16 shrink-0">
+            <WavyLinearProgress
+              progressPct={clampedPct}
+              defaultWidthPx={64}
+              heightPx={7}
+              strokeWidth={2.2}
+              amplitudePx={1.05}
+              wavelengthPx={15}
+              color={barFillColor}
+              animationsEnabled={animationsEnabled}
             />
           </div>
         )}
@@ -209,10 +216,16 @@ export const SystemHudStrip: React.FC<{
         <HudGlyph hud={hud} />
         <span className="max-w-44 shrink-0 truncate">{hud.label}</span>
         {hasBar ? (
-          <div className="h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-black/12 dark:bg-white/15">
-            <div
-              style={{ width: `${clampedPct}%` }}
-              className={`h-full rounded-full transition-[width] duration-120 ${barFillClass}`}
+          <div className="min-w-16 flex-1">
+            <WavyLinearProgress
+              progressPct={clampedPct}
+              defaultWidthPx={140}
+              heightPx={8}
+              strokeWidth={2.3}
+              amplitudePx={1.2}
+              wavelengthPx={18}
+              color={barFillColor}
+              animationsEnabled={animationsEnabled}
             />
           </div>
         ) : (

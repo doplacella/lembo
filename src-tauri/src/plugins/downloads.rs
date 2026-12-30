@@ -152,10 +152,24 @@ fn normalize_match_path(raw: &str) -> String {
 
 fn is_unconfirmed_temp_name(display_name: &str) -> bool {
     let lower = display_name.to_ascii_lowercase();
-    if !lower.starts_with("unconfirmed ") {
+    let is_prefix = lower.starts_with("unconfirmed ") || lower.starts_with("non confermato ");
+    if !is_prefix {
         return false;
     }
     lower.ends_with(".crdownload") || !lower.contains('.')
+}
+
+fn path_basename_lower(raw: &str) -> String {
+    let norm = normalize_match_path(raw);
+    norm.rsplit('\\').next().unwrap_or("").to_string()
+}
+
+fn build_lookup_miss_label(diag: &str) -> String {
+    if diag.is_empty() {
+        "disk · no-match".to_string()
+    } else {
+        format!("disk · {diag}")
+    }
 }
 
 fn effective_total_bytes(
@@ -267,14 +281,37 @@ fn match_chromium_row<'a>(
         }
     }
 
-    if is_unconfirmed_temp_name(display_name) {
-        return None;
+    let unconfirmed = is_unconfirmed_temp_name(display_name);
+    if !unconfirmed {
+        let expected_target = Path::new(downloads_dir).join(display_name);
+        let norm_target = normalize_match_path(&expected_target.to_string_lossy());
+        for row in rows {
+            if !row.target_path.is_empty() && normalize_match_path(&row.target_path) == norm_target
+            {
+                return Some(row);
+            }
+        }
     }
-    let expected_target = Path::new(downloads_dir).join(display_name);
-    let norm_target = normalize_match_path(&expected_target.to_string_lossy());
-    rows.iter().find(|row| {
-        !row.target_path.is_empty() && normalize_match_path(&row.target_path) == norm_target
-    })
+
+    // Fallback basename: gestisce alias percorso, junction o OneDrive su Windows
+    let temp_base = path_basename_lower(temp_path);
+    if !temp_base.is_empty() {
+        for row in rows {
+            if !row.current_path.is_empty() && path_basename_lower(&row.current_path) == temp_base {
+                return Some(row);
+            }
+        }
+    }
+
+    if !unconfirmed {
+        let disp_base = path_basename_lower(display_name);
+        if !disp_base.is_empty() {
+            return rows.iter().find(|row| {
+                !row.target_path.is_empty() && path_basename_lower(&row.target_path) == disp_base
+            });
+        }
+    }
+    None
 }
 
 fn stable_download_id(raw: &str) -> String {
@@ -347,13 +384,11 @@ fn is_path_inside_dir(candidate: &Path, base_dir: &Path) -> bool {
     cand_norm.starts_with(&base_norm)
 }
 
-fn scan_downloads_snapshot(dir: &Path) -> (Vec<ScannedFile>, Vec<ScannedFile>) {
+fn scan_downloads_snapshot(dir: &Path) -> Option<(Vec<ScannedFile>, Vec<ScannedFile>)> {
     let mut temp_files = Vec::new();
     let mut final_files = Vec::new();
 
-    let Ok(entries) = fs::read_dir(dir) else {
-        return (temp_files, final_files);
-    };
+    let entries = fs::read_dir(dir).ok()?;
 
     for entry in entries.flatten() {
         let path = entry.path();
@@ -390,7 +425,7 @@ fn scan_downloads_snapshot(dir: &Path) -> (Vec<ScannedFile>, Vec<ScannedFile>) {
         }
     }
 
-    (temp_files, final_files)
+    Some((temp_files, final_files))
 }
 
 impl DownloadTracker {
@@ -427,9 +462,9 @@ impl DownloadTracker {
             let progress_source = if chromium_enabled {
                 cache_opt
                     .and_then(|c| c.browser_label.clone())
-                    .unwrap_or_else(|| "disk".to_string())
+                    .unwrap_or_else(|| "disk · pending".to_string())
             } else {
-                "disk".to_string()
+                "disk · off".to_string()
             };
 
             let raw_total = if chromium_enabled { cached_total } else { None };
@@ -585,6 +620,13 @@ impl DownloadTracker {
 
         self.prev_active = next_active_map;
         self.prev_final_files = next_finals_map;
+        self.recent_completed.retain(|item| {
+            Path::new(&item.file_path)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| finals_by_lower.contains_key(&n.to_ascii_lowercase()))
+                .unwrap_or(false)
+        });
         self.total_bytes_cache
             .retain(|k, _| self.prev_active.contains_key(k));
         self.initialized = true;
@@ -639,7 +681,11 @@ impl DownloadTracker {
         for entry in self.prev_active.values_mut() {
             entry.total_bytes = None;
             entry.bytes = entry.disk_bytes;
-            entry.progress_source = "disk".to_string();
+            entry.progress_source = if is_chromium_progress_enabled() {
+                "disk · pending".to_string()
+            } else {
+                "disk · off".to_string()
+            };
         }
     }
 
@@ -668,6 +714,7 @@ impl DownloadTracker {
         &mut self,
         pending: &[PendingTotalLookup],
         found: &HashMap<String, ChromiumDownloadRow>,
+        miss_diag: &str,
         now_ms: u64,
     ) {
         for req in pending {
@@ -684,10 +731,15 @@ impl DownloadTracker {
                 } else {
                     None
                 };
+                let source_label = if total_opt.is_some() {
+                    row.browser_label.clone()
+                } else {
+                    format!("{} · zero-total", row.browser_label)
+                };
                 slot.total_bytes = total_opt;
                 slot.received_bytes = recv_opt;
                 slot.state = Some(row.state);
-                slot.browser_label = Some(row.browser_label.clone());
+                slot.browser_label = Some(source_label.clone());
                 slot.misses = 0;
 
                 if let Some(entry) = self.prev_active.get_mut(&req.key) {
@@ -695,7 +747,7 @@ impl DownloadTracker {
                     let eff = resolve_effective_bytes(entry.disk_bytes, recv_opt, total_opt);
                     entry.bytes = eff;
                     entry.total_bytes = effective_total_bytes(true, eff, total_opt);
-                    entry.progress_source = row.browser_label.clone();
+                    entry.progress_source = source_label;
                     if row.state == 3 {
                         entry.is_stalled = true;
                         entry.bytes_per_sec = 0;
@@ -710,7 +762,12 @@ impl DownloadTracker {
                 }
                 continue;
             }
+            let miss_label = build_lookup_miss_label(miss_diag);
+            slot.browser_label = Some(miss_label.clone());
             slot.misses = slot.misses.saturating_add(1);
+            if let Some(entry) = self.prev_active.get_mut(&req.key) {
+                entry.progress_source = miss_label;
+            }
         }
     }
 }
@@ -722,7 +779,9 @@ fn rescan_downloads(
     emit_completions: bool,
 ) -> (Option<DownloadsStatePayload>, Vec<CompletedDownloadItem>) {
     let dir_str = dir.to_string_lossy().to_string();
-    let (temps, finals) = scan_downloads_snapshot(dir);
+    let Some((temps, finals)) = scan_downloads_snapshot(dir) else {
+        return (None, Vec::new());
+    };
     let now_ms = now_unix_ms();
     let now_unix = now_unix_secs();
 
@@ -747,11 +806,11 @@ fn rescan_downloads(
     };
 
     if !pending_lookups.is_empty() {
-        let found = win::lookup_chromium_totals(&dir_str, &pending_lookups);
+        let (found, miss_diag) = win::lookup_chromium_totals(&dir_str, &pending_lookups);
         let mut tracker = tracker_arc
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        tracker.apply_chromium_lookup_results(&pending_lookups, &found, now_ms);
+        tracker.apply_chromium_lookup_results(&pending_lookups, &found, &miss_diag, now_ms);
         let chromium_enabled = is_chromium_progress_enabled();
         for item in &mut next_payload.active {
             let key = item.temp_path.to_ascii_lowercase();
@@ -764,7 +823,7 @@ fn rescan_downloads(
                 item.progress_source = if chromium_enabled {
                     entry.progress_source.clone()
                 } else {
-                    "disk".to_string()
+                    "disk · off".to_string()
                 };
             }
         }
@@ -911,7 +970,8 @@ mod win {
     const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x0000_0800;
     const MAX_HISTORY_COPY_BYTES: u64 = 256 * 1024 * 1024;
     const MAX_WAL_COPY_BYTES: u64 = 64 * 1024 * 1024;
-    const MAX_CHROMIUM_PROFILES: usize = 12;
+    const MAX_CHROMIUM_PROFILES: usize = 16;
+    const COPY_RETRY_ATTEMPTS: usize = 3;
     const SQLITE_OK: i32 = 0;
     const SQLITE_ROW: i32 = 100;
     const SQLITE_OPEN_READONLY: i32 = 0x0000_0001;
@@ -1050,7 +1110,7 @@ mod win {
         }
     }
 
-    fn copy_file_bounded(src: &Path, dst: &Path, max_bytes: u64) -> Option<u64> {
+    fn copy_file_bounded_once(src: &Path, dst: &Path, max_bytes: u64) -> Option<u64> {
         let meta = fs::metadata(src).ok()?;
         let len = meta.len();
         if !meta.is_file() || len == 0 || len > max_bytes {
@@ -1065,6 +1125,18 @@ mod win {
         } else {
             Some(copied)
         }
+    }
+
+    fn copy_file_bounded(src: &Path, dst: &Path, max_bytes: u64) -> Option<u64> {
+        for attempt in 0..COPY_RETRY_ATTEMPTS {
+            if let Some(copied) = copy_file_bounded_once(src, dst, max_bytes) {
+                return Some(copied);
+            }
+            if attempt + 1 < COPY_RETRY_ATTEMPTS {
+                std::thread::sleep(Duration::from_millis(40));
+            }
+        }
+        None
     }
 
     fn is_sqlite_wal_header(db_path: &Path) -> bool {
@@ -1116,8 +1188,28 @@ mod win {
                     base.join("Google").join("Chrome").join("User Data"),
                 ),
                 (
+                    "chrome-beta",
+                    base.join("Google").join("Chrome Beta").join("User Data"),
+                ),
+                (
+                    "chrome-dev",
+                    base.join("Google").join("Chrome Dev").join("User Data"),
+                ),
+                (
+                    "chrome-canary",
+                    base.join("Google").join("Chrome SxS").join("User Data"),
+                ),
+                (
                     "edge",
                     base.join("Microsoft").join("Edge").join("User Data"),
+                ),
+                (
+                    "edge-beta",
+                    base.join("Microsoft").join("Edge Beta").join("User Data"),
+                ),
+                (
+                    "edge-dev",
+                    base.join("Microsoft").join("Edge Dev").join("User Data"),
                 ),
                 (
                     "brave",
@@ -1128,6 +1220,7 @@ mod win {
                 ("vivaldi", base.join("Vivaldi").join("User Data")),
             ];
             for (label, ud) in user_data_dirs {
+                push_if_history(label, ud.join("History"));
                 let Ok(entries) = fs::read_dir(&ud) else {
                     continue;
                 };
@@ -1172,8 +1265,10 @@ mod win {
     fn read_chromium_history_rows(
         browser_label: &str,
         history_path: &Path,
-    ) -> Option<Vec<ChromiumDownloadRow>> {
-        let api = sqlite_api()?;
+    ) -> Result<Vec<ChromiumDownloadRow>, String> {
+        let Some(api) = sqlite_api() else {
+            return Err("no-dll".to_string());
+        };
         let seq = TEMP_COPY_SEQ.fetch_add(1, Ordering::Relaxed);
         let pid = std::process::id();
         let temp_dir = std::env::temp_dir();
@@ -1188,7 +1283,9 @@ mod win {
             journal_path: journal_path.clone(),
         };
 
-        copy_file_bounded(history_path, &db_path, MAX_HISTORY_COPY_BYTES)?;
+        if copy_file_bounded(history_path, &db_path, MAX_HISTORY_COPY_BYTES).is_none() {
+            return Err("copy-err".to_string());
+        }
 
         let mut src_wal_os = history_path.as_os_str().to_os_string();
         src_wal_os.push("-wal");
@@ -1201,29 +1298,49 @@ mod win {
         let has_jrn = copy_file_bounded(&src_jrn, &journal_path, MAX_WAL_COPY_BYTES).is_some();
 
         let needs_rw = has_wal || has_jrn || is_sqlite_wal_header(&db_path);
-        let db_cstr = CString::new(db_path.to_string_lossy().as_bytes()).ok()?;
-        let flags = if needs_rw {
+        let Ok(db_cstr) = CString::new(db_path.to_string_lossy().as_bytes()) else {
+            return Err("path-err".to_string());
+        };
+        let mut db_ptr: *mut c_void = ptr::null_mut();
+        let first_flags = if needs_rw {
             SQLITE_OPEN_READWRITE
         } else {
             SQLITE_OPEN_READONLY
         };
-        let mut db_ptr: *mut c_void = ptr::null_mut();
-        let open_rc = unsafe { (api.open_v2)(db_cstr.as_ptr(), &mut db_ptr, flags, ptr::null()) };
+        let mut open_rc =
+            unsafe { (api.open_v2)(db_cstr.as_ptr(), &mut db_ptr, first_flags, ptr::null()) };
+        if (open_rc != SQLITE_OK || db_ptr.is_null()) && needs_rw {
+            if !db_ptr.is_null() {
+                unsafe {
+                    let _ = (api.close)(db_ptr);
+                }
+                db_ptr = ptr::null_mut();
+            }
+            open_rc = unsafe {
+                (api.open_v2)(
+                    db_cstr.as_ptr(),
+                    &mut db_ptr,
+                    SQLITE_OPEN_READONLY,
+                    ptr::null(),
+                )
+            };
+        }
         if open_rc != SQLITE_OK || db_ptr.is_null() {
             if !db_ptr.is_null() {
                 unsafe {
                     let _ = (api.close)(db_ptr);
                 }
             }
-            return None;
+            return Err(format!("open-err:{open_rc}"));
         }
         let db_guard = SqliteDbGuard { api, db: db_ptr };
 
-        let sql = CString::new(
+        let Ok(sql) = CString::new(
             "SELECT current_path, target_path, received_bytes, total_bytes, state \
-             FROM downloads WHERE state NOT IN (1, 2) ORDER BY id DESC LIMIT 50",
-        )
-        .ok()?;
+             FROM downloads WHERE state NOT IN (1, 2) ORDER BY id DESC LIMIT 80",
+        ) else {
+            return Err("sql-err:cstr".to_string());
+        };
         let mut stmt_ptr: *mut c_void = ptr::null_mut();
         let prep_rc = unsafe {
             (api.prepare_v2)(
@@ -1235,7 +1352,7 @@ mod win {
             )
         };
         if prep_rc != SQLITE_OK || stmt_ptr.is_null() {
-            return None;
+            return Err(format!("sql-err:{prep_rc}"));
         }
         let stmt_guard = SqliteStmtGuard {
             api,
@@ -1265,23 +1382,38 @@ mod win {
                 browser_label: browser_label.to_string(),
             });
         }
-        Some(rows)
+        Ok(rows)
     }
 
     pub fn lookup_chromium_totals(
         downloads_dir: &str,
         pending: &[PendingTotalLookup],
-    ) -> HashMap<String, ChromiumDownloadRow> {
+    ) -> (HashMap<String, ChromiumDownloadRow>, String) {
         let mut found = HashMap::new();
         if pending.is_empty() {
-            return found;
+            return (found, String::new());
         }
-        for (browser_label, history_path) in discover_chromium_history_paths() {
+        let profiles = discover_chromium_history_paths();
+        if profiles.is_empty() {
+            return (found, "no-db".to_string());
+        }
+        let mut last_err = String::new();
+        let mut any_ok = false;
+        for (browser_label, history_path) in profiles {
             if found.len() >= pending.len() {
                 break;
             }
-            let Some(rows) = read_chromium_history_rows(browser_label, &history_path) else {
-                continue;
+            let rows = match read_chromium_history_rows(browser_label, &history_path) {
+                Ok(r) => {
+                    any_ok = true;
+                    r
+                }
+                Err(code) => {
+                    if last_err.is_empty() {
+                        last_err = code;
+                    }
+                    continue;
+                }
             };
             for req in pending {
                 if found.contains_key(&req.key) {
@@ -1294,7 +1426,12 @@ mod win {
                 }
             }
         }
-        found
+        let diag = if !any_ok && !last_err.is_empty() {
+            last_err
+        } else {
+            "no-match".to_string()
+        };
+        (found, diag)
     }
 
     pub fn spawn_watcher(
@@ -1486,8 +1623,8 @@ mod win {
     pub fn lookup_chromium_totals(
         _downloads_dir: &str,
         _pending: &[PendingTotalLookup],
-    ) -> HashMap<String, ChromiumDownloadRow> {
-        HashMap::new()
+    ) -> (HashMap<String, ChromiumDownloadRow>, String) {
+        (HashMap::new(), "unsupported".to_string())
     }
 
     pub fn spawn_watcher(
@@ -1612,6 +1749,7 @@ pub fn set_downloads_chromium_progress(
             payload.chromium_progress_enabled = false;
             for item in &mut payload.active {
                 item.total_bytes = None;
+                item.progress_source = "disk · off".to_string();
             }
             payload.clone()
         };
@@ -1834,5 +1972,48 @@ mod tests {
         assert_eq!(effective_total_bytes(true, 500, Some(1_000)), Some(1_000));
         assert_eq!(effective_total_bytes(true, 1_200, Some(1_000)), None);
         assert_eq!(effective_total_bytes(true, 0, Some(0)), None);
+    }
+
+    #[test]
+    fn removes_completed_download_when_deleted_from_disk() {
+        let mut tracker = DownloadTracker::default();
+        let _ = tracker.update_from_snapshot("DL", &[], &[], 1_000, 100, false);
+
+        let temp = vec![sf("video.mp4.crdownload", 1_000, 105)];
+        let _ = tracker.update_from_snapshot("DL", &temp, &[], 2_000, 105, true);
+
+        let done_files = vec![sf("video.mp4", 2_000, 108)];
+        let (p_done, c_done) =
+            tracker.update_from_snapshot("DL", &[], &done_files, 3_000, 108, true);
+        assert_eq!(c_done.len(), 1);
+        assert_eq!(p_done.recent_completed.len(), 1);
+
+        // Simulazione eliminazione/spostamento file da Downloads
+        let (p_after, _) = tracker.update_from_snapshot("DL", &[], &[], 4_000, 110, true);
+        assert!(p_after.recent_completed.is_empty());
+    }
+
+    #[test]
+    fn recognizes_italian_unconfirmed_and_falls_back_to_basename() {
+        assert!(is_unconfirmed_temp_name("Non confermato 98765"));
+        assert!(is_unconfirmed_temp_name("Non confermato 98765.crdownload"));
+
+        let rows = vec![ChromiumDownloadRow {
+            current_path: r"D:\AliasDownloads\Non confermato 98765.crdownload".to_string(),
+            target_path: r"D:\AliasDownloads\ubuntu.iso".to_string(),
+            received_bytes: 500_000,
+            total_bytes: 3_000_000_000,
+            state: 0,
+            browser_label: "chrome".to_string(),
+        }];
+        let hit = match_chromium_row(
+            &rows,
+            r"C:\Users\Demo\Downloads",
+            r"C:\Users\Demo\Downloads\Non confermato 98765.crdownload",
+            "Non confermato 98765",
+        );
+        assert_eq!(hit.map(|r| r.total_bytes), Some(3_000_000_000));
+        assert_eq!(build_lookup_miss_label(""), "disk · no-match");
+        assert_eq!(build_lookup_miss_label("no-db"), "disk · no-db");
     }
 }

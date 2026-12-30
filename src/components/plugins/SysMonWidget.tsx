@@ -1,5 +1,6 @@
 import React, { useId, useState } from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
+import { WavyLinearProgress } from "../ui/WavyLinearProgress";
 import {
   BatteryPayload,
   NetworkPayload,
@@ -9,10 +10,10 @@ import {
 import { useI18n } from "../../i18n";
 import { formatSpeed } from "./NetworkWidget";
 
-function loadColor(pct: number): string {
-  if (pct >= 85) return "bg-rose-500";
-  if (pct >= 60) return "bg-amber-500";
-  return "wdi-accent-bg";
+function loadWaveColor(pct: number): string {
+  if (pct >= 85) return "#f43f5e";
+  if (pct >= 60) return "#f59e0b";
+  return "var(--wdi-accent)";
 }
 
 function loadStroke(pct: number): string {
@@ -102,13 +103,13 @@ export const SysMonExpandedCard: React.FC<{
       : sysmon?.topRamProcesses ?? [];
 
   const batPct = battery?.hasBattery ? battery.percent : 100;
-  const batColor = battery?.isCharging
-    ? "bg-emerald-500"
+  const batWaveColor = battery?.isCharging
+    ? "#10b981"
     : batPct <= 20
-    ? "bg-rose-500"
+    ? "#f43f5e"
     : batPct <= 45
-    ? "bg-amber-500"
-    : "bg-emerald-500";
+    ? "#f59e0b"
+    : "#10b981";
   const netConnected = network?.isConnected ?? false;
 
   return (
@@ -130,12 +131,15 @@ export const SysMonExpandedCard: React.FC<{
           <div className="mt-0.5 text-[15px] font-extrabold leading-tight tracking-tight tabular-nums text-zinc-950 dark:text-white">
             {sysmon ? `${sysmon.cpuPercent.toFixed(0)}%` : "--%"}
           </div>
-          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${loadColor(cpu)}`}
-              style={{ width: `${cpu}%` }}
-            />
-          </div>
+          <WavyLinearProgress
+            progressPct={cpu}
+            heightPx={7}
+            strokeWidth={2.1}
+            amplitudePx={1.05}
+            wavelengthPx={16}
+            color={loadWaveColor(cpu)}
+            className="mt-1"
+          />
           {cpuHistory.length > 1 ? (
             <HardwareSparkline
               samples={cpuHistory}
@@ -160,12 +164,15 @@ export const SysMonExpandedCard: React.FC<{
           <div className="mt-0.5 text-[15px] font-extrabold leading-tight tracking-tight tabular-nums text-zinc-950 dark:text-white">
             {sysmon ? `${sysmon.ramPercent}%` : "--%"}
           </div>
-          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${loadColor(ram)}`}
-              style={{ width: `${ram}%` }}
-            />
-          </div>
+          <WavyLinearProgress
+            progressPct={ram}
+            heightPx={7}
+            strokeWidth={2.1}
+            amplitudePx={1.05}
+            wavelengthPx={16}
+            color={loadWaveColor(ram)}
+            className="mt-1"
+          />
           {ramHistory.length > 1 ? (
             <div className="mt-0.5">
               <HardwareSparkline samples={ramHistory} strokeColor="var(--wdi-accent)" />
@@ -196,14 +203,15 @@ export const SysMonExpandedCard: React.FC<{
           <div className="mt-0.5 text-[15px] font-extrabold leading-tight tracking-tight tabular-nums text-zinc-950 dark:text-white">
             {primaryDisk ? `${primaryDisk.percent}%` : "--%"}
           </div>
-          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                primaryDisk ? loadColor(primaryDisk.percent) : "wdi-accent-bg"
-              }`}
-              style={{ width: `${primaryDisk ? primaryDisk.percent : 0}%` }}
-            />
-          </div>
+          <WavyLinearProgress
+            progressPct={primaryDisk ? primaryDisk.percent : 0}
+            heightPx={7}
+            strokeWidth={2.1}
+            amplitudePx={1.05}
+            wavelengthPx={16}
+            color={primaryDisk ? loadWaveColor(primaryDisk.percent) : "var(--wdi-accent)"}
+            className="mt-1"
+          />
           <div className="mt-1.5 truncate text-[10px] tabular-nums opacity-60">
             {primaryDisk
               ? t("sysmon.diskFree", { free: primaryDisk.freeGb.toFixed(0), total: primaryDisk.totalGb.toFixed(0) })
@@ -232,14 +240,15 @@ export const SysMonExpandedCard: React.FC<{
                 : "Offline"
               : "--"}
           </div>
-          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                netConnected ? "bg-emerald-500" : "bg-rose-500"
-              }`}
-              style={{ width: netConnected ? "100%" : "20%" }}
-            />
-          </div>
+          <WavyLinearProgress
+            progressPct={netConnected ? 100 : 20}
+            heightPx={7}
+            strokeWidth={2.1}
+            amplitudePx={1.05}
+            wavelengthPx={16}
+            color={netConnected ? "#10b981" : "#f43f5e"}
+            className="mt-1"
+          />
           <div className="mt-1 truncate text-[10px] tabular-nums opacity-60">
             {network
               ? netConnected
@@ -267,25 +276,27 @@ export const SysMonExpandedCard: React.FC<{
               ? `${network.pingMs} ms`
               : "-- ms"}
           </div>
-          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                network?.pingMs == null
-                  ? "bg-zinc-400/50"
-                  : network.pingMs <= 45
-                  ? "bg-emerald-500"
-                  : network.pingMs <= 110
-                  ? "bg-amber-500"
-                  : "bg-rose-500"
-              }`}
-              style={{
-                width:
-                  network?.pingMs == null
-                    ? "0%"
-                    : `${Math.max(12, Math.min(100, 100 - network.pingMs / 2))}%`,
-              }}
-            />
-          </div>
+          <WavyLinearProgress
+            progressPct={
+              network?.pingMs == null
+                ? 0
+                : Math.max(12, Math.min(100, 100 - network.pingMs / 2))
+            }
+            heightPx={7}
+            strokeWidth={2.1}
+            amplitudePx={1.05}
+            wavelengthPx={16}
+            color={
+              network?.pingMs == null
+                ? "rgba(161, 161, 170, 0.55)"
+                : network.pingMs <= 45
+                ? "#10b981"
+                : network.pingMs <= 110
+                ? "#f59e0b"
+                : "#f43f5e"
+            }
+            className="mt-1"
+          />
           <div className="mt-1 truncate text-[10px] opacity-60">
             {network?.connectionType || t("sysmon.unknownState")}
           </div>
@@ -308,12 +319,15 @@ export const SysMonExpandedCard: React.FC<{
           <div className="mt-0.5 text-[14px] font-extrabold leading-tight tracking-tight tabular-nums text-zinc-950 dark:text-white">
             {battery ? (battery.hasBattery ? `${battery.percent}%` : t("telemetry.acShort")) : "--"}
           </div>
-          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${batColor}`}
-              style={{ width: `${battery?.hasBattery ? Math.max(4, batPct) : 100}%` }}
-            />
-          </div>
+          <WavyLinearProgress
+            progressPct={battery?.hasBattery ? Math.max(4, batPct) : 100}
+            heightPx={7}
+            strokeWidth={2.1}
+            amplitudePx={1.05}
+            wavelengthPx={16}
+            color={batWaveColor}
+            className="mt-1"
+          />
           <div className="mt-1 truncate text-[10px] opacity-60">
             {!battery
               ? t("sysmon.detecting")
@@ -343,12 +357,15 @@ export const SysMonExpandedCard: React.FC<{
                     {d.freeGb.toFixed(0)} GB liberi
                   </span>
                 </div>
-                <div className="mt-0.5 h-[2.5px] w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${loadColor(d.percent)}`}
-                    style={{ width: `${d.percent}%` }}
-                  />
-                </div>
+                <WavyLinearProgress
+                  progressPct={d.percent}
+                  heightPx={6.5}
+                  strokeWidth={2}
+                  amplitudePx={0.95}
+                  wavelengthPx={16}
+                  color={loadWaveColor(d.percent)}
+                  className="mt-0.5"
+                />
               </div>
             ))}
           </div>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
+import { WavyLinearProgress } from "../ui/WavyLinearProgress";
 import type {
   DashboardPreferences,
   DashboardProfile,
@@ -556,16 +557,15 @@ export const DashboardExpandedCard: React.FC<DashboardExpandedCardProps> = ({
                 {dayProgress.percent}%
               </span>
             </div>
-            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/14">
-              <div
-                style={{
-                  width: `${dayProgress.percent}%`,
-                  backgroundColor:
-                    profile === "work" ? "var(--wdi-accent)" : "#10b981",
-                }}
-                className="h-full rounded-full transition-all duration-500"
-              />
-            </div>
+            <WavyLinearProgress
+              progressPct={dayProgress.percent}
+              heightPx={7}
+              strokeWidth={2.2}
+              amplitudePx={1.15}
+              wavelengthPx={18}
+              color={profile === "work" ? "var(--wdi-accent)" : "#10b981"}
+              className="mt-1"
+            />
             <div className="mt-1 truncate text-[10px] opacity-55">
               {dayProgress.hint}
             </div>

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
+import { WavyLinearProgress } from "../ui/WavyLinearProgress";
 import { motion } from "motion/react";
 import {
   WeatherCondition,
@@ -647,19 +648,25 @@ export const WeatherExpandedCard: React.FC<WeatherExpandedCardProps> = ({
                       {formatTemp(d.minTempC, prefs.unit)}°
                     </span>
 
-                    <div
-                      className={`relative h-1 w-20 shrink-0 overflow-hidden rounded-full ${
-                        isNightClear
-                          ? "bg-white/18"
-                          : "bg-black/14 dark:bg-white/16"
-                      }`}
-                    >
-                      <div
-                        className="absolute top-0 h-full rounded-full bg-linear-to-r from-sky-400 via-amber-300 to-orange-500"
-                        style={{
-                          left: `${startPct.toFixed(1)}%`,
-                          width: `${widthPct.toFixed(1)}%`,
-                        }}
+                    <div className="w-20 shrink-0">
+                      <WavyLinearProgress
+                        startPct={startPct}
+                        progressPct={widthPct}
+                        defaultWidthPx={80}
+                        heightPx={7}
+                        strokeWidth={2.1}
+                        amplitudePx={1.05}
+                        wavelengthPx={16}
+                        gradientStops={[
+                          { offset: "0%", color: "#38bdf8" },
+                          { offset: "50%", color: "#fcd34d" },
+                          { offset: "100%", color: "#f97316" },
+                        ]}
+                        trackClassName={
+                          isNightClear
+                            ? "stroke-white/20"
+                            : "stroke-black/14 dark:stroke-white/16"
+                        }
                       />
                     </div>
 

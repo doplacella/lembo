@@ -24,6 +24,7 @@ export const ULTRA_EDGE_PAD_PX = 9; // + 3px di margine esterno della prima/ulti
 
 // Larghezza omogenea per tutti i pannelli (incluso Media con viste Player | Radio)
 export const UNIFIED_PANEL_WIDTH = 620;
+export const DRIVE_PANEL_WIDTH = 820;
 
 export type UltraSlotRefFn = (el: HTMLElement | null) => void;
 
@@ -39,11 +40,12 @@ export function normalizeWheelDeltaY(e: React.WheelEvent): number {
 }
 
 export function getPluginTabWidth(
-  _pluginId: PluginId,
+  pluginId: PluginId,
   _mediaPrefs: Pick<MediaPreferences, "showRadio">,
   maxInnerWidth?: number
 ): number {
-  const baseWidth = UNIFIED_PANEL_WIDTH;
+  const baseWidth =
+    pluginId === "drive" ? DRIVE_PANEL_WIDTH : UNIFIED_PANEL_WIDTH;
   if (maxInnerWidth !== undefined && Number.isFinite(maxInnerWidth) && maxInnerWidth > 0) {
     return Math.min(baseWidth, Math.max(260, Math.floor(maxInnerWidth)));
   }

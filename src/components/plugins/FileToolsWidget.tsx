@@ -18,6 +18,7 @@ import {
 import { ToolGlyph } from "./filetools/ToolGlyph";
 import { FileToolsHub } from "./filetools/FileToolsHub";
 import { useI18n } from "../../i18n";
+import { WavyLinearProgress } from "../ui/WavyLinearProgress";
 import { FileToolsPanels } from "./filetools/FileToolsPanels";
 
 interface FileToolsExpandedCardProps {
@@ -251,16 +252,18 @@ export const FileToolsExpandedCard: React.FC<FileToolsExpandedCardProps> = ({
               {progress.current}/{progress.total} · {progress.percent}%
             </span>
           </div>
-          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
-            <div
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress.percent}
-              style={{ width: `${Math.max(4, progress.percent)}%` }}
-              className="wdi-accent-bg h-full rounded-full transition-[width] duration-150"
-            />
-          </div>
+          <WavyLinearProgress
+            role="progressbar"
+            ariaLabel={progress.fileName}
+            ariaValueNow={progress.percent}
+            progressPct={Math.max(4, progress.percent)}
+            heightPx={10}
+            strokeWidth={2.5}
+            amplitudePx={1.65}
+            wavelengthPx={20}
+            animate
+            className="mt-1"
+          />
         </div>
       )}
       {result && (
