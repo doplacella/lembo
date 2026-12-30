@@ -23,6 +23,11 @@ use hotkeys::{
     get_hotkey_bindings, is_hotkeys_enabled, set_hotkey_bindings, set_hotkeys_enabled,
     spawn_global_hotkeys, HotkeyBindings,
 };
+use plugins::bt_manager::{
+    bt_cancel_custom_pairing, bt_get_devices_state, bt_refresh_devices, bt_respond_custom_pairing,
+    bt_set_device_connected, bt_start_custom_pairing, bt_start_scan, bt_stop_scan,
+    bt_unpair_device, init_bt_manager,
+};
 use plugins::battery::{
     get_battery_state, init_battery, set_battery_detailed_active, set_battery_live_in_ultra,
     set_monitor_brightness, set_power_profile,
@@ -1744,6 +1749,15 @@ pub fn run() {
             toggle_airplane_mode,
             empty_system_recycle_bin,
             trigger_quick_system_action,
+            bt_get_devices_state,
+            bt_refresh_devices,
+            bt_start_scan,
+            bt_stop_scan,
+            bt_start_custom_pairing,
+            bt_respond_custom_pairing,
+            bt_cancel_custom_pairing,
+            bt_set_device_connected,
+            bt_unpair_device,
             get_notes_state,
             add_note_item,
             toggle_note_done,
@@ -1914,6 +1928,9 @@ pub fn run() {
 
             let quickactions_state = init_quickactions(app.handle().clone());
             app.manage(quickactions_state);
+
+            let bt_manager_state = init_bt_manager();
+            app.manage(bt_manager_state);
 
             let notes_state = init_notes(app.handle());
             app.manage(notes_state);

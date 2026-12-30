@@ -1,6 +1,12 @@
 import React, { useState } from "react";
 import { useI18n } from "../../i18n";
-import { QuickActionTileId, QuickActionsPayload } from "../../types/plugins";
+import { useBluetoothManager } from "../../hooks/useBluetoothManager";
+import {
+  BluetoothBatteryDevice,
+  QuickActionTileId,
+  QuickActionsPayload,
+} from "../../types/plugins";
+import { QuickActionsBluetoothPane } from "./QuickActionsBluetoothPane";
 
 const DEFAULT_ENABLED_TILES: QuickActionTileId[] = [
   "bluetooth",
@@ -24,6 +30,8 @@ interface QuickActionsExpandedCardProps {
   onToggleAirplaneMode?: () => void;
   onEmptyRecycleBin: () => void;
   onRunSystemAction: (action: string) => void;
+  btDevices?: BluetoothBatteryDevice[];
+  animationsEnabled?: boolean;
 }
 
 export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> = ({
@@ -36,11 +44,57 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
   onToggleAirplaneMode,
   onEmptyRecycleBin,
   onRunSystemAction,
+  btDevices = [],
+  animationsEnabled = true,
 }) => {
   const { t } = useI18n();
   const [confirmAction, setConfirmAction] = useState<
     "sleep" | "restart" | "recycle" | null
   >(null);
+  const [btPaneOpen, setBtPaneOpen] = useState(false);
+  const btManager = useBluetoothManager(btPaneOpen);
+
+  const handleOpenBtPane = () => {
+    setConfirmAction(null);
+    setBtPaneOpen(true);
+    if (quickActions.bluetoothAvailable && quickActions.bluetoothEnabled) {
+      void btManager.startScan();
+    } else {
+      void btManager.refreshDevices();
+    }
+  };
+
+  const handleCloseBtPane = () => {
+    void btManager.stopScan();
+    void btManager.cancelPairing();
+    setBtPaneOpen(false);
+  };
+
+  if (btPaneOpen) {
+    return (
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex flex-col justify-between px-0.5"
+      >
+        <QuickActionsBluetoothPane
+          btEnabled={quickActions.bluetoothEnabled}
+          btAvailable={quickActions.bluetoothAvailable}
+          toggleBusy={busyAction === "bluetooth"}
+          btDevices={btDevices}
+          animationsEnabled={animationsEnabled}
+          manager={btManager}
+          onBack={handleCloseBtPane}
+          onToggleBluetooth={() => {
+            if (quickActions.bluetoothEnabled) {
+              void btManager.stopScan();
+            }
+            onToggleBluetooth();
+          }}
+          onOpenBtSettings={() => onRunSystemAction("settings_bluetooth")}
+        />
+      </div>
+    );
+  }
 
   const visibleIds =
     enabledActions && enabledActions.length > 0
@@ -56,92 +110,133 @@ export const QuickActionsExpandedCard: React.FC<QuickActionsExpandedCardProps> =
     >
       <div className="grid grid-cols-3 gap-1.5">
         {isVisible("bluetooth") && (
-          <button
-            type="button"
-            disabled={!quickActions.bluetoothAvailable || busyAction === "bluetooth"}
-            onClick={onToggleBluetooth}
-            className={`flex flex-col items-start justify-between rounded-xl p-2 text-left transition cursor-pointer disabled:opacity-40 ${
+          <div
+            className={`flex items-stretch overflow-hidden rounded-xl transition ${
               quickActions.bluetoothEnabled
-                ? "wdi-accent-soft wdi-accent-soft-hover"
-                : "bg-black/4 hover:bg-black/8 dark:bg-white/5 dark:hover:bg-white/10"
+                ? "wdi-accent-soft"
+                : "bg-black/4 dark:bg-white/5"
             }`}
           >
-            <div className="flex w-full items-center justify-between">
-              <svg
-                className={`h-4 w-4 ${
-                  quickActions.bluetoothEnabled ? "wdi-accent-icon" : "opacity-70"
-                }`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"
+            <button
+              type="button"
+              disabled={!quickActions.bluetoothAvailable || busyAction === "bluetooth"}
+              onClick={onToggleBluetooth}
+              title={
+                quickActions.bluetoothEnabled
+                  ? t("quickactions.bt.toggleOff")
+                  : t("quickactions.bt.toggleOn")
+              }
+              className="flex min-w-0 flex-1 flex-col items-start justify-between p-2 text-left transition hover:bg-black/5 dark:hover:bg-white/6 cursor-pointer disabled:opacity-40"
+            >
+              <div className="flex w-full items-center justify-between">
+                <svg
+                  className={`h-4 w-4 ${
+                    quickActions.bluetoothEnabled ? "wdi-accent-icon" : "opacity-70"
+                  }`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"
+                  />
+                </svg>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    quickActions.bluetoothEnabled ? "wdi-accent-bg" : "bg-zinc-400/50"
+                  }`}
                 />
-              </svg>
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  quickActions.bluetoothEnabled ? "wdi-accent-bg" : "bg-zinc-400/50"
-                }`}
-              />
-            </div>
-            <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Bluetooth</div>
-              <div className="text-[10px] opacity-65">
-                {!quickActions.bluetoothAvailable
-                  ? t("quickactions.missing")
-                  : quickActions.bluetoothEnabled
-                  ? t("settings.quickactions.on")
-                  : t("quickactions.off")}
               </div>
-            </div>
-          </button>
+              <div className="mt-1.5">
+                <div className="text-[10px] font-bold leading-tight">Bluetooth</div>
+                <div className="text-[10px] opacity-65">
+                  {!quickActions.bluetoothAvailable
+                    ? t("quickactions.missing")
+                    : quickActions.bluetoothEnabled
+                    ? t("settings.quickactions.on")
+                    : t("quickactions.off")}
+                </div>
+              </div>
+            </button>
+            <button
+              type="button"
+              disabled={!quickActions.bluetoothAvailable}
+              onClick={handleOpenBtPane}
+              title={t("quickactions.bt.openDevices")}
+              aria-label={t("quickactions.bt.openDevices")}
+              className="flex w-6 shrink-0 items-center justify-center border-l border-black/8 opacity-75 transition hover:bg-black/8 hover:opacity-100 disabled:opacity-35 dark:border-white/10 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
+          </div>
         )}
 
         {isVisible("wifi") && (
-          <button
-            type="button"
-            disabled={!quickActions.wifiAvailable || busyAction === "wifi" || !onToggleWifi}
-            onClick={() => onToggleWifi?.()}
-            className={`flex flex-col items-start justify-between rounded-xl p-2 text-left transition cursor-pointer disabled:opacity-40 ${
+          <div
+            className={`flex items-stretch overflow-hidden rounded-xl transition ${
               quickActions.wifiEnabled
-                ? "wdi-accent-soft wdi-accent-soft-hover"
-                : "bg-black/4 hover:bg-black/8 dark:bg-white/5 dark:hover:bg-white/10"
+                ? "wdi-accent-soft"
+                : "bg-black/4 dark:bg-white/5"
             }`}
           >
-            <div className="flex w-full items-center justify-between">
-              <svg
-                className={`h-4 w-4 ${
-                  quickActions.wifiEnabled ? "wdi-accent-icon" : "opacity-70"
-                }`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0" />
-                <circle cx="12" cy="20" r="1" fill="currentColor" />
-              </svg>
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  quickActions.wifiEnabled ? "wdi-accent-bg" : "bg-zinc-400/50"
-                }`}
-              />
-            </div>
-            <div className="mt-1.5">
-              <div className="text-[10px] font-bold leading-tight">Wi-Fi</div>
-              <div className="text-[10px] opacity-65">
-                {!quickActions.wifiAvailable
-                  ? t("quickactions.missing")
-                  : quickActions.wifiEnabled
-                  ? t("settings.quickactions.on")
-                  : t("quickactions.off")}
+            <button
+              type="button"
+              disabled={!quickActions.wifiAvailable || busyAction === "wifi" || !onToggleWifi}
+              onClick={() => onToggleWifi?.()}
+              title={
+                quickActions.wifiEnabled
+                  ? t("quickactions.wifi.toggleOff")
+                  : t("quickactions.wifi.toggleOn")
+              }
+              className="flex min-w-0 flex-1 flex-col items-start justify-between p-2 text-left transition hover:bg-black/5 dark:hover:bg-white/6 cursor-pointer disabled:opacity-40"
+            >
+              <div className="flex w-full items-center justify-between">
+                <svg
+                  className={`h-4 w-4 ${
+                    quickActions.wifiEnabled ? "wdi-accent-icon" : "opacity-70"
+                  }`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0" />
+                  <circle cx="12" cy="20" r="1" fill="currentColor" />
+                </svg>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    quickActions.wifiEnabled ? "wdi-accent-bg" : "bg-zinc-400/50"
+                  }`}
+                />
               </div>
-            </div>
-          </button>
+              <div className="mt-1.5">
+                <div className="text-[10px] font-bold leading-tight">Wi-Fi</div>
+                <div className="text-[10px] opacity-65">
+                  {!quickActions.wifiAvailable
+                    ? t("quickactions.missing")
+                    : quickActions.wifiEnabled
+                    ? t("settings.quickactions.on")
+                    : t("quickactions.off")}
+                </div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => onRunSystemAction("settings_wifi")}
+              title={t("quickactions.wifi.openSettings")}
+              aria-label={t("quickactions.wifi.openSettings")}
+              className="flex w-6 shrink-0 items-center justify-center border-l border-black/8 opacity-75 transition hover:bg-black/8 hover:opacity-100 dark:border-white/10 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
+          </div>
         )}
 
         {isVisible("airplane") && (

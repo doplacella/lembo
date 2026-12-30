@@ -1,5 +1,6 @@
 pub mod battery;
 pub mod bt_battery;
+pub mod bt_manager;
 pub mod clipboard;
 pub mod color_picker;
 pub mod downloads;

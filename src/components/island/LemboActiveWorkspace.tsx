@@ -3144,6 +3144,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onToggleAirplaneMode: toggleAirplaneMode,
                 onEmptyRecycleBin: emptyRecycleBin,
                 onRunSystemAction: runSystemAction,
+                btDevices,
+                animationsEnabled: appearancePrefs.animationsEnabled,
               }}
               telemetryProps={{
                 activeTab: telemetryTab,

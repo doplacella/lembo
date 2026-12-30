@@ -297,6 +297,10 @@ pub fn toggle_bluetooth_radio(
         return Err("Nessun adattatore Bluetooth rilevato sul PC".to_string());
     }
 
+    if !turned_on {
+        super::bt_manager::stop_scan_if_running(&app);
+    }
+
     let snap = if turned_on {
         clear_snapshot_if_active(&state)
     } else {
@@ -518,6 +522,34 @@ pub fn trigger_quick_system_action(action: String) -> Result<(), String> {
         }
         "settings_focus" => {
             let wide = w!("ms-settings:quiethours");
+            unsafe {
+                windows::Win32::UI::Shell::ShellExecuteW(
+                    None,
+                    w!("open"),
+                    wide,
+                    None,
+                    None,
+                    windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
+                );
+            }
+            Ok(())
+        }
+        "settings_wifi" => {
+            let wide = w!("ms-settings:network-wifi");
+            unsafe {
+                windows::Win32::UI::Shell::ShellExecuteW(
+                    None,
+                    w!("open"),
+                    wide,
+                    None,
+                    None,
+                    windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
+                );
+            }
+            Ok(())
+        }
+        "settings_bluetooth" => {
+            let wide = w!("ms-settings:bluetooth");
             unsafe {
                 windows::Win32::UI::Shell::ShellExecuteW(
                     None,

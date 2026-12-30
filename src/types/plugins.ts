@@ -718,6 +718,59 @@ export interface BluetoothBatteryDevice {
   deviceKind: BluetoothDeviceKind;
 }
 
+export type BluetoothTransport = "classic" | "ble";
+
+export type BluetoothManagedDeviceKind =
+  | "headphones"
+  | "speaker"
+  | "mouse"
+  | "keyboard"
+  | "controller"
+  | "phone"
+  | "other";
+
+export interface BluetoothManagedDevice {
+  id: string;
+  name: string;
+  addressHex: string;
+  transport: BluetoothTransport;
+  deviceKind: BluetoothManagedDeviceKind;
+  isPaired: boolean;
+  isConnected: boolean;
+  canPair: boolean;
+  canDisconnect: boolean;
+}
+
+export type BluetoothPairingPromptKind =
+  | "confirmOnly"
+  | "displayPin"
+  | "providePin"
+  | "confirmPinMatch";
+
+export interface BluetoothPairingPrompt {
+  requestId: number;
+  deviceId: string;
+  deviceName: string;
+  kind: BluetoothPairingPromptKind;
+  pin?: string | null;
+}
+
+export interface BluetoothPairingResultPayload {
+  requestId: number;
+  deviceId: string;
+  success: boolean;
+  status: string;
+  message: string;
+}
+
+export interface BluetoothManagerPayload {
+  scanning: boolean;
+  paired: BluetoothManagedDevice[];
+  discovered: BluetoothManagedDevice[];
+  activePairing: BluetoothPairingPrompt | null;
+  lastError: string | null;
+}
+
 export interface ClipboardItem {
   id: string;
   itemType?: "text" | "image";
