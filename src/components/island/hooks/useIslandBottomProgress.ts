@@ -131,7 +131,7 @@ export function useIslandBottomProgress({
       };
     }
     if (
-      activePlugin !== "pomodoro" &&
+      activePlugin !== "notes" &&
       pomodoro.isRunning &&
       pomodoro.totalSeconds > 0
     ) {

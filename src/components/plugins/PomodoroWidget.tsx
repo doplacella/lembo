@@ -410,7 +410,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="flex w-full min-w-0 flex-col gap-3 py-0.5"
+      className="flex h-full w-full min-w-0 flex-col justify-between gap-3"
     >
       {/* Top bar: Focus | Preset 5 · 10 · 25 | Break */}
       <div

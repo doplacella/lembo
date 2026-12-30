@@ -1274,7 +1274,7 @@ export const UltraCompactPill: React.FC<{
                 pomodoro={pomodoro}
                 slotRef={getSlotRef("pomodoro")}
                 slotStyle={getSideSlotStyle("pomodoro")}
-                onWakeToPomodoro={() => beginSmoothExpandToNormal("pomodoro")}
+                onWakeToPomodoro={() => beginSmoothExpandToNormal("notes")}
               />
             )}
             {compactPrefs.enabled && compactPrefs.showWeather && (

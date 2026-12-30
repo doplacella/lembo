@@ -24,8 +24,7 @@ export const ULTRA_EDGE_PAD_PX = 9; // + 3px di margine esterno della prima/ulti
 
 // Larghezza omogenea per tutti i pannelli (incluso Media con viste Player | Radio)
 export const UNIFIED_PANEL_WIDTH = 620;
-export const NOTES_PANEL_WIDTH = 420;
-export const POMODORO_PANEL_WIDTH = 344;
+export const FOCUS_PANEL_WIDTH = 680;
 export const SCREENSHOT_PANEL_WIDTH = 700;
 export const DRIVE_PANEL_WIDTH = 820;
 
@@ -52,10 +51,8 @@ export function getPluginTabWidth(
       ? DRIVE_PANEL_WIDTH
       : pluginId === "screenshot"
       ? SCREENSHOT_PANEL_WIDTH
-      : pluginId === "pomodoro"
-      ? POMODORO_PANEL_WIDTH
       : pluginId === "notes"
-      ? NOTES_PANEL_WIDTH
+      ? FOCUS_PANEL_WIDTH
       : UNIFIED_PANEL_WIDTH;
   if (maxInnerWidth !== undefined && Number.isFinite(maxInnerWidth) && maxInnerWidth > 0) {
     return Math.min(baseWidth, Math.max(260, Math.floor(maxInnerWidth)));

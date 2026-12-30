@@ -52,7 +52,6 @@ export interface SettingsSectionsContext {
   plugins: PluginConfig[];
   activeWidgetsCount: number;
   resetPluginOrder: () => void;
-  updatePluginsList: (next: PluginConfig[]) => void;
   settings: SystemSettingsPayload;
   selectMonitor: (id: string) => void;
   setHideInFullscreen: (enabled: boolean) => void;

@@ -13,7 +13,6 @@ export type PluginId =
   | "clipboard"
   | "quickactions"
   | "notes"
-  | "pomodoro"
   | "translator"
   | "news"
   | "whatsapp"
@@ -141,13 +140,10 @@ export interface AppearancePreferences {
   settingsVibrancy?: SettingsVibrancyMode;
 }
 
-export type PluginPlacement = "bar" | "menu";
-
 export interface PluginConfig {
   id: PluginId;
   label: string;
   enabled: boolean;
-  placement?: PluginPlacement;
 }
 
 export interface DetectedMediaApp {

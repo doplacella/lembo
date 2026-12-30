@@ -77,7 +77,7 @@ export function useIslandLiveActivities({
     prevPomodoroSessionsRef.current = pomodoro.completedSessions;
 
     if ((justFinished || sessionsIncreased) && liveActivityPrefs.pomodoroComplete) {
-      triggerLiveActivity("pomodoro");
+      triggerLiveActivity("notes");
     }
   }, [
     pomodoro.isRunning,

@@ -17,8 +17,6 @@ import {
   NewsPreferences,
   NotesPreferences,
   PluginConfig,
-  PluginId,
-  PluginPlacement,
   PomodoroPreferences,
   QuickActionsPreferences,
   RecentFilesPreferences,
@@ -31,25 +29,24 @@ import {
 } from "../types/plugins";
 
 export const DEFAULT_PLUGINS: PluginConfig[] = [
-  { id: "dashboard", label: "Dashboard", enabled: true, placement: "bar" },
-  { id: "spotlight", label: "Spotlight", enabled: true, placement: "bar" },
-  { id: "translator", label: "Traduttore", enabled: true, placement: "bar" },
-  { id: "news", label: "News", enabled: true, placement: "bar" },
-  { id: "media", label: "Media Player", enabled: true, placement: "bar" },
-  { id: "volume", label: "Volume", enabled: true, placement: "bar" },
-  { id: "meetings", label: "Riunioni", enabled: true, placement: "bar" },
-  { id: "calendar", label: "Google Calendar", enabled: true, placement: "bar" },
-  { id: "drive", label: "File Recenti e Google Drive", enabled: true, placement: "bar" },
-  { id: "clipboard", label: "Clipboard", enabled: true, placement: "bar" },
-  { id: "filetools", label: "Strumenti File", enabled: true, placement: "bar" },
-  { id: "whatsapp", label: "Contatti", enabled: true, placement: "bar" },
-  { id: "screenshot", label: "Screenshot", enabled: true, placement: "bar" },
-  { id: "notes", label: "Note Rapide", enabled: true, placement: "bar" },
-  { id: "pomodoro", label: "Timer Pomodoro", enabled: true, placement: "bar" },
-  { id: "weather", label: "Meteo", enabled: true, placement: "bar" },
-  { id: "quickactions", label: "Azioni rapide", enabled: true, placement: "bar" },
-  { id: "sysmon", label: "Sistema e Batteria", enabled: true, placement: "bar" },
-  { id: "support", label: "Feedback e Supporto", enabled: false, placement: "bar" },
+  { id: "dashboard", label: "Dashboard", enabled: true },
+  { id: "spotlight", label: "Spotlight", enabled: true },
+  { id: "translator", label: "Traduttore", enabled: true },
+  { id: "news", label: "News", enabled: true },
+  { id: "media", label: "Media Player", enabled: true },
+  { id: "volume", label: "Volume", enabled: true },
+  { id: "meetings", label: "Riunioni", enabled: true },
+  { id: "calendar", label: "Google Calendar", enabled: true },
+  { id: "drive", label: "File Recenti e Google Drive", enabled: true },
+  { id: "clipboard", label: "Clipboard", enabled: true },
+  { id: "filetools", label: "Strumenti File", enabled: true },
+  { id: "whatsapp", label: "Contatti", enabled: true },
+  { id: "screenshot", label: "Screenshot", enabled: true },
+  { id: "notes", label: "Focus (Note e Timer)", enabled: true },
+  { id: "weather", label: "Meteo", enabled: true },
+  { id: "quickactions", label: "Azioni rapide", enabled: true },
+  { id: "sysmon", label: "Sistema e Batteria", enabled: true },
+  { id: "support", label: "Feedback e Supporto", enabled: false },
 ];
 
 export const PLUGIN_STORAGE_KEY = "wdi_plugins_config_v1";
@@ -291,37 +288,17 @@ export const DEFAULT_TRANSLATOR_PREFS: TranslatorPreferences = {
 export const DEFAULT_NEWS_PREFS: NewsPreferences = DEFAULT_NEWS_PREFS_VALUE;
 
 const CLIP_LEGACY_GROUP = ["clipboard", "dropshelf"];
+const FOCUS_LEGACY_GROUP = ["notes", "pomodoro"];
 const SYS_LEGACY_GROUP = ["sysmon", "network", "battery"];
 
 export interface SavedPluginEntry {
   id: string;
   enabled: boolean;
-  placement?: PluginPlacement;
-}
-
-export function normalizePluginPlacement(raw: unknown): PluginPlacement | undefined {
-  return raw === "bar" || raw === "menu" ? raw : undefined;
-}
-
-export function getPluginPlacement(
-  plugin: Pick<PluginConfig, "placement">
-): PluginPlacement {
-  return plugin.placement === "menu" ? "menu" : "bar";
-}
-
-export function hasExplicitPluginPlacements(raw: unknown): boolean {
-  if (!Array.isArray(raw)) return false;
-  return raw.some(
-    (entry) =>
-      isPlainRecord(entry) &&
-      typeof entry.id === "string" &&
-      typeof entry.enabled === "boolean" &&
-      normalizePluginPlacement(entry.placement) !== undefined
-  );
 }
 
 export function mapLegacyPluginId(rawId: string): string {
   if (rawId === "dropshelf") return "clipboard";
+  if (rawId === "pomodoro") return "notes";
   if (rawId === "network" || rawId === "battery") return "sysmon";
   return rawId;
 }
@@ -333,10 +310,9 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 /**
  * Normalizza e migra la lista di plugin salvata in `localStorage`:
  * - ignora payload non validi o voci malformate;
- * - fonde gli ID legacy (`dropshelf`→`clipboard`, `network`/`battery`→`sysmon`)
- *   mantenendo attivo il gruppo se almeno uno era attivo;
- * - preserva l'ordine salvato e la posizione `bar` / `menu`, elimina duplicati
- *   e accoda i plugin predefiniti mancanti.
+ * - fonde gli ID legacy (`dropshelf`→`clipboard`, `pomodoro`→`notes`,
+ *   `network`/`battery`→`sysmon`) mantenendo attivo il gruppo se almeno uno era attivo;
+ * - preserva l'ordine salvato, elimina duplicati e accoda i plugin predefiniti mancanti.
  */
 export function mergeSavedPlugins(raw: unknown): PluginConfig[] {
   if (!Array.isArray(raw)) {
@@ -350,23 +326,13 @@ export function mergeSavedPlugins(raw: unknown): PluginConfig[] {
       typeof entry.id === "string" &&
       typeof entry.enabled === "boolean"
     ) {
-      const placement = normalizePluginPlacement(entry.placement);
-      saved.push(
-        placement !== undefined
-          ? { id: entry.id, enabled: entry.enabled, placement }
-          : { id: entry.id, enabled: entry.enabled }
-      );
+      saved.push({ id: entry.id, enabled: entry.enabled });
     }
   }
 
   const hasAnyLegacy = (ids: string[]) => saved.some((s) => ids.includes(s.id));
   const legacyGroupEnabled = (ids: string[]) =>
     saved.filter((s) => ids.includes(s.id)).some((s) => s.enabled);
-  const legacyGroupPlacement = (ids: string[]): PluginPlacement => {
-    const group = saved.filter((s) => ids.includes(s.id));
-    if (group.some((s) => s.placement === "bar")) return "bar";
-    return group.find((s) => s.placement !== undefined)?.placement ?? "bar";
-  };
 
   const ordered: PluginConfig[] = [];
   for (const item of saved) {
@@ -374,15 +340,14 @@ export function mergeSavedPlugins(raw: unknown): PluginConfig[] {
     const def = DEFAULT_PLUGINS.find((d) => d.id === mappedId);
     if (def && !ordered.some((o) => o.id === def.id)) {
       let enabled = item.enabled;
-      let placement: PluginPlacement = item.placement ?? "bar";
       if (def.id === "clipboard" && hasAnyLegacy(CLIP_LEGACY_GROUP)) {
         enabled = legacyGroupEnabled(CLIP_LEGACY_GROUP);
-        placement = legacyGroupPlacement(CLIP_LEGACY_GROUP);
+      } else if (def.id === "notes" && hasAnyLegacy(FOCUS_LEGACY_GROUP)) {
+        enabled = legacyGroupEnabled(FOCUS_LEGACY_GROUP);
       } else if (def.id === "sysmon" && hasAnyLegacy(SYS_LEGACY_GROUP)) {
         enabled = legacyGroupEnabled(SYS_LEGACY_GROUP);
-        placement = legacyGroupPlacement(SYS_LEGACY_GROUP);
       }
-      ordered.push({ ...def, enabled, placement });
+      ordered.push({ ...def, enabled });
     }
   }
 
@@ -393,143 +358,6 @@ export function mergeSavedPlugins(raw: unknown): PluginConfig[] {
   }
 
   return ordered;
-}
-
-export function partitionPluginsByPlacement(plugins: PluginConfig[]): {
-  bar: PluginConfig[];
-  menu: PluginConfig[];
-} {
-  const bar: PluginConfig[] = [];
-  const menu: PluginConfig[] = [];
-  for (const plugin of plugins) {
-    if (getPluginPlacement(plugin) === "menu") {
-      menu.push(plugin);
-    } else {
-      bar.push(plugin);
-    }
-  }
-  return { bar, menu };
-}
-
-/**
- * Applica un preset rapido di distribuzione tra barra principale e menu `⋯`.
- * Se `maxVisibleBarIcons <= 0`, riporta tutti i moduli sulla barra.
- * I moduli disattivati mantengono la propria posizione corrente.
- */
-export function applyQuickMaxVisibleLimit(
-  plugins: PluginConfig[],
-  maxVisibleBarIcons: number
-): PluginConfig[] {
-  const limit = Number.isFinite(maxVisibleBarIcons)
-    ? Math.max(0, Math.floor(maxVisibleBarIcons))
-    : 0;
-  if (limit === 0) {
-    return plugins.map((p) => ({ ...p, placement: "bar" }));
-  }
-
-  let enabledOnBar = 0;
-  return plugins.map((p) => {
-    if (!p.enabled) {
-      return { ...p, placement: getPluginPlacement(p) };
-    }
-    if (enabledOnBar < limit) {
-      enabledOnBar += 1;
-      return { ...p, placement: "bar" };
-    }
-    return { ...p, placement: "menu" };
-  });
-}
-
-/**
- * Sposta un modulo nella zona `targetPlacement`, opzionalmente subito prima di `beforeId`.
- * Se `beforeId` è assente o non valido nella zona di destinazione, accoda alla fine della zona.
- */
-export function movePluginToPlacement(
-  plugins: PluginConfig[],
-  id: PluginId,
-  targetPlacement: PluginPlacement,
-  beforeId?: PluginId | null
-): PluginConfig[] {
-  const fromIdx = plugins.findIndex((p) => p.id === id);
-  if (fromIdx === -1 || beforeId === id) {
-    return plugins;
-  }
-
-  const moving: PluginConfig = { ...plugins[fromIdx], placement: targetPlacement };
-  const rest = plugins.filter((p) => p.id !== id);
-
-  let insertAt = -1;
-  if (beforeId) {
-    const beforeIdx = rest.findIndex(
-      (p) => p.id === beforeId && getPluginPlacement(p) === targetPlacement
-    );
-    if (beforeIdx !== -1) {
-      insertAt = beforeIdx;
-    }
-  }
-
-  if (insertAt === -1) {
-    let lastInZone = -1;
-    for (let i = rest.length - 1; i >= 0; i--) {
-      if (getPluginPlacement(rest[i]) === targetPlacement) {
-        lastInZone = i;
-        break;
-      }
-    }
-    insertAt = lastInZone !== -1 ? lastInZone + 1 : rest.length;
-  }
-
-  const next = [...rest];
-  next.splice(insertAt, 0, moving);
-  return next;
-}
-
-/**
- * Inserisce un modulo alla posizione `targetVisibleIndex` calcolata rispetto ai soli
- * moduli visibili della zona di destinazione, lasciando invariati quelli nascosti/disattivati.
- */
-export function insertPluginInZoneAtIndex(
-  plugins: PluginConfig[],
-  id: PluginId,
-  targetPlacement: PluginPlacement,
-  targetVisibleIndex: number,
-  isVisible: (plugin: PluginConfig) => boolean = () => true
-): PluginConfig[] {
-  const fromIdx = plugins.findIndex((p) => p.id === id);
-  if (fromIdx === -1) {
-    return plugins;
-  }
-
-  const moving: PluginConfig = { ...plugins[fromIdx], placement: targetPlacement };
-  const rest = plugins.filter((p) => p.id !== id);
-  const zoneVisible = rest.filter(
-    (p) => getPluginPlacement(p) === targetPlacement && isVisible(p)
-  );
-  const safeIdx = Math.max(
-    0,
-    Math.min(zoneVisible.length, Math.floor(targetVisibleIndex))
-  );
-
-  let insertAt: number;
-  if (safeIdx < zoneVisible.length) {
-    insertAt = rest.findIndex((p) => p.id === zoneVisible[safeIdx].id);
-  } else if (zoneVisible.length > 0) {
-    const lastVisId = zoneVisible[zoneVisible.length - 1].id;
-    insertAt = rest.findIndex((p) => p.id === lastVisId) + 1;
-  } else {
-    let lastInZone = -1;
-    for (let i = rest.length - 1; i >= 0; i--) {
-      if (getPluginPlacement(rest[i]) === targetPlacement) {
-        lastInZone = i;
-        break;
-      }
-    }
-    insertAt = lastInZone !== -1 ? lastInZone + 1 : rest.length;
-  }
-
-  const next = [...rest];
-  next.splice(insertAt, 0, moving);
-  return next;
 }
 
 /**

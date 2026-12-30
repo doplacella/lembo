@@ -28,6 +28,7 @@ interface FocusExpandedCardProps {
   onPomodoroReset: () => void;
   onPomodoroSwitchPhase: (phase: PomodoroPhase) => void;
   onPomodoroSetCustomMinutes?: (minutes: number) => void;
+  onPomodoroToggleSound?: () => void;
   todayEvents?: CalendarEventItem[];
   googleAuthenticated?: boolean;
   pomodoroTarget?: PomodoroFocusTarget;
@@ -55,6 +56,7 @@ export const FocusExpandedCard: React.FC<FocusExpandedCardProps> = ({
   onPomodoroReset,
   onPomodoroSwitchPhase,
   onPomodoroSetCustomMinutes,
+  onPomodoroToggleSound,
   todayEvents = [],
   googleAuthenticated = false,
   pomodoroTarget,
@@ -74,41 +76,46 @@ export const FocusExpandedCard: React.FC<FocusExpandedCardProps> = ({
       onClick={(e) => e.stopPropagation()}
       className="grid grid-cols-[minmax(0,1fr)_2px_minmax(0,1fr)] items-stretch gap-3"
     >
-      {/* SEZIONE DI SINISTRA: Note Rapide & To-Do */}
-      <NotesExpandedCard
-        notes={notes}
-        prefs={notesPrefs}
-        onAddItem={onAddNote}
-        onToggleDone={onToggleNoteDone}
-        onTogglePin={onToggleNotePin}
-        onSetItemTag={onSetNoteTag}
-        onDeleteItem={onDeleteNote}
-        onClearCompleted={onClearCompletedNotes}
-      />
+      {/* SEZIONE DI SINISTRA: Note Rapide & To-Do (Card Sottile, raggio 16 px) */}
+      <div className="flex h-full min-w-0 flex-col rounded-2xl border border-black/10 bg-black/3 p-3.5 dark:border-white/10 dark:bg-white/4">
+        <NotesExpandedCard
+          notes={notes}
+          prefs={notesPrefs}
+          onAddItem={onAddNote}
+          onToggleDone={onToggleNoteDone}
+          onTogglePin={onToggleNotePin}
+          onSetItemTag={onSetNoteTag}
+          onDeleteItem={onDeleteNote}
+          onClearCompleted={onClearCompletedNotes}
+        />
+      </div>
 
       <EtchedDivider orientation="vertical" />
 
-      {/* SEZIONE DI DESTRA: Timer Pomodoro con selettore Target Focus e Eye Break */}
-      <PomodoroExpandedCard
-        pomodoro={pomodoro}
-        prefs={pomodoroPrefs}
-        activeTaskTitle={firstActiveTodo}
-        noteItems={notes.items}
-        todayEvents={todayEvents}
-        googleAuthenticated={googleAuthenticated}
-        focusTarget={pomodoroTarget}
-        onSelectFocusTarget={onPomodoroSelectTarget}
-        eyeBreakEnabled={eyeBreakEnabled}
-        onToggleEyeBreak={onToggleEyeBreak}
-        eyeBreakDue={eyeBreakDue}
-        eyeBreakSecondsLeft={eyeBreakSecondsLeft}
-        onStartEyeBreak={onStartEyeBreak}
-        onDismissEyeBreak={onDismissEyeBreak}
-        onToggleRunning={onPomodoroToggleRunning}
-        onReset={onPomodoroReset}
-        onSwitchPhase={onPomodoroSwitchPhase}
-        onSetCustomMinutes={onPomodoroSetCustomMinutes}
-      />
+      {/* SEZIONE DI DESTRA: Timer Pomodoro (Card Sottile, raggio 16 px, area utile 283 px) */}
+      <div className="flex h-full min-w-0 flex-col rounded-2xl border border-black/10 bg-black/3 p-3.5 dark:border-white/10 dark:bg-white/4">
+        <PomodoroExpandedCard
+          pomodoro={pomodoro}
+          prefs={pomodoroPrefs}
+          activeTaskTitle={firstActiveTodo}
+          noteItems={notes.items}
+          todayEvents={todayEvents}
+          googleAuthenticated={googleAuthenticated}
+          focusTarget={pomodoroTarget}
+          onSelectFocusTarget={onPomodoroSelectTarget}
+          eyeBreakEnabled={eyeBreakEnabled}
+          onToggleEyeBreak={onToggleEyeBreak}
+          eyeBreakDue={eyeBreakDue}
+          eyeBreakSecondsLeft={eyeBreakSecondsLeft}
+          onStartEyeBreak={onStartEyeBreak}
+          onDismissEyeBreak={onDismissEyeBreak}
+          onToggleRunning={onPomodoroToggleRunning}
+          onReset={onPomodoroReset}
+          onSwitchPhase={onPomodoroSwitchPhase}
+          onSetCustomMinutes={onPomodoroSetCustomMinutes}
+          onToggleSound={onPomodoroToggleSound}
+        />
+      </div>
     </div>
   );
 };
