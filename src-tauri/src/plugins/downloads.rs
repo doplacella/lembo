@@ -444,7 +444,11 @@ impl DownloadTracker {
                 let (bytes_per_sec, last_growth_ms, is_stalled) = if chromium_interrupted {
                     (0, prev.last_growth_ms, true)
                 } else if effective_bytes > prev.bytes {
-                    let speed = if raw_bps > 0 { raw_bps } else { prev.bytes_per_sec };
+                    let speed = if raw_bps > 0 {
+                        raw_bps
+                    } else {
+                        prev.bytes_per_sec
+                    };
                     (speed, now_ms, false)
                 } else if effective_bytes < prev.bytes {
                     (0, now_ms, false)
@@ -1107,8 +1111,14 @@ mod win {
         if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
             let base = Path::new(&local_app);
             let user_data_dirs = [
-                ("chrome", base.join("Google").join("Chrome").join("User Data")),
-                ("edge", base.join("Microsoft").join("Edge").join("User Data")),
+                (
+                    "chrome",
+                    base.join("Google").join("Chrome").join("User Data"),
+                ),
+                (
+                    "edge",
+                    base.join("Microsoft").join("Edge").join("User Data"),
+                ),
                 (
                     "brave",
                     base.join("BraveSoftware")
@@ -1459,9 +1469,7 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
-    use super::{
-        ChromiumDownloadRow, DownloadTracker, DownloadsStatePayload, PendingTotalLookup,
-    };
+    use super::{ChromiumDownloadRow, DownloadTracker, DownloadsStatePayload, PendingTotalLookup};
     use std::collections::HashMap;
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
