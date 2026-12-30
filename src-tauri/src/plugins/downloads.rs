@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,11 +11,14 @@ static DOWNLOADS_LIVE_IN_ULTRA: AtomicBool = AtomicBool::new(true);
 static CHROMIUM_PROGRESS_ENABLED: AtomicBool = AtomicBool::new(false);
 
 const MAX_COMPLETED_ITEMS: usize = 8;
-const STALLED_AFTER_MS: u64 = 4_000;
-const MIN_SPEED_WINDOW_MS: u64 = 200;
+const STALLED_AFTER_MS: u64 = 10_000;
+const MIN_SPEED_SAMPLE_GAP_MS: u64 = 450;
+const SPEED_WINDOW_MS: u64 = 5_000;
+const MAX_SPEED_SAMPLES: usize = 16;
 const COMPLETION_TIME_SLACK_SECS: i64 = 5;
-const CHROMIUM_LOOKUP_RETRY_MS: u64 = 2_500;
-const CHROMIUM_MAX_LOOKUP_ATTEMPTS: u8 = 8;
+const CHROMIUM_REFRESH_MS: u64 = 2_000;
+const CHROMIUM_MISS_BACKOFF_MS: u64 = 3_000;
+const CHROMIUM_MISS_MAX_BACKOFF_MS: u64 = 10_000;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +32,7 @@ pub struct ActiveDownloadItem {
     pub bytes_per_sec: u64,
     pub started_at_unix: i64,
     pub is_stalled: bool,
+    pub progress_source: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -63,27 +67,35 @@ struct ActiveTrackEntry {
     file_name: String,
     display_name: String,
     temp_path: String,
+    disk_bytes: u64,
     bytes: u64,
     total_bytes: Option<u64>,
-    last_sample_ms: u64,
+    samples: VecDeque<(u64, u64)>,
     last_growth_ms: u64,
     bytes_per_sec: u64,
     started_at_unix: i64,
     is_stalled: bool,
+    progress_source: String,
 }
 
 #[derive(Debug, Clone, Default)]
-struct TotalBytesCacheEntry {
+struct ChromiumCacheEntry {
+    received_bytes: Option<u64>,
     total_bytes: Option<u64>,
+    state: Option<i64>,
+    browser_label: Option<String>,
     last_attempt_ms: u64,
-    attempts: u8,
+    misses: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ChromiumDownloadRow {
     current_path: String,
     target_path: String,
+    received_bytes: u64,
     total_bytes: u64,
+    state: i64,
+    browser_label: String,
 }
 
 #[derive(Debug, Clone)]
@@ -91,7 +103,6 @@ struct PendingTotalLookup {
     key: String,
     temp_path: String,
     display_name: String,
-    bytes_downloaded: u64,
 }
 
 #[derive(Debug, Default)]
@@ -100,7 +111,7 @@ struct DownloadTracker {
     prev_active: HashMap<String, ActiveTrackEntry>,
     prev_final_files: HashMap<String, (u64, i64)>,
     recent_completed: Vec<CompletedDownloadItem>,
-    total_bytes_cache: HashMap<String, TotalBytesCacheEntry>,
+    total_bytes_cache: HashMap<String, ChromiumCacheEntry>,
 }
 
 pub struct DownloadsState {
@@ -162,20 +173,97 @@ fn effective_total_bytes(
     Some(total)
 }
 
-fn match_chromium_total_bytes(
-    rows: &[ChromiumDownloadRow],
+fn resolve_effective_bytes(
+    disk_bytes: u64,
+    chromium_received: Option<u64>,
+    total_bytes: Option<u64>,
+) -> u64 {
+    let Some(recv) = chromium_received else {
+        return disk_bytes;
+    };
+    if recv == 0 {
+        return disk_bytes;
+    }
+    if let Some(tot) = total_bytes {
+        // Evita il falso 100% quando il browser prealloca il file sul disco
+        if disk_bytes >= tot && recv < tot {
+            return recv;
+        }
+        if disk_bytes > tot {
+            return recv.min(tot);
+        }
+        return disk_bytes.max(recv).min(tot);
+    }
+    disk_bytes.max(recv)
+}
+
+fn update_speed_samples(
+    samples: &mut VecDeque<(u64, u64)>,
+    now_ms: u64,
+    current_bytes: u64,
+) -> u64 {
+    let should_push = match samples.back() {
+        None => true,
+        Some(&(last_ms, last_bytes)) => {
+            if current_bytes < last_bytes {
+                samples.clear();
+                true
+            } else {
+                now_ms.saturating_sub(last_ms) >= MIN_SPEED_SAMPLE_GAP_MS
+            }
+        }
+    };
+
+    if should_push {
+        samples.push_back((now_ms, current_bytes));
+    }
+
+    let cutoff = now_ms.saturating_sub(SPEED_WINDOW_MS);
+    while samples.len() > 2 {
+        let drop_oldest = samples.front().map(|&(t, _)| t < cutoff).unwrap_or(false);
+        if drop_oldest {
+            let _ = samples.pop_front();
+        } else {
+            break;
+        }
+    }
+    while samples.len() > MAX_SPEED_SAMPLES {
+        let _ = samples.pop_front();
+    }
+
+    let Some(&(first_ms, first_bytes)) = samples.front() else {
+        return 0;
+    };
+    let span_ms = now_ms.saturating_sub(first_ms);
+    if span_ms < MIN_SPEED_SAMPLE_GAP_MS || current_bytes <= first_bytes {
+        return 0;
+    }
+    current_bytes
+        .saturating_sub(first_bytes)
+        .saturating_mul(1_000)
+        / span_ms
+}
+
+fn chromium_lookup_interval_ms(cache: &ChromiumCacheEntry) -> u64 {
+    if cache.total_bytes.is_some() || cache.received_bytes.is_some() {
+        return CHROMIUM_REFRESH_MS;
+    }
+    let shift = u32::from(cache.misses.min(2));
+    CHROMIUM_MISS_BACKOFF_MS
+        .saturating_mul(1u64 << shift)
+        .min(CHROMIUM_MISS_MAX_BACKOFF_MS)
+}
+
+fn match_chromium_row<'a>(
+    rows: &'a [ChromiumDownloadRow],
     downloads_dir: &str,
     temp_path: &str,
     display_name: &str,
-    bytes_downloaded: u64,
-) -> Option<u64> {
+) -> Option<&'a ChromiumDownloadRow> {
     let norm_temp = normalize_match_path(temp_path);
     for row in rows {
-        if row.total_bytes == 0 || bytes_downloaded > row.total_bytes {
-            continue;
-        }
         if !row.current_path.is_empty() && normalize_match_path(&row.current_path) == norm_temp {
-            return Some(row.total_bytes);
+            return Some(row);
         }
     }
 
@@ -184,15 +272,9 @@ fn match_chromium_total_bytes(
     }
     let expected_target = Path::new(downloads_dir).join(display_name);
     let norm_target = normalize_match_path(&expected_target.to_string_lossy());
-    for row in rows {
-        if row.total_bytes == 0 || bytes_downloaded > row.total_bytes {
-            continue;
-        }
-        if !row.target_path.is_empty() && normalize_match_path(&row.target_path) == norm_target {
-            return Some(row.total_bytes);
-        }
-    }
-    None
+    rows.iter().find(|row| {
+        !row.target_path.is_empty() && normalize_match_path(&row.target_path) == norm_target
+    })
 }
 
 fn stable_download_id(raw: &str) -> String {
@@ -275,7 +357,7 @@ fn scan_downloads_snapshot(dir: &Path) -> (Vec<ScannedFile>, Vec<ScannedFile>) {
 
     for entry in entries.flatten() {
         let path = entry.path();
-        let Ok(meta) = entry.metadata() else {
+        let Ok(meta) = fs::metadata(&path).or_else(|_| entry.metadata()) else {
             continue;
         };
         if !meta.is_file() {
@@ -330,27 +412,53 @@ impl DownloadTracker {
             let display_name = clean_download_display_name(&tf.file_name);
             active_display_lowers.insert(display_name.to_ascii_lowercase());
 
-            let cached_total = self.total_bytes_cache.get(&key).and_then(|c| c.total_bytes);
-            let total_bytes = effective_total_bytes(chromium_enabled, tf.size_bytes, cached_total);
+            let cache_opt = self.total_bytes_cache.get(&key);
+            let cached_total = cache_opt.and_then(|c| c.total_bytes);
+            let cached_recv = if chromium_enabled {
+                cache_opt.and_then(|c| c.received_bytes)
+            } else {
+                None
+            };
+            let chromium_state = if chromium_enabled {
+                cache_opt.and_then(|c| c.state)
+            } else {
+                None
+            };
+            let progress_source = if chromium_enabled {
+                cache_opt
+                    .and_then(|c| c.browser_label.clone())
+                    .unwrap_or_else(|| "disk".to_string())
+            } else {
+                "disk".to_string()
+            };
+
+            let raw_total = if chromium_enabled { cached_total } else { None };
+            let effective_bytes = resolve_effective_bytes(tf.size_bytes, cached_recv, raw_total);
+            let total_bytes =
+                effective_total_bytes(chromium_enabled, effective_bytes, cached_total);
+            let chromium_interrupted = chromium_state == Some(3);
 
             let entry = if let Some(prev) = self.prev_active.get(&key) {
-                let elapsed_ms = now_ms.saturating_sub(prev.last_sample_ms);
-                let (bytes_per_sec, last_growth_ms, is_stalled) = if tf.size_bytes > prev.bytes {
-                    let delta = tf.size_bytes - prev.bytes;
-                    let bps = if elapsed_ms >= MIN_SPEED_WINDOW_MS {
-                        delta.saturating_mul(1_000) / elapsed_ms
-                    } else {
-                        prev.bytes_per_sec
-                    };
-                    (bps, now_ms, false)
-                } else if tf.size_bytes < prev.bytes {
+                let mut samples = prev.samples.clone();
+                let raw_bps = update_speed_samples(&mut samples, now_ms, effective_bytes);
+                let (bytes_per_sec, last_growth_ms, is_stalled) = if chromium_interrupted {
+                    (0, prev.last_growth_ms, true)
+                } else if effective_bytes > prev.bytes {
+                    let speed = if raw_bps > 0 { raw_bps } else { prev.bytes_per_sec };
+                    (speed, now_ms, false)
+                } else if effective_bytes < prev.bytes {
                     (0, now_ms, false)
                 } else {
                     let idle_ms = now_ms.saturating_sub(prev.last_growth_ms);
                     if idle_ms >= STALLED_AFTER_MS {
                         (0, prev.last_growth_ms, true)
                     } else {
-                        (prev.bytes_per_sec, prev.last_growth_ms, false)
+                        let speed = if raw_bps > 0 {
+                            raw_bps
+                        } else {
+                            prev.bytes_per_sec
+                        };
+                        (speed, prev.last_growth_ms, false)
                     }
                 };
 
@@ -358,26 +466,32 @@ impl DownloadTracker {
                     file_name: tf.file_name.clone(),
                     display_name,
                     temp_path: tf.file_path.clone(),
-                    bytes: tf.size_bytes,
+                    disk_bytes: tf.size_bytes,
+                    bytes: effective_bytes,
                     total_bytes,
-                    last_sample_ms: now_ms,
+                    samples,
                     last_growth_ms,
                     bytes_per_sec,
                     started_at_unix: prev.started_at_unix,
                     is_stalled,
+                    progress_source,
                 }
             } else {
+                let mut samples = VecDeque::new();
+                samples.push_back((now_ms, effective_bytes));
                 ActiveTrackEntry {
                     file_name: tf.file_name.clone(),
                     display_name,
                     temp_path: tf.file_path.clone(),
-                    bytes: tf.size_bytes,
+                    disk_bytes: tf.size_bytes,
+                    bytes: effective_bytes,
                     total_bytes,
-                    last_sample_ms: now_ms,
+                    samples,
                     last_growth_ms: now_ms,
                     bytes_per_sec: 0,
                     started_at_unix: now_unix,
-                    is_stalled: false,
+                    is_stalled: chromium_interrupted,
+                    progress_source,
                 }
             };
 
@@ -484,6 +598,7 @@ impl DownloadTracker {
                 bytes_per_sec: e.bytes_per_sec,
                 started_at_unix: e.started_at_unix,
                 is_stalled: e.is_stalled,
+                progress_source: e.progress_source.clone(),
             })
             .collect();
         active_items.sort_by(|a, b| {
@@ -519,6 +634,8 @@ impl DownloadTracker {
         self.total_bytes_cache.clear();
         for entry in self.prev_active.values_mut() {
             entry.total_bytes = None;
+            entry.bytes = entry.disk_bytes;
+            entry.progress_source = "disk".to_string();
         }
     }
 
@@ -529,17 +646,8 @@ impl DownloadTracker {
                 continue;
             }
             if let Some(cache) = self.total_bytes_cache.get(key) {
-                let valid = cache
-                    .total_bytes
-                    .map(|t| t > 0 && entry.bytes <= t)
-                    .unwrap_or(false);
-                if valid {
-                    continue;
-                }
-                if cache.attempts >= CHROMIUM_MAX_LOOKUP_ATTEMPTS {
-                    continue;
-                }
-                if now_ms.saturating_sub(cache.last_attempt_ms) < CHROMIUM_LOOKUP_RETRY_MS {
+                let wait_ms = chromium_lookup_interval_ms(cache);
+                if now_ms.saturating_sub(cache.last_attempt_ms) < wait_ms {
                     continue;
                 }
             }
@@ -547,31 +655,58 @@ impl DownloadTracker {
                 key: key.clone(),
                 temp_path: entry.temp_path.clone(),
                 display_name: entry.display_name.clone(),
-                bytes_downloaded: entry.bytes,
             });
         }
         pending
     }
 
-    fn apply_total_lookup_results(
+    fn apply_chromium_lookup_results(
         &mut self,
         pending: &[PendingTotalLookup],
-        found: &HashMap<String, u64>,
+        found: &HashMap<String, ChromiumDownloadRow>,
         now_ms: u64,
     ) {
         for req in pending {
             let slot = self.total_bytes_cache.entry(req.key.clone()).or_default();
             slot.last_attempt_ms = now_ms;
-            if let Some(&total) = found.get(&req.key) {
-                if total > 0 && req.bytes_downloaded <= total {
-                    slot.total_bytes = Some(total);
-                    if let Some(entry) = self.prev_active.get_mut(&req.key) {
-                        entry.total_bytes = Some(total);
+            if let Some(row) = found.get(&req.key) {
+                let total_opt = if row.total_bytes > 0 {
+                    Some(row.total_bytes)
+                } else {
+                    None
+                };
+                let recv_opt = if row.received_bytes > 0 {
+                    Some(row.received_bytes)
+                } else {
+                    None
+                };
+                slot.total_bytes = total_opt;
+                slot.received_bytes = recv_opt;
+                slot.state = Some(row.state);
+                slot.browser_label = Some(row.browser_label.clone());
+                slot.misses = 0;
+
+                if let Some(entry) = self.prev_active.get_mut(&req.key) {
+                    let prev_bytes = entry.bytes;
+                    let eff = resolve_effective_bytes(entry.disk_bytes, recv_opt, total_opt);
+                    entry.bytes = eff;
+                    entry.total_bytes = effective_total_bytes(true, eff, total_opt);
+                    entry.progress_source = row.browser_label.clone();
+                    if row.state == 3 {
+                        entry.is_stalled = true;
+                        entry.bytes_per_sec = 0;
+                    } else if eff > prev_bytes {
+                        entry.last_growth_ms = now_ms;
+                        entry.is_stalled = false;
+                        let bps = update_speed_samples(&mut entry.samples, now_ms, eff);
+                        if bps > 0 {
+                            entry.bytes_per_sec = bps;
+                        }
                     }
-                    continue;
                 }
+                continue;
             }
-            slot.attempts = slot.attempts.saturating_add(1);
+            slot.misses = slot.misses.saturating_add(1);
         }
     }
 }
@@ -612,16 +747,22 @@ fn rescan_downloads(
         let mut tracker = tracker_arc
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        tracker.apply_total_lookup_results(&pending_lookups, &found, now_ms);
+        tracker.apply_chromium_lookup_results(&pending_lookups, &found, now_ms);
         let chromium_enabled = is_chromium_progress_enabled();
         for item in &mut next_payload.active {
             let key = item.temp_path.to_ascii_lowercase();
-            let cached = tracker
-                .total_bytes_cache
-                .get(&key)
-                .and_then(|c| c.total_bytes);
-            item.total_bytes =
-                effective_total_bytes(chromium_enabled, item.bytes_downloaded, cached);
+            if let Some(entry) = tracker.prev_active.get(&key) {
+                item.bytes_downloaded = entry.bytes;
+                item.total_bytes =
+                    effective_total_bytes(chromium_enabled, entry.bytes, entry.total_bytes);
+                item.bytes_per_sec = entry.bytes_per_sec;
+                item.is_stalled = entry.is_stalled;
+                item.progress_source = if chromium_enabled {
+                    entry.progress_source.clone()
+                } else {
+                    "disk".to_string()
+                };
+            }
         }
         next_payload.chromium_progress_enabled = chromium_enabled;
     }
@@ -648,8 +789,8 @@ fn rescan_downloads(
 #[cfg(windows)]
 mod win {
     use super::{
-        is_downloads_live_in_ultra, match_chromium_total_bytes, rescan_downloads,
-        ChromiumDownloadRow, DownloadTracker, DownloadsStatePayload, PendingTotalLookup,
+        is_downloads_live_in_ultra, match_chromium_row, rescan_downloads, ChromiumDownloadRow,
+        DownloadTracker, DownloadsStatePayload, PendingTotalLookup,
     };
     use std::collections::HashMap;
     use std::ffi::{c_char, c_void, CStr, CString};
@@ -863,6 +1004,7 @@ mod win {
         db_path: PathBuf,
         wal_path: PathBuf,
         shm_path: PathBuf,
+        journal_path: PathBuf,
     }
 
     impl Drop for TempHistoryGuard {
@@ -870,6 +1012,7 @@ mod win {
             let _ = fs::remove_file(&self.db_path);
             let _ = fs::remove_file(&self.wal_path);
             let _ = fs::remove_file(&self.shm_path);
+            let _ = fs::remove_file(&self.journal_path);
         }
     }
 
@@ -920,15 +1063,26 @@ mod win {
         }
     }
 
+    fn is_sqlite_wal_header(db_path: &Path) -> bool {
+        let Ok(mut file) = fs::File::open(db_path) else {
+            return false;
+        };
+        let mut hdr = [0u8; 20];
+        if file.read_exact(&mut hdr).is_err() {
+            return false;
+        }
+        hdr[18] == 2 && hdr[19] == 2
+    }
+
     fn is_chromium_profile_dir_name(name_lower: &str) -> bool {
         name_lower == "default"
             || name_lower == "guest profile"
             || name_lower.starts_with("profile ")
     }
 
-    fn discover_chromium_history_paths() -> Vec<PathBuf> {
-        let mut candidates: Vec<(SystemTime, PathBuf)> = Vec::new();
-        let mut push_if_history = |path: PathBuf| {
+    fn discover_chromium_history_paths() -> Vec<(&'static str, PathBuf)> {
+        let mut candidates: Vec<(SystemTime, &'static str, PathBuf)> = Vec::new();
+        let mut push_if_history = |label: &'static str, path: PathBuf| {
             let Ok(meta) = fs::metadata(&path) else {
                 return;
             };
@@ -936,29 +1090,34 @@ mod win {
                 return;
             }
             let mut latest = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-            let mut wal_os = path.as_os_str().to_os_string();
-            wal_os.push("-wal");
-            if let Ok(wal_meta) = fs::metadata(PathBuf::from(wal_os)) {
-                if let Ok(wal_mod) = wal_meta.modified() {
-                    if wal_mod > latest {
-                        latest = wal_mod;
+            for suffix in ["-wal", "-journal"] {
+                let mut side_os = path.as_os_str().to_os_string();
+                side_os.push(suffix);
+                if let Ok(side_meta) = fs::metadata(PathBuf::from(side_os)) {
+                    if let Ok(side_mod) = side_meta.modified() {
+                        if side_mod > latest {
+                            latest = side_mod;
+                        }
                     }
                 }
             }
-            candidates.push((latest, path));
+            candidates.push((latest, label, path));
         };
 
         if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
             let base = Path::new(&local_app);
             let user_data_dirs = [
-                base.join("Google").join("Chrome").join("User Data"),
-                base.join("Microsoft").join("Edge").join("User Data"),
-                base.join("BraveSoftware")
-                    .join("Brave-Browser")
-                    .join("User Data"),
-                base.join("Vivaldi").join("User Data"),
+                ("chrome", base.join("Google").join("Chrome").join("User Data")),
+                ("edge", base.join("Microsoft").join("Edge").join("User Data")),
+                (
+                    "brave",
+                    base.join("BraveSoftware")
+                        .join("Brave-Browser")
+                        .join("User Data"),
+                ),
+                ("vivaldi", base.join("Vivaldi").join("User Data")),
             ];
-            for ud in user_data_dirs {
+            for (label, ud) in user_data_dirs {
                 let Ok(entries) = fs::read_dir(&ud) else {
                     continue;
                 };
@@ -969,7 +1128,7 @@ mod win {
                     }
                     let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
                     if is_chromium_profile_dir_name(&name) {
-                        push_if_history(p.join("History"));
+                        push_if_history(label, p.join("History"));
                     }
                 }
             }
@@ -977,16 +1136,16 @@ mod win {
 
         if let Ok(roaming_app) = std::env::var("APPDATA") {
             let opera_base = Path::new(&roaming_app).join("Opera Software");
-            for flavor in ["Opera Stable", "Opera GX Stable"] {
+            for (label, flavor) in [("opera", "Opera Stable"), ("operagx", "Opera GX Stable")] {
                 let dir = opera_base.join(flavor);
-                push_if_history(dir.join("History"));
-                push_if_history(dir.join("Default").join("History"));
+                push_if_history(label, dir.join("History"));
+                push_if_history(label, dir.join("Default").join("History"));
             }
         }
 
         candidates.sort_by_key(|a| std::cmp::Reverse(a.0));
         candidates.truncate(MAX_CHROMIUM_PROFILES);
-        candidates.into_iter().map(|(_, p)| p).collect()
+        candidates.into_iter().map(|(_, lbl, p)| (lbl, p)).collect()
     }
 
     unsafe fn read_col_text(api: &'static SqliteApi, stmt: *mut c_void, col: i32) -> String {
@@ -1000,7 +1159,10 @@ mod win {
         }
     }
 
-    fn read_chromium_history_rows(history_path: &Path) -> Option<Vec<ChromiumDownloadRow>> {
+    fn read_chromium_history_rows(
+        browser_label: &str,
+        history_path: &Path,
+    ) -> Option<Vec<ChromiumDownloadRow>> {
         let api = sqlite_api()?;
         let seq = TEMP_COPY_SEQ.fetch_add(1, Ordering::Relaxed);
         let pid = std::process::id();
@@ -1008,10 +1170,12 @@ mod win {
         let db_path = temp_dir.join(format!("lembo-dl-hist-{pid}-{seq}.db"));
         let wal_path = temp_dir.join(format!("lembo-dl-hist-{pid}-{seq}.db-wal"));
         let shm_path = temp_dir.join(format!("lembo-dl-hist-{pid}-{seq}.db-shm"));
+        let journal_path = temp_dir.join(format!("lembo-dl-hist-{pid}-{seq}.db-journal"));
         let _temp_guard = TempHistoryGuard {
             db_path: db_path.clone(),
             wal_path: wal_path.clone(),
             shm_path,
+            journal_path: journal_path.clone(),
         };
 
         copy_file_bounded(history_path, &db_path, MAX_HISTORY_COPY_BYTES)?;
@@ -1021,8 +1185,14 @@ mod win {
         let src_wal = PathBuf::from(src_wal_os);
         let has_wal = copy_file_bounded(&src_wal, &wal_path, MAX_WAL_COPY_BYTES).is_some();
 
+        let mut src_jrn_os = history_path.as_os_str().to_os_string();
+        src_jrn_os.push("-journal");
+        let src_jrn = PathBuf::from(src_jrn_os);
+        let has_jrn = copy_file_bounded(&src_jrn, &journal_path, MAX_WAL_COPY_BYTES).is_some();
+
+        let needs_rw = has_wal || has_jrn || is_sqlite_wal_header(&db_path);
         let db_cstr = CString::new(db_path.to_string_lossy().as_bytes()).ok()?;
-        let flags = if has_wal {
+        let flags = if needs_rw {
             SQLITE_OPEN_READWRITE
         } else {
             SQLITE_OPEN_READONLY
@@ -1040,8 +1210,8 @@ mod win {
         let db_guard = SqliteDbGuard { api, db: db_ptr };
 
         let sql = CString::new(
-            "SELECT current_path, target_path, total_bytes FROM downloads \
-             WHERE total_bytes > 0 AND state NOT IN (1, 2) ORDER BY id DESC LIMIT 40",
+            "SELECT current_path, target_path, received_bytes, total_bytes, state \
+             FROM downloads WHERE state NOT IN (1, 2) ORDER BY id DESC LIMIT 50",
         )
         .ok()?;
         let mut stmt_ptr: *mut c_void = ptr::null_mut();
@@ -1068,8 +1238,10 @@ mod win {
             if step_rc != SQLITE_ROW {
                 break;
             }
-            let total_raw = unsafe { (api.column_int64)(stmt_guard.stmt, 2) };
-            if total_raw <= 0 {
+            let recv_raw = unsafe { (api.column_int64)(stmt_guard.stmt, 2) };
+            let total_raw = unsafe { (api.column_int64)(stmt_guard.stmt, 3) };
+            let state = unsafe { (api.column_int64)(stmt_guard.stmt, 4) };
+            if recv_raw <= 0 && total_raw <= 0 {
                 continue;
             }
             let current_path = unsafe { read_col_text(api, stmt_guard.stmt, 0) };
@@ -1077,7 +1249,10 @@ mod win {
             rows.push(ChromiumDownloadRow {
                 current_path,
                 target_path,
-                total_bytes: total_raw as u64,
+                received_bytes: if recv_raw > 0 { recv_raw as u64 } else { 0 },
+                total_bytes: if total_raw > 0 { total_raw as u64 } else { 0 },
+                state,
+                browser_label: browser_label.to_string(),
             });
         }
         Some(rows)
@@ -1086,30 +1261,26 @@ mod win {
     pub fn lookup_chromium_totals(
         downloads_dir: &str,
         pending: &[PendingTotalLookup],
-    ) -> HashMap<String, u64> {
+    ) -> HashMap<String, ChromiumDownloadRow> {
         let mut found = HashMap::new();
         if pending.is_empty() {
             return found;
         }
-        for history_path in discover_chromium_history_paths() {
+        for (browser_label, history_path) in discover_chromium_history_paths() {
             if found.len() >= pending.len() {
                 break;
             }
-            let Some(rows) = read_chromium_history_rows(&history_path) else {
+            let Some(rows) = read_chromium_history_rows(browser_label, &history_path) else {
                 continue;
             };
             for req in pending {
                 if found.contains_key(&req.key) {
                     continue;
                 }
-                if let Some(total) = match_chromium_total_bytes(
-                    &rows,
-                    downloads_dir,
-                    &req.temp_path,
-                    &req.display_name,
-                    req.bytes_downloaded,
-                ) {
-                    found.insert(req.key.clone(), total);
+                if let Some(row) =
+                    match_chromium_row(&rows, downloads_dir, &req.temp_path, &req.display_name)
+                {
+                    found.insert(req.key.clone(), row.clone());
                 }
             }
         }
@@ -1267,8 +1438,8 @@ mod win {
                             let _ = ResetEvent(event);
                         }
                         pending = false;
-                        // Breve attesa per completare rename atomici del browser
-                        std::thread::sleep(Duration::from_millis(160));
+                        let settle_ms = if has_active { 450 } else { 160 };
+                        std::thread::sleep(Duration::from_millis(settle_ms));
                         let _ = emit_rescan(&folder, true);
 
                         if arm_watch(hdir, &mut buffer, &mut overlapped) {
@@ -1288,7 +1459,9 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
-    use super::{DownloadTracker, DownloadsStatePayload, PendingTotalLookup};
+    use super::{
+        ChromiumDownloadRow, DownloadTracker, DownloadsStatePayload, PendingTotalLookup,
+    };
     use std::collections::HashMap;
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
@@ -1305,7 +1478,7 @@ mod win {
     pub fn lookup_chromium_totals(
         _downloads_dir: &str,
         _pending: &[PendingTotalLookup],
-    ) -> HashMap<String, u64> {
+    ) -> HashMap<String, ChromiumDownloadRow> {
         HashMap::new()
     }
 
@@ -1498,12 +1671,19 @@ mod tests {
         assert_eq!(p1.active[0].bytes_per_sec, 0);
         assert!(!p1.active[0].is_stalled);
 
+        // Tick rapidi (< 450 ms) non devono azzerare la finestra velocità
+        let t1b = vec![sf("iso.bin.crdownload", 1_360_000, 110)];
+        let _ = tracker.update_from_snapshot("DL", &t1b, &existing, 2_180, 110, true);
         let t2 = vec![sf("iso.bin.crdownload", 3_000_000, 111)];
         let (p2, _) = tracker.update_from_snapshot("DL", &t2, &existing, 3_000, 111, true);
         assert_eq!(p2.active[0].bytes_per_sec, 2_000_000);
         assert!(!p2.active[0].is_stalled);
 
-        let (p3, _) = tracker.update_from_snapshot("DL", &t2, &existing, 7_500, 116, true);
+        // Pausa breve (5 s < 10 s) non viene segnata come stallo
+        let (p2_wait, _) = tracker.update_from_snapshot("DL", &t2, &existing, 8_000, 116, true);
+        assert!(!p2_wait.active[0].is_stalled);
+
+        let (p3, _) = tracker.update_from_snapshot("DL", &t2, &existing, 13_500, 122, true);
         assert_eq!(p3.active[0].bytes_per_sec, 0);
         assert!(p3.active[0].is_stalled);
     }
@@ -1601,25 +1781,43 @@ mod tests {
             ChromiumDownloadRow {
                 current_path: r"C:\Users\Demo\Downloads\Unconfirmed 123.crdownload".to_string(),
                 target_path: r"C:\Users\Demo\Downloads\installer.msi".to_string(),
+                received_bytes: 4_200,
                 total_bytes: 10_000,
+                state: 0,
+                browser_label: "chrome".to_string(),
             },
             ChromiumDownloadRow {
                 current_path: String::new(),
                 target_path: r"C:\Users\Demo\Downloads\small.zip".to_string(),
+                received_bytes: 300,
                 total_bytes: 500,
+                state: 0,
+                browser_label: "edge".to_string(),
             },
         ];
         let cur = r"c:/users/demo/downloads/unconfirmed 123.crdownload";
-        let hit = match_chromium_total_bytes(&rows, dir, cur, "Unconfirmed 123", 4_000);
-        assert_eq!(hit, Some(10_000));
+        let hit = match_chromium_row(&rows, dir, cur, "Unconfirmed 123");
+        assert_eq!(hit.map(|r| r.total_bytes), Some(10_000));
 
         let inst_tmp = r"C:\Users\Demo\Downloads\installer.msi.crdownload";
-        let hit_target = match_chromium_total_bytes(&rows, dir, inst_tmp, "installer.msi", 4_000);
-        assert_eq!(hit_target, Some(10_000));
+        let hit_target = match_chromium_row(&rows, dir, inst_tmp, "installer.msi");
+        assert_eq!(hit_target.map(|r| r.received_bytes), Some(4_200));
 
-        let small_tmp = r"C:\Users\Demo\Downloads\small.zip.crdownload";
-        let oversized = match_chromium_total_bytes(&rows, dir, small_tmp, "small.zip", 900);
-        assert_eq!(oversized, None);
+        // Preallocazione disco == totalBytes mentre received_bytes < totalBytes
+        assert_eq!(
+            resolve_effective_bytes(10_000, Some(4_200), Some(10_000)),
+            4_200
+        );
+        // Browser più aggiornato del buffer disco
+        assert_eq!(
+            resolve_effective_bytes(3_500, Some(4_200), Some(10_000)),
+            4_200
+        );
+        // Disco leggermente più aggiornato del flush periodico di History
+        assert_eq!(
+            resolve_effective_bytes(4_800, Some(4_200), Some(10_000)),
+            4_800
+        );
     }
 
     #[test]

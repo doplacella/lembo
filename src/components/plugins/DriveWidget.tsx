@@ -13,7 +13,9 @@ import {
 } from "../../types/plugins";
 import {
   computeDownloadPercent,
+  estimateDownloadEtaSeconds,
   filterDownloadsByQuery,
+  formatDownloadEta,
   formatDownloadBytes,
   formatDownloadSpeed,
   summarizeActiveDownloads,
@@ -343,70 +345,83 @@ export const DriveExpandedCard: React.FC<DriveExpandedCardProps> = ({
                 totalKnown !== null && pct !== null
                   ? `${formatDownloadBytes(item.bytesDownloaded)} / ${formatDownloadBytes(totalKnown)}`
                   : formatDownloadBytes(item.bytesDownloaded);
+              const etaLabel = isDeterminate
+                ? formatDownloadEta(
+                    estimateDownloadEtaSeconds(
+                      item.bytesDownloaded,
+                      totalKnown,
+                      item.bytesPerSec,
+                      item.isStalled
+                    )
+                  )
+                : "";
               const speedLabel = item.isStalled
                 ? t("downloads.stalled")
                 : formatDownloadSpeed(item.bytesPerSec);
-              const secondaryLabel = isDeterminate
-                ? [sizeText, speedLabel].filter(Boolean).join(" · ")
-                : speedLabel;
+              const rightMeta = [speedLabel, etaLabel].filter(Boolean).join(" · ");
+              const srcTag =
+                item.progressSource && item.progressSource !== "disk"
+                  ? ` (${item.progressSource})`
+                  : "";
               return (
                 <div
                   key={item.id}
-                  title={item.tempPath}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-black/4 px-1.5 py-1 dark:bg-white/5"
+                  title={`${item.tempPath}${srcTag}`}
+                  className="space-y-1 rounded-lg bg-black/4 px-2 py-1.5 dark:bg-white/5"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[10.5px] font-medium leading-tight">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1 truncate text-[10.5px] font-medium leading-tight">
                       {item.displayName}
                     </div>
-                    <div
-                      role="progressbar"
-                      aria-label={item.displayName}
-                      aria-valuenow={pct !== null ? pct : undefined}
-                      aria-valuemin={pct !== null ? 0 : undefined}
-                      aria-valuemax={pct !== null ? 100 : undefined}
-                      className="relative mt-0.5 h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12"
-                    >
-                      {pct !== null ? (
-                        <div
-                          style={{ width: `${pct}%` }}
-                          className={`h-full rounded-full transition-[width] duration-300 ease-out ${
-                            item.isStalled ? "bg-amber-500/75" : "wdi-accent-bg"
-                          }`}
-                        />
-                      ) : item.isStalled ? (
-                        <div className="h-full w-full rounded-full bg-amber-500/45" />
-                      ) : prefersReducedMotion ? (
-                        <div className="h-full w-full rounded-full wdi-accent-bg opacity-65" />
-                      ) : (
-                        <motion.div
-                          aria-hidden="true"
-                          initial={{ x: "-100%" }}
-                          animate={{ x: "300%" }}
-                          transition={{
-                            duration: 1.35,
-                            ease: "easeInOut",
-                            repeat: Infinity,
-                          }}
-                          className="h-full w-1/3 rounded-full wdi-accent-bg"
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right leading-tight tabular-nums">
-                    <div className="text-[10px] font-bold">
+                    <div className="shrink-0 text-[10px] font-bold leading-tight tabular-nums">
                       {isDeterminate ? `${pct}%` : sizeText}
                     </div>
-                    {secondaryLabel && (
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label={item.displayName}
+                    aria-valuenow={pct !== null ? pct : undefined}
+                    aria-valuemin={pct !== null ? 0 : undefined}
+                    aria-valuemax={pct !== null ? 100 : undefined}
+                    className="relative h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12"
+                  >
+                    {pct !== null ? (
                       <div
-                        className={`text-[9px] font-semibold ${
+                        style={{ width: `${pct}%` }}
+                        className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                          item.isStalled ? "bg-amber-500/75" : "wdi-accent-bg"
+                        }`}
+                      />
+                    ) : item.isStalled ? (
+                      <div className="h-full w-full rounded-full bg-amber-500/45" />
+                    ) : prefersReducedMotion ? (
+                      <div className="h-full w-full rounded-full wdi-accent-bg opacity-65" />
+                    ) : (
+                      <motion.div
+                        aria-hidden="true"
+                        initial={{ x: "-100%" }}
+                        animate={{ x: "300%" }}
+                        transition={{
+                          duration: 1.35,
+                          ease: "easeInOut",
+                          repeat: Infinity,
+                        }}
+                        className="h-full w-1/3 rounded-full wdi-accent-bg"
+                      />
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[9px] font-semibold leading-tight tabular-nums">
+                    <span className="truncate opacity-70">{sizeText}</span>
+                    {rightMeta && (
+                      <span
+                        className={`shrink-0 ${
                           item.isStalled
                             ? "text-amber-600 dark:text-amber-300"
                             : "opacity-65"
                         }`}
                       >
-                        {secondaryLabel}
-                      </div>
+                        {rightMeta}
+                      </span>
                     )}
                   </div>
                 </div>

@@ -601,6 +601,7 @@ export interface ActiveDownloadItem {
   bytesPerSec: number;
   startedAtUnix: number;
   isStalled: boolean;
+  progressSource?: string;
 }
 
 export interface CompletedDownloadItem {

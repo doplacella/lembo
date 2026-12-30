@@ -122,3 +122,35 @@ export function filterDownloadsByQuery<T extends { name?: string; displayName?: 
     return label.includes(q);
   });
 }
+
+export function estimateDownloadEtaSeconds(
+  bytesDownloaded: number,
+  totalBytes: number | null | undefined,
+  bytesPerSec: number,
+  isStalled: boolean
+): number | null {
+  if (isStalled || !Number.isFinite(bytesPerSec) || bytesPerSec <= 0) {
+    return null;
+  }
+  if (typeof totalBytes !== "number" || !Number.isFinite(totalBytes) || totalBytes <= 0) {
+    return null;
+  }
+  const remaining =
+    totalBytes - Math.max(0, Number.isFinite(bytesDownloaded) ? bytesDownloaded : 0);
+  if (remaining <= 0) return 0;
+  return Math.ceil(remaining / bytesPerSec);
+}
+
+export function formatDownloadEta(seconds: number | null | undefined): string {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
+    return "";
+  }
+  const s = Math.round(seconds);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const remS = s % 60;
+  if (m < 60) return remS > 0 ? `${m}m ${String(remS).padStart(2, "0")}s` : `${m}m`;
+  const h = Math.floor(m / 60);
+  const remM = m % 60;
+  return `${h}h ${String(remM).padStart(2, "0")}m`;
+}

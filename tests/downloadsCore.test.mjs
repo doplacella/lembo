@@ -3,7 +3,9 @@ import test from "node:test";
 import {
   cleanDownloadDisplayName,
   computeDownloadPercent,
+  estimateDownloadEtaSeconds,
   filterDownloadsByQuery,
+  formatDownloadEta,
   formatDownloadBytes,
   formatDownloadSpeed,
   isTempDownloadFileName,
@@ -118,4 +120,18 @@ test("computes weighted summary percent only when every active download has tota
   ]);
   assert.equal(partial.expectedTotalBytes, null);
   assert.equal(partial.percent, null);
+});
+
+test("estimates and formats download ETA cleanly", () => {
+  assert.equal(estimateDownloadEtaSeconds(500, 1500, 250, false), 4);
+  assert.equal(estimateDownloadEtaSeconds(500, 1500, 250, true), null);
+  assert.equal(estimateDownloadEtaSeconds(500, null, 250, false), null);
+  assert.equal(estimateDownloadEtaSeconds(500, 1500, 0, false), null);
+  assert.equal(estimateDownloadEtaSeconds(1500, 1500, 250, false), 0);
+
+  assert.equal(formatDownloadEta(null), "");
+  assert.equal(formatDownloadEta(0), "");
+  assert.equal(formatDownloadEta(45), "45s");
+  assert.equal(formatDownloadEta(125), "2m 05s");
+  assert.equal(formatDownloadEta(3900), "1h 05m");
 });
