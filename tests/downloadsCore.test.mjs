@@ -163,7 +163,11 @@ test("formats compact downloaded/total pairs and pill rotation frames", () => {
   ]);
   assert.equal(
     buildDownloadPillTooltipDetail(activeKnown),
-    "43% · 1.2 / 2.8 GB · 12.4 MB/s"
+    "43% · 1.2 GB di 2.8 GB · 12.4 MB/s"
+  );
+  assert.equal(
+    buildDownloadPillTooltipDetail(activeKnown, "of"),
+    "43% · 1.2 GB of 2.8 GB · 12.4 MB/s"
   );
 
   const stalledKnown = {

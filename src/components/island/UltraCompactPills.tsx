@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { motion, useReducedMotion } from "motion/react";
 import type {
@@ -15,6 +15,7 @@ import {
 import {
   DEFAULT_ENERGY_SAVER_THRESHOLD,
   computeBatteryFillStyle,
+  computeMarqueeTiming,
   normalizeEnergySaverThreshold,
 } from "../../utils/pillVisualsCore";
 import { WeatherConditionGraphic } from "../WeatherConditionGraphic";
@@ -79,6 +80,105 @@ export const UltraPrivacyPill: React.FC<{
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
       )}
     </button>
+  );
+};
+
+const PillMarqueeText: React.FC<{
+  text: string;
+  animationsEnabled: boolean;
+}> = ({ text, animationsEnabled }) => {
+  const prefersReducedMotion = useReducedMotion();
+  const canAnimate = animationsEnabled && !prefersReducedMotion;
+  const viewportRef = useRef<HTMLSpanElement | null>(null);
+  const textRef = useRef<HTMLSpanElement | null>(null);
+  const [overflowPx, setOverflowPx] = useState(0);
+
+  useEffect(() => {
+    if (!canAnimate) {
+      setOverflowPx(0);
+      return;
+    }
+    const viewportEl = viewportRef.current;
+    const textEl = textRef.current;
+    if (!viewportEl || !textEl) return;
+
+    const measure = () => {
+      const vpWidth = viewportEl.getBoundingClientRect().width;
+      const txtWidth = Math.max(
+        textEl.scrollWidth,
+        textEl.getBoundingClientRect().width
+      );
+      const next = Math.ceil(txtWidth - vpWidth);
+      const clamped = next > 1 ? next : 0;
+      setOverflowPx((prev) => (prev === clamped ? prev : clamped));
+    };
+
+    measure();
+    const rafId = window.requestAnimationFrame(measure);
+    const ro = new ResizeObserver(measure);
+    ro.observe(viewportEl);
+    ro.observe(textEl);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, [text, canAnimate]);
+
+  const timing = useMemo(
+    () => (canAnimate ? computeMarqueeTiming(overflowPx) : null),
+    [canAnimate, overflowPx]
+  );
+
+  if (!canAnimate) {
+    return (
+      <span className="min-w-0 flex-1 truncate font-semibold leading-[1.15]">
+        {text}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      ref={viewportRef}
+      style={
+        timing
+          ? {
+              maskImage:
+                "linear-gradient(to right, black calc(100% - 8px), transparent 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to right, black calc(100% - 8px), transparent 100%)",
+            }
+          : undefined
+      }
+      className="relative min-w-0 flex-1 overflow-hidden whitespace-nowrap font-semibold leading-[1.15]"
+    >
+      <motion.span
+        key={`${text}-${timing ? overflowPx : 0}`}
+        ref={textRef}
+        initial={false}
+        animate={
+          timing
+            ? { x: [0, 0, -overflowPx, -overflowPx, 0] }
+            : { x: 0 }
+        }
+        transition={
+          timing
+            ? {
+                duration: timing.totalSec,
+                times: timing.times,
+                ease: ["linear", "linear", "linear", "easeInOut"],
+                repeat: Infinity,
+              }
+            : { duration: 0 }
+        }
+        className={`inline-block whitespace-nowrap ${
+          timing ? "will-change-transform" : ""
+        }`}
+      >
+        {text}
+      </motion.span>
+    </span>
   );
 };
 
@@ -157,9 +257,10 @@ export const UltraMediaPill: React.FC<{
             className="h-1.5 w-1.5 shrink-0 rounded-full"
           />
         )}
-        <span className="min-w-0 truncate font-semibold leading-none">
-          {localTitle}
-        </span>
+        <PillMarqueeText
+          text={localTitle}
+          animationsEnabled={animationsEnabled}
+        />
         <CompactMiniWaveform
           color={smtcBarColor}
           animationsEnabled={animationsEnabled}
@@ -182,9 +283,10 @@ export const UltraMediaPill: React.FC<{
         className="mx-[3px] flex h-4.5 max-w-36 shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-1.5 text-[10px] text-rose-700 transition hover:bg-rose-500/25 dark:text-rose-300 cursor-pointer"
       >
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
-        <span className="min-w-0 truncate font-semibold leading-none">
-          {radioName}
-        </span>
+        <PillMarqueeText
+          text={radioName}
+          animationsEnabled={animationsEnabled}
+        />
         <CompactMiniWaveform
           color="#f43f5e"
           animationsEnabled={animationsEnabled}
@@ -229,9 +331,10 @@ export const UltraMediaPill: React.FC<{
           className="h-1.5 w-1.5 shrink-0 rounded-full"
         />
       )}
-      <span className="min-w-0 truncate font-semibold leading-none">
-        {media.title}
-      </span>
+      <PillMarqueeText
+        text={media.title}
+        animationsEnabled={animationsEnabled}
+      />
       <CompactMiniWaveform
         color={smtcBarColor}
         animationsEnabled={animationsEnabled}
@@ -540,15 +643,10 @@ export const UltraBatteryPill: React.FC<{
     isDarkSurface
   );
   const hasMidEdge = fill.widthPercent > 0 && fill.widthPercent < 100;
-  const thresholdSuffix =
-    energyThreshold > 0
-      ? t("pills.battery.thresholdSuffix", { threshold: energyThreshold })
-      : t("pills.battery.thresholdNever");
-  const titleText =
-    t("pills.battery.title", {
-      pct: battery.percent,
-      charging: battery.isCharging ? t("pills.battery.chargingSuffix") : "",
-    }) + thresholdSuffix;
+  const titleText = t("pills.battery.title", {
+    pct: battery.percent,
+    charging: battery.isCharging ? t("pills.battery.chargingSuffix") : "",
+  });
 
   return (
     <button
@@ -633,7 +731,7 @@ export const UltraDownloadsPill: React.FC<{
 
   const activeIdx = cycleIndex % frameCount;
   const activeLabel = frames[activeIdx] ?? frames[0];
-  const tooltipDetail = buildDownloadPillTooltipDetail(summary);
+  const tooltipDetail = buildDownloadPillTooltipDetail(summary, t("downloads.ofWord"));
   const titleText = summary.allStalled
     ? t("pills.downloads.stalledTitle", {
         count: summary.count,

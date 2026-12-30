@@ -50,3 +50,32 @@ export function computeBatteryFillStyle(
     hue,
   };
 }
+
+export interface MarqueeTiming {
+  totalSec: number;
+  times: [number, number, number, number, number];
+}
+
+/**
+ * Calcola durata e keyframe normalizzati per uno scorrimento orizzontale ad intervalli:
+ * pausa iniziale → scorrimento verso sinistra → pausa finale → rientro rapido a 0.
+ */
+export function computeMarqueeTiming(overflowPx: number): MarqueeTiming | null {
+  if (!Number.isFinite(overflowPx) || overflowPx <= 1) {
+    return null;
+  }
+  const holdStartSec = 2.4;
+  const scrollSec = Number(Math.max(1.2, Math.min(10, overflowPx / 28)).toFixed(2));
+  const holdEndSec = 1.6;
+  const returnSec = Number(Math.max(0.6, Math.min(1.4, overflowPx / 90)).toFixed(2));
+  const totalSec = Number((holdStartSec + scrollSec + holdEndSec + returnSec).toFixed(2));
+
+  const t1 = Number((holdStartSec / totalSec).toFixed(4));
+  const t2 = Number(((holdStartSec + scrollSec) / totalSec).toFixed(4));
+  const t3 = Number(((holdStartSec + scrollSec + holdEndSec) / totalSec).toFixed(4));
+
+  return {
+    totalSec,
+    times: [0, t1, t2, t3, 1],
+  };
+}

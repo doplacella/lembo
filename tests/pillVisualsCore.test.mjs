@@ -5,6 +5,7 @@ import {
   clampPercent,
   computeBatteryFillStyle,
   computeBatteryHue,
+  computeMarqueeTiming,
   normalizeEnergySaverThreshold,
 } from "../.tmp-tests/src/utils/pillVisualsCore.js";
 
@@ -55,4 +56,21 @@ test("builds surface-aware hsla fill style matching residual percentage", () => 
     backgroundColor: "hsla(0, 78%, 45%, 0.42)",
     hue: 0,
   });
+});
+
+test("computes strictly ordered marquee timing only when text overflows", () => {
+  assert.equal(computeMarqueeTiming(0), null);
+  assert.equal(computeMarqueeTiming(1), null);
+  assert.equal(computeMarqueeTiming(-10), null);
+  assert.equal(computeMarqueeTiming(Number.NaN), null);
+
+  const timing = computeMarqueeTiming(100);
+  assert.ok(timing !== null);
+  assert.ok(timing.totalSec > 5 && timing.totalSec < 15);
+  assert.equal(timing.times[0], 0);
+  assert.equal(timing.times[4], 1);
+  assert.ok(timing.times[0] < timing.times[1]);
+  assert.ok(timing.times[1] < timing.times[2]);
+  assert.ok(timing.times[2] < timing.times[3]);
+  assert.ok(timing.times[3] < timing.times[4]);
 });

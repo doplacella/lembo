@@ -194,13 +194,20 @@ export function buildDownloadPillFrames(summary: DownloadPillSummaryLike): strin
   return frames.length > 0 ? Array.from(new Set(frames)) : ["0 B"];
 }
 
-export function buildDownloadPillTooltipDetail(summary: DownloadPillSummaryLike): string {
+export function buildDownloadPillTooltipDetail(
+  summary: DownloadPillSummaryLike,
+  ofLabel = "di"
+): string {
   const parts: string[] = [];
   if (summary.percent !== null) {
     parts.push(`${summary.percent}%`);
   }
   if (summary.expectedTotalBytes !== null && summary.expectedTotalBytes > 0) {
-    parts.push(formatDownloadPair(summary.totalBytes, summary.expectedTotalBytes));
+    parts.push(
+      `${formatDownloadBytes(summary.totalBytes)} ${ofLabel} ${formatDownloadBytes(
+        summary.expectedTotalBytes
+      )}`
+    );
   } else {
     parts.push(formatDownloadBytes(summary.totalBytes));
   }

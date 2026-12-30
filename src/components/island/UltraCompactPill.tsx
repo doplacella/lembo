@@ -1328,6 +1328,8 @@ export const UltraCompactPill: React.FC<{
             <div
               ref={getSlotRef("expand")}
               style={{ order: 99 }}
+              title={t("island.ultra.activeTitle")}
+              aria-label={t("island.ultra.activeTitle")}
               className="wdi-icon-chip mx-[3px] flex h-4.5 shrink-0 items-center gap-1.5 rounded-full px-1.5"
             >
               <span className="wdi-icon-glyph flex items-center gap-1.5">
