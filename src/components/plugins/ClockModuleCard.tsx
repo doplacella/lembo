@@ -30,6 +30,7 @@ interface FlipCardProps {
   bottomRightLabel?: string;
   metaFontPx: number;
   bottomRightFontPx: number;
+  centerTopMeta?: boolean;
   onFlip?: () => void;
 }
 
@@ -46,6 +47,7 @@ const FlipCard: React.FC<FlipCardProps> = ({
   bottomRightLabel,
   metaFontPx,
   bottomRightFontPx,
+  centerTopMeta = false,
   onFlip,
 }) => {
   const [shown, setShown] = useState<string>(value);
@@ -242,13 +244,25 @@ const FlipCard: React.FC<FlipCardProps> = ({
       {topLeftLabel && (
         <span
           aria-hidden="true"
-          style={{
-            left: `${metaPadX}px`,
-            top: `${metaPadY}px`,
-            fontSize: `${metaFontPx}px`,
-            color: theme.metaColor,
-          }}
-          className="pointer-events-none absolute z-30 max-w-[82%] truncate font-medium leading-none"
+          style={
+            centerTopMeta
+              ? {
+                  left: "2px",
+                  right: "2px",
+                  top: "4px",
+                  fontSize: `${metaFontPx}px`,
+                  color: theme.metaColor,
+                }
+              : {
+                  left: `${metaPadX}px`,
+                  top: `${metaPadY}px`,
+                  fontSize: `${metaFontPx}px`,
+                  color: theme.metaColor,
+                }
+          }
+          className={`pointer-events-none absolute z-30 truncate font-medium leading-none ${
+            centerTopMeta ? "text-center" : "max-w-[82%]"
+          }`}
         >
           {topLeftLabel}
         </span>
@@ -257,13 +271,25 @@ const FlipCard: React.FC<FlipCardProps> = ({
       {topRightLabel && (
         <span
           aria-hidden="true"
-          style={{
-            right: `${metaPadX}px`,
-            top: `${metaPadY}px`,
-            fontSize: `${metaFontPx}px`,
-            color: theme.metaColor,
-          }}
-          className="pointer-events-none absolute z-30 max-w-[82%] truncate font-medium leading-none"
+          style={
+            centerTopMeta
+              ? {
+                  left: "2px",
+                  right: "2px",
+                  top: "4px",
+                  fontSize: `${metaFontPx}px`,
+                  color: theme.metaColor,
+                }
+              : {
+                  right: `${metaPadX}px`,
+                  top: `${metaPadY}px`,
+                  fontSize: `${metaFontPx}px`,
+                  color: theme.metaColor,
+                }
+          }
+          className={`pointer-events-none absolute z-30 truncate font-medium leading-none ${
+            centerTopMeta ? "text-center" : "max-w-[82%]"
+          }`}
         >
           {topRightLabel}
         </span>
@@ -312,8 +338,8 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
   const { locale, t } = useI18n();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [boxSize, setBoxSize] = useState<{ w: number; h: number }>({
-    w: 140,
-    h: 88,
+    w: 120,
+    h: 120,
   });
   const [now, setNow] = useState<Date>(() => new Date());
   const [localPrefs, setLocalPrefs] = useState<ClockModulePrefs>(() =>
@@ -420,10 +446,11 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
     }
   }, [prefs.soundEnabled]);
 
-  // Calcolo dimensioni esatte per occupare tutto lo spazio senza overflow ne' due punti
+  const isCalibrated1x1 = colSpan === 1 && rowSpan === 1;
+  // Calcolo dimensioni esatte: 1x1 calibrato simmetricamente su cella quadrata 120x120 px
   const minEdge = Math.min(boxSize.w, boxSize.h);
-  const padPx = minEdge <= 95 ? 4 : minEdge <= 150 ? 6 : 9;
-  const gapPx = minEdge <= 95 ? 4 : minEdge <= 150 ? 6 : 8;
+  const padPx = isCalibrated1x1 ? 4 : minEdge <= 95 ? 4 : minEdge <= 150 ? 6 : 9;
+  const gapPx = isCalibrated1x1 ? 3 : minEdge <= 95 ? 4 : minEdge <= 150 ? 6 : 8;
   const availW = Math.max(60, boxSize.w - padPx * 2);
   const availH = Math.max(60, boxSize.h - padPx * 2);
 
@@ -432,7 +459,10 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
   let secW = 0;
   let secH = 0;
 
-  if (orientation === "horizontal") {
+  if (isCalibrated1x1) {
+    mainW = Math.floor((availW - gapPx) / 2);
+    mainH = Math.round(Math.min(availH, boxSize.h * 0.675));
+  } else if (orientation === "horizontal") {
     if (showSeparateSeconds) {
       const sr = prefs.secondsScalePct / 100;
       mainW = (availW - gapPx * 2) / (2 + sr);
@@ -449,39 +479,52 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
   }
 
   const sizeScale = prefs.sizePct / 100;
-  const digitFontPx = Math.max(
-    18,
-    Math.round(Math.min((mainW * 0.78) / 1.14, mainH * 0.74) * sizeScale)
-  );
+  const digitFontPx = isCalibrated1x1
+    ? Math.max(
+        18,
+        Math.round(Math.min((mainW * 0.78) / 1.17, mainH * 0.56) * (sizeScale / 0.88))
+      )
+    : Math.max(
+        18,
+        Math.round(Math.min((mainW * 0.78) / 1.14, mainH * 0.74) * sizeScale)
+      );
   const secFontPx = showSeparateSeconds
     ? Math.max(
         14,
         Math.round(Math.min((secW * 0.76) / 1.14, secH * 0.72) * sizeScale)
       )
     : 0;
-  const metaFontPx = Math.max(
-    7.5,
-    Math.min(12.5, Math.round(Math.min(mainW, mainH) * 0.088 * 10) / 10)
-  );
-  const inlineSecFontPx = Math.max(
-    8,
-    Math.min(16, Math.round(Math.min(mainW, mainH) * 0.13))
-  );
-  const effRadiusPx = Math.round(
-    Math.min(prefs.cornerRadiusPx, Math.min(mainW, mainH) * 0.24)
-  );
+  const metaFontPx = isCalibrated1x1
+    ? 7.5
+    : Math.max(
+        7.5,
+        Math.min(12.5, Math.round(Math.min(mainW, mainH) * 0.088 * 10) / 10)
+      );
+  const inlineSecFontPx = isCalibrated1x1
+    ? 9
+    : Math.max(
+        8,
+        Math.min(16, Math.round(Math.min(mainW, mainH) * 0.13))
+      );
+  const effRadiusPx = isCalibrated1x1
+    ? Math.round(Math.min(prefs.cornerRadiusPx, 10))
+    : Math.round(Math.min(prefs.cornerRadiusPx, Math.min(mainW, mainH) * 0.24));
   const secRadiusPx = showSeparateSeconds
     ? Math.round(Math.min(effRadiusPx, Math.min(secW, secH) * 0.24))
     : effRadiusPx;
 
   const isTinyCell = mainH < 86 && mainW < 76;
   const topLeftHour = prefs.showDateAndDay
-    ? isTinyCell
+    ? isCalibrated1x1
+      ? parts.dateLabel
+      : isTinyCell
       ? `${now.getDate()}`
       : parts.dateLabel
     : undefined;
   const topRightMinute = prefs.showDateAndDay
-    ? isTinyCell
+    ? isCalibrated1x1
+      ? parts.weekdayLabel.slice(0, 3)
+      : isTinyCell
       ? parts.weekdayLabel.slice(0, 3)
       : parts.weekdayLabel
     : undefined;
@@ -493,7 +536,10 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
       ref={rootRef}
       style={{
         backgroundColor: theme.outerBg,
-        borderColor: theme.outerBorder,
+        borderColor:
+          isCalibrated1x1 && theme.id === "dark"
+            ? "transparent"
+            : theme.outerBorder,
         padding: `${padPx}px`,
       }}
       className="group/clock relative flex h-full min-h-0 w-full min-w-0 items-center justify-center overflow-hidden rounded-2xl border"
@@ -521,6 +567,7 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
           bottomRightLabel={parts.meridiem ?? undefined}
           metaFontPx={metaFontPx}
           bottomRightFontPx={Math.max(7.5, Math.round(metaFontPx * 0.92))}
+          centerTopMeta={isCalibrated1x1}
           onFlip={handleFlipSound}
         />
 
@@ -536,6 +583,7 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
           bottomRightLabel={bottomRightMinute}
           metaFontPx={metaFontPx}
           bottomRightFontPx={inlineSecFontPx}
+          centerTopMeta={isCalibrated1x1}
           onFlip={handleFlipSound}
         />
 
@@ -559,7 +607,7 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
       {!editMode && (
         <button
           type="button"
-          data-clock-settings-trigger="true"
+          data-widget-settings-trigger="true"
           onClick={(e) => {
             e.stopPropagation();
             const rect = rootRef.current?.getBoundingClientRect() ?? null;

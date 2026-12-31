@@ -1683,8 +1683,8 @@ export const IT_MESSAGES = {
   "focusLayout.widthDynamic": "Dinamica",
   "focusLayout.widthFixed": "Fissa",
   "focusLayout.widthModeTitle": "Larghezza barra a riposo (Dinamica / Fissa)",
-  "modGrid.addCol": "Aggiungi colonna (max 6)",
-  "modGrid.addRow": "Aggiungi riga (max 5)",
+  "modGrid.addCol": "Aggiungi colonna (max 7)",
+  "modGrid.addRow": "Aggiungi riga (max 4)",
   "modGrid.airplaneShort": "Aereo",
   "modGrid.batteryShort": "Batteria",
   "modGrid.colorPicker": "Color Picker",
@@ -1738,6 +1738,16 @@ export const IT_MESSAGES = {
   "clock.themeSand": "Sabbia",
   "clock.themeSelection": "Selezione tema",
   "clock.use24hLabel": "Formato 24 ore",
+  "popover.dragTitle": "Trascina per spostare · doppio clic per ripristinare",
+  "popover.resetPosTitle": "Ripristina posizione predefinita",
+  "weatherCard.apparentShort": "Perc. {temp}°",
+  "weatherCard.emptyNoHourly": "Previsioni orarie in aggiornamento",
+  "weatherCard.updatedShort": "Agg. {time}",
+  "weatherPopover.emptyFavorites": "Nessuna città salvata",
+  "weatherPopover.openFullSettings": "Altro…",
+  "weatherPopover.removeFavoriteAria": "Rimuovi {city} dai preferiti",
+  "weatherPopover.styleThemeLabel": "Barra",
+  "weatherPopover.title": "Impostazioni Meteo",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

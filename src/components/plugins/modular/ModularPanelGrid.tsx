@@ -61,6 +61,12 @@ import {
   saveClockPrefs,
 } from "../clock/clockTypes";
 import { ClockSettingsOverlay } from "../clock/ClockSettingsOverlay";
+import {
+  type WeatherCardStyleOverride,
+  loadWeatherCardIconOverride,
+  saveWeatherCardIconOverride,
+} from "../weather/weatherCardTypes";
+import { WeatherSettingsPopover } from "../weather/WeatherSettingsPopover";
 import { ColorPickerPanel } from "../ColorPickerPanel";
 import {
   BatteryModuleCard,
@@ -104,6 +110,9 @@ export interface ModularWidgetsBundle {
   weatherPrefs?: WeatherPreferences;
   weatherIconStyle?: WeatherIconStyle;
   onRefreshWeather?: () => void;
+  onUpdateWeatherPrefs?: (next: WeatherPreferences) => void;
+  onSelectWeatherCity?: (city: string) => void;
+  onOpenWeatherSettings?: () => void;
   battery?: BatteryPayload | null;
   btDevices?: BluetoothBatteryDevice[];
   sysmon?: SysMonPayload | null;
@@ -287,7 +296,7 @@ interface ModularPanelGridProps {
   onResetCurrentPanel?: () => void;
   onSwitchToPanel?: (panelId: string) => void;
   onDragHoverBarPanel?: (panelId: string | null) => void;
-  onClockSettingsOpenChange?: (open: boolean) => void;
+  onWidgetSettingsOpenChange?: (open: boolean) => void;
   editMode?: boolean;
   onEditModeChange?: (next: boolean) => void;
   snapSoundEnabled?: boolean;
@@ -303,7 +312,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   onResetCurrentPanel,
   onSwitchToPanel,
   onDragHoverBarPanel,
-  onClockSettingsOpenChange,
+  onWidgetSettingsOpenChange,
   editMode: externalEditMode,
   onEditModeChange,
   snapSoundEnabled = true,
@@ -398,10 +407,11 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const [isRenaming, setIsRenaming] = useState<boolean>(false);
   const [titleDraft, setTitleDraft] = useState<string>(panel.title);
   const [moveMenuKey, setMoveMenuKey] = useState<string | null>(null);
-  const [openClockSettingsKey, setOpenClockSettingsKey] = useState<string | null>(null);
-  const [clockAnchorRect, setClockAnchorRect] = useState<DOMRect | null>(null);
-  const [clockPanelRect, setClockPanelRect] = useState<DOMRect | null>(null);
+  const [openSettingsKey, setOpenSettingsKey] = useState<string | null>(null);
+  const [settingsAnchorRect, setSettingsAnchorRect] = useState<DOMRect | null>(null);
+  const [settingsPanelRect, setSettingsPanelRect] = useState<DOMRect | null>(null);
   const [clockPrefsCache, setClockPrefsCache] = useState<Record<string, ClockModulePrefs>>({});
+  const [weatherIconOverride, setWeatherIconOverride] = useState<WeatherCardStyleOverride>(loadWeatherCardIconOverride);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -425,8 +435,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   onSwitchToPanelRef.current = onSwitchToPanel;
   const onDragHoverBarPanelRef = useRef(onDragHoverBarPanel);
   onDragHoverBarPanelRef.current = onDragHoverBarPanel;
-  const onClockSettingsOpenChangeRef = useRef(onClockSettingsOpenChange);
-  onClockSettingsOpenChangeRef.current = onClockSettingsOpenChange;
+  const onWidgetSettingsOpenChangeRef = useRef(onWidgetSettingsOpenChange);
+  onWidgetSettingsOpenChangeRef.current = onWidgetSettingsOpenChange;
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -438,24 +448,24 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
 
   useEffect(() => {
     if (editMode) {
-      setOpenClockSettingsKey(null);
+      setOpenSettingsKey(null);
     }
   }, [editMode]);
 
   useEffect(() => {
     if (
-      openClockSettingsKey &&
-      !panel.items.some((m) => getModuleIdentity(m) === openClockSettingsKey)
+      openSettingsKey &&
+      !panel.items.some((m) => getModuleIdentity(m) === openSettingsKey)
     ) {
-      setOpenClockSettingsKey(null);
+      setOpenSettingsKey(null);
     }
-  }, [openClockSettingsKey, panel.items]);
+  }, [openSettingsKey, panel.items]);
 
   useEffect(() => {
-    onClockSettingsOpenChangeRef.current?.(Boolean(openClockSettingsKey));
-    if (!openClockSettingsKey) {
-      setClockAnchorRect(null);
-      setClockPanelRect(null);
+    onWidgetSettingsOpenChangeRef.current?.(Boolean(openSettingsKey));
+    if (!openSettingsKey) {
+      setSettingsAnchorRect(null);
+      setSettingsPanelRect(null);
       return;
     }
     const refreshRects = () => {
@@ -463,13 +473,13 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
         gridRef.current;
       if (panelEl) {
-        setClockPanelRect(panelEl.getBoundingClientRect());
+        setSettingsPanelRect(panelEl.getBoundingClientRect());
       }
       const cardEl = gridRef.current?.querySelector<HTMLElement>(
-        `[data-clock-card-key="${openClockSettingsKey}"]`
+        `[data-module-card-key="${openSettingsKey}"]`
       );
       if (cardEl) {
-        setClockAnchorRect(cardEl.getBoundingClientRect());
+        setSettingsAnchorRect(cardEl.getBoundingClientRect());
       }
     };
     refreshRects();
@@ -479,13 +489,29 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", refreshRects);
     };
-  }, [openClockSettingsKey, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
+  }, [openSettingsKey, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
 
   useEffect(() => {
     return () => {
-      onClockSettingsOpenChangeRef.current?.(false);
+      onWidgetSettingsOpenChangeRef.current?.(false);
     };
   }, []);
+
+  const toggleWidgetSettingsPopover = useCallback(
+    (modKey: string, anchorRect: DOMRect | null) => {
+      if (openSettingsKey === modKey) {
+        setOpenSettingsKey(null);
+        return;
+      }
+      const panelEl =
+        (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
+        gridRef.current;
+      setSettingsAnchorRect(anchorRect);
+      setSettingsPanelRect(panelEl ? panelEl.getBoundingClientRect() : anchorRect);
+      setOpenSettingsKey(modKey);
+    },
+    [openSettingsKey]
+  );
 
   const getClockPrefs = useCallback(
     (modKey: string): ClockModulePrefs =>
@@ -1044,16 +1070,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
               setClockPrefsCache((prev) =>
                 prev[modKey] ? prev : { ...prev, [modKey]: loadClockPrefs(modKey) }
               );
-              if (openClockSettingsKey === modKey) {
-                setOpenClockSettingsKey(null);
-                return;
-              }
-              const panelEl =
-                (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
-                gridRef.current;
-              setClockAnchorRect(anchorRect);
-              setClockPanelRect(panelEl ? panelEl.getBoundingClientRect() : anchorRect);
-              setOpenClockSettingsKey(modKey);
+              toggleWidgetSettingsPopover(modKey, anchorRect);
             }}
           />
         );
@@ -1065,7 +1082,12 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             weather={widgets.weather ?? null}
             weatherPrefs={widgets.weatherPrefs ?? { city: "", unit: "C", showMinMax: true, showHumidity: true, showWind: true }}
             weatherIconStyle={widgets.weatherIconStyle ?? "classic"}
+            iconOverride={weatherIconOverride}
+            editMode={editMode}
             onRefresh={() => widgets.onRefreshWeather?.()}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
           />
         );
       case "battery":
@@ -1124,8 +1146,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const canCreateMorePanels =
     layoutsState.panels.filter((p) => p.custom).length < MAX_CUSTOM_PANELS;
 
-  const activeClockSettingsMod = openClockSettingsKey
-    ? panel.items.find((m) => getModuleIdentity(m) === openClockSettingsKey) ?? null
+  const activeSettingsMod = openSettingsKey
+    ? panel.items.find((m) => getModuleIdentity(m) === openSettingsKey) ?? null
     : null;
 
   return (
@@ -1150,7 +1172,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       {/* Griglia libera senza limite 2x2 (scroll verticale solo se edit + 4+ righe) */}
       <div
         className={`w-full overflow-x-auto ${
-          editMode && gridHeightPx > 320 ? "max-h-[320px] overflow-y-auto pr-0.5" : ""
+          editMode && gridHeightPx > 360 ? "max-h-[360px] overflow-y-auto pr-0.5" : ""
         }`}
       >
         <div
@@ -1231,7 +1253,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             const isDraggedSelf = draggingKey === modKey;
             const isShaking = shakeKey === modKey;
             const cardPadding =
-              mod.id === "clock"
+              mod.id === "clock" || mod.id === "weather"
                 ? "p-0"
                 : mod.colSpan === 1 || mod.rowSpan === 1
                 ? "p-2"
@@ -1245,7 +1267,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             return (
               <div
                 key={modKey}
-                data-clock-card-key={mod.id === "clock" ? modKey : undefined}
+                data-module-card-key={modKey}
                 style={{
                   gridColumn: `${mappedCol + 1} / span ${mod.colSpan}`,
                   gridRow: `${mappedRow + 1} / span ${mod.rowSpan}`,
@@ -1725,18 +1747,49 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         </div>
       )}
 
-      {/* Popover flottante Flip Clock (Opzione A: fuori dalla notch, hit-test dedicato in hit_test.rs) */}
-      {activeClockSettingsMod && openClockSettingsKey && (
-        <ClockSettingsOverlay
-          prefs={getClockPrefs(openClockSettingsKey)}
-          colSpan={activeClockSettingsMod.colSpan}
-          rowSpan={activeClockSettingsMod.rowSpan}
-          anchorRect={clockAnchorRect}
-          panelRect={clockPanelRect}
-          onUpdatePrefs={(patch) => updateClockPrefs(openClockSettingsKey, patch)}
-          onClose={() => setOpenClockSettingsKey(null)}
-        />
-      )}
+      {/* Popover flottante impostazioni widget (slot unico condiviso via FloatingWidgetPopover) */}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "clock" && (
+          <ClockSettingsOverlay
+            prefs={getClockPrefs(openSettingsKey)}
+            colSpan={activeSettingsMod.colSpan}
+            rowSpan={activeSettingsMod.rowSpan}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onUpdatePrefs={(patch) => updateClockPrefs(openSettingsKey, patch)}
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "weather" && (
+          <WeatherSettingsPopover
+            weather={widgets.weather ?? null}
+            prefs={
+              widgets.weatherPrefs ?? {
+                city: "",
+                unit: "C",
+                showMinMax: true,
+                showHumidity: true,
+                showWind: true,
+              }
+            }
+            themeIconStyle={widgets.weatherIconStyle ?? "classic"}
+            iconOverride={weatherIconOverride}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onUpdatePrefs={(next) => widgets.onUpdateWeatherPrefs?.(next)}
+            onSelectCity={(city) => widgets.onSelectWeatherCity?.(city)}
+            onChangeIconOverride={(next) => {
+              setWeatherIconOverride(next);
+              saveWeatherCardIconOverride(next);
+            }}
+            onRefresh={() => widgets.onRefreshWeather?.()}
+            onOpenFullSettings={widgets.onOpenWeatherSettings}
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
 
       {/* Ghost fluttuante */}
       {editMode && draggingKey && ghostPos && (

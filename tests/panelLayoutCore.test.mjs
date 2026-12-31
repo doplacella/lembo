@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const core = require("../.tmp-tests/src/utils/panelLayoutCore.js");
 
 const {
+  CELL_HEIGHT_PX,
   CELL_WIDTH_PX,
   DEFAULT_MODULE_GAP_PX,
   DEFAULT_MODULE_REGISTRY,
@@ -41,50 +42,54 @@ const {
 test("validates free-grid bounds, overlap detection, and module span rules beyond 2x2", () => {
   assert.equal(PANEL_LAYOUTS_STORAGE_KEY, "wdi_panel_layouts_v1");
   assert.equal(PANEL_LAYOUT_VERSION, 2);
-  assert.equal(CELL_WIDTH_PX, 140);
+  assert.equal(CELL_WIDTH_PX, 120);
+  assert.equal(CELL_HEIGHT_PX, 120);
+  assert.equal(CELL_WIDTH_PX, CELL_HEIGHT_PX);
   assert.equal(DEFAULT_MODULE_GAP_PX, 6);
-  assert.equal(MAX_GRID_COLS, 6);
-  assert.equal(MAX_GRID_ROWS, 5);
+  assert.equal(MAX_GRID_COLS, 7);
+  assert.equal(MAX_GRID_ROWS, 4);
 
   assert.equal(rectsOverlap({ col: 0, row: 0, colSpan: 2, rowSpan: 2 }, { col: 1, row: 1, colSpan: 2, rowSpan: 1 }), true);
   assert.equal(rectsOverlap({ col: 0, row: 0, colSpan: 2, rowSpan: 2 }, { col: 2, row: 0, colSpan: 2, rowSpan: 2 }), false);
   assert.equal(isSpanSupportedForModule("clock", 3, 1), true);
-  assert.equal(isSpanSupportedForModule("clock", 6, 3), true);
+  assert.equal(isSpanSupportedForModule("clock", 7, 3), true);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "clock").singleton, true);
+  assert.equal(isSpanSupportedForModule("pomodoro", 2, 2), true);
   assert.equal(isSpanSupportedForModule("colorpicker", 2, 3), true);
   assert.equal(isSpanSupportedForModule("colorpicker", 2, 2), false);
-  assert.equal(isSpanSupportedForModule("notes", 2, 5), true);
+  assert.equal(isSpanSupportedForModule("notes", 2, 4), true);
+  assert.equal(isSpanSupportedForModule("notes", 2, 5), false);
   assert.equal(clampGapPx(2), 4);
   assert.equal(clampGapPx(25), 14);
   assert.equal(clampGapPx(Number.NaN), 6);
 });
 
-test("computes dynamic vs fixed geometry for arbitrary free grids up to 6x5", () => {
+test("computes dynamic vs fixed geometry for square 120x120 grids up to 7x4", () => {
   const focus = createDefaultPanelLayoutsState().panels[0];
   const gFocus = computePanelGeometry(focus, { gapPx: 6, widthMode: "dynamic", emptyPolicy: "collapse" });
-  assert.equal(gFocus.widthPx, 606);
-  assert.equal(gFocus.heightPx, 182);
+  assert.equal(gFocus.widthPx, 526);
+  assert.equal(gFocus.heightPx, 246);
   assert.equal(gFocus.visibleCols, 4);
   assert.equal(gFocus.visibleRows, 2);
 
-  // Removing Notes collapses dynamic width to 2 cols (314 px), keep mode holds 4 cols (606 px)
+  // Removing Notes collapses dynamic width to 2 cols (274 px), keep mode holds 4 cols (526 px)
   const onlyPom = { ...focus, items: [focus.items[1]] };
-  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "collapse" }).widthPx, 314);
-  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "keep" }).widthPx, 606);
-  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "collapse", editMode: true }).widthPx, 606);
+  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "collapse" }).widthPx, 274);
+  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "keep" }).widthPx, 526);
+  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "collapse", editMode: true }).widthPx, 526);
 
-  // 6x5 full panel fits within 920px max inner width & 560px canvas height
+  // 7x4 full panel fits within 920px max inner width & 560px canvas height
   const big = {
     id: "big",
     title: "Big",
     icon: "grid",
-    cols: 6,
-    rows: 5,
-    items: [{ id: "notes", col: 0, row: 0, colSpan: 6, rowSpan: 5 }],
+    cols: 7,
+    rows: 4,
+    items: [{ id: "notes", col: 0, row: 0, colSpan: 7, rowSpan: 4 }],
   };
   const gBig = computePanelGeometry(big, { gapPx: 6, maxInnerWidth: 920 });
-  assert.equal(gBig.widthPx, 898);
-  assert.equal(gBig.heightPx, 464);
+  assert.equal(gBig.widthPx, 904);
+  assert.equal(gBig.heightPx, 498);
   assert.equal(gBig.clampedToMax, false);
 
   const gEmpty = computePanelGeometry({ id: "e", title: "E", icon: "grid", cols: 2, rows: 2, items: [] });
@@ -164,8 +169,8 @@ test("resizes grid cols/rows safely without clipping placed items", () => {
   assert.equal(grown.state.panels[0].cols, 5);
   assert.equal(grown.state.panels[0].rows, 3);
   const clamped = resizePanelGrid(grown.state, "focus", 99, 99);
-  assert.equal(clamped.state.panels[0].cols, 6);
-  assert.equal(clamped.state.panels[0].rows, 5);
+  assert.equal(clamped.state.panels[0].cols, 7);
+  assert.equal(clamped.state.panels[0].rows, 4);
 });
 
 test("supports custom panels, presets, rename, delete, and cross-panel moves", () => {

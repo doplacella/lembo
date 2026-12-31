@@ -93,13 +93,13 @@ export interface StateMutationResult {
 
 export const PANEL_LAYOUTS_STORAGE_KEY = "wdi_panel_layouts_v1";
 export const PANEL_LAYOUT_VERSION = 2 as const;
-export const MAX_GRID_COLS = 6;
-export const MAX_GRID_ROWS = 5;
+export const MAX_GRID_COLS = 7;
+export const MAX_GRID_ROWS = 4;
 export const MIN_GRID_COLS = 1;
 export const MIN_GRID_ROWS = 1;
 export const MAX_CUSTOM_PANELS = 6;
-export const CELL_WIDTH_PX = 140;
-export const CELL_HEIGHT_PX = 88;
+export const CELL_WIDTH_PX = 120;
+export const CELL_HEIGHT_PX = 120;
 export const DEFAULT_MODULE_GAP_PX = 6;
 export const MIN_MODULE_GAP_PX = 4;
 export const MAX_MODULE_GAP_PX = 14;
@@ -126,9 +126,9 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     id: "notes",
     label: "Note Rapide",
     minColSpan: 1,
-    maxColSpan: 6,
+    maxColSpan: 7,
     minRowSpan: 2,
-    maxRowSpan: 5,
+    maxRowSpan: 4,
     defaultColSpan: 2,
     defaultRowSpan: 2,
     singleton: true,
@@ -148,7 +148,7 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     id: "clock",
     label: "Orologio",
     minColSpan: 1,
-    maxColSpan: 6,
+    maxColSpan: 7,
     minRowSpan: 1,
     maxRowSpan: 3,
     defaultColSpan: 1,
@@ -203,7 +203,7 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     id: "quicktoggles",
     label: "Toggle Rapidi",
     minColSpan: 2,
-    maxColSpan: 6,
+    maxColSpan: 7,
     minRowSpan: 1,
     maxRowSpan: 2,
     defaultColSpan: 2,

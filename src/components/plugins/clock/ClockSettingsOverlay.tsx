@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { invoke } from "@tauri-apps/api/core";
+import React from "react";
 import { useI18n } from "../../../i18n";
+import {
+  FloatingWidgetPopover,
+  PopoverToggleSwitch,
+} from "../../ui/FloatingWidgetPopover";
 import {
   CLOCK_FLIP_STYLE_OPTIONS,
   CLOCK_MAX_RADIUS_PX,
@@ -19,201 +21,6 @@ import {
   clampClockSizePct,
   resolveClockLayoutRule,
 } from "./clockTypes";
-
-const EDGE_PAD = 10;
-const ANCHOR_GAP = 10;
-const NARROW_WIDTH = 276;
-const WIDE_WIDTH = 472;
-const EST_NARROW_HEIGHT = 432;
-const EST_WIDE_HEIGHT = 286;
-const POPOVER_POS_STORAGE_KEY = "wdi_clock_popover_pos_v1";
-const DRAG_ACTIVATION_PX = 3;
-
-interface SavedPopoverPos {
-  left: number;
-  top: number;
-}
-
-interface PopoverDragSession {
-  pointerId: number;
-  startX: number;
-  startY: number;
-  origLeft: number;
-  origTop: number;
-  width: number;
-  height: number;
-  curLeft: number;
-  curTop: number;
-  moved: boolean;
-}
-
-function loadSavedPopoverPos(): SavedPopoverPos | null {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(POPOVER_POS_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return null;
-    }
-    const rec = parsed as Record<string, unknown>;
-    if (
-      typeof rec.left !== "number" ||
-      typeof rec.top !== "number" ||
-      !Number.isFinite(rec.left) ||
-      !Number.isFinite(rec.top)
-    ) {
-      return null;
-    }
-    return { left: Math.round(rec.left), top: Math.round(rec.top) };
-  } catch {
-    return null;
-  }
-}
-
-function savePopoverPos(pos: SavedPopoverPos | null): void {
-  if (typeof localStorage === "undefined") return;
-  try {
-    if (pos === null) {
-      localStorage.removeItem(POPOVER_POS_STORAGE_KEY);
-    } else {
-      localStorage.setItem(POPOVER_POS_STORAGE_KEY, JSON.stringify(pos));
-    }
-  } catch {
-    // Ignora errori quota/storage
-  }
-}
-
-interface PopoverPlacement {
-  left: number;
-  top: number;
-  width: number;
-  maxHeight: number;
-  wideMode: boolean;
-}
-
-function clampNum(v: number, min: number, max: number): number {
-  if (max < min) return min;
-  return Math.max(min, Math.min(max, v));
-}
-
-function computeFloatingPopoverPlacement(
-  panelRect: DOMRect | null | undefined,
-  anchorRect: DOMRect | null | undefined,
-  vw: number,
-  vh: number
-): PopoverPlacement {
-  const safeVw = Math.max(300, vw);
-  const safeVh = Math.max(240, vh);
-  const basePanel = panelRect ?? anchorRect ?? null;
-  const focusCenterX = anchorRect
-    ? anchorRect.left + anchorRect.width / 2
-    : basePanel
-    ? basePanel.left + basePanel.width / 2
-    : safeVw / 2;
-
-  if (!basePanel) {
-    const wideMode = safeVw >= WIDE_WIDTH + EDGE_PAD * 2;
-    const width = wideMode ? WIDE_WIDTH : Math.min(NARROW_WIDTH, safeVw - EDGE_PAD * 2);
-    return {
-      left: Math.round((safeVw - width) / 2),
-      top: EDGE_PAD + 40,
-      width,
-      maxHeight: safeVh - EDGE_PAD * 2 - 40,
-      wideMode,
-    };
-  }
-
-  const spaceRight = safeVw - basePanel.right - ANCHOR_GAP - EDGE_PAD;
-  const spaceLeft = basePanel.left - ANCHOR_GAP - EDGE_PAD;
-  const spaceBelow = safeVh - basePanel.bottom - ANCHOR_GAP - EDGE_PAD;
-
-  // Pannelli larghi (>= 420 px, es. Focus / Oggi / 3x2): popover 2 colonne sotto il pannello
-  if (basePanel.width >= 420 && spaceBelow >= 230) {
-    const width = Math.min(WIDE_WIDTH, safeVw - EDGE_PAD * 2);
-    const left = Math.round(
-      clampNum(focusCenterX - width / 2, EDGE_PAD, safeVw - width - EDGE_PAD)
-    );
-    const top = Math.round(basePanel.bottom + ANCHOR_GAP);
-    return {
-      left,
-      top,
-      width,
-      maxHeight: Math.max(210, Math.min(340, spaceBelow)),
-      wideMode: width >= 430,
-    };
-  }
-
-  // Pannelli compatti (1x1, 1x2, 2x1, 2x2): popover 1 colonna a destra o sinistra senza coprire l'orologio
-  if (spaceRight >= NARROW_WIDTH) {
-    const top = Math.round(
-      clampNum(basePanel.top, EDGE_PAD, safeVh - EST_NARROW_HEIGHT - EDGE_PAD)
-    );
-    return {
-      left: Math.round(basePanel.right + ANCHOR_GAP),
-      top,
-      width: NARROW_WIDTH,
-      maxHeight: Math.max(220, safeVh - top - EDGE_PAD),
-      wideMode: false,
-    };
-  }
-
-  if (spaceLeft >= NARROW_WIDTH) {
-    const top = Math.round(
-      clampNum(basePanel.top, EDGE_PAD, safeVh - EST_NARROW_HEIGHT - EDGE_PAD)
-    );
-    return {
-      left: Math.round(basePanel.left - ANCHOR_GAP - NARROW_WIDTH),
-      top,
-      width: NARROW_WIDTH,
-      maxHeight: Math.max(220, safeVh - top - EDGE_PAD),
-      wideMode: false,
-    };
-  }
-
-  if (spaceBelow >= 200) {
-    const wideMode = safeVw >= WIDE_WIDTH + EDGE_PAD * 2;
-    const width = wideMode ? WIDE_WIDTH : Math.min(NARROW_WIDTH, safeVw - EDGE_PAD * 2);
-    const left = Math.round(
-      clampNum(focusCenterX - width / 2, EDGE_PAD, safeVw - width - EDGE_PAD)
-    );
-    return {
-      left,
-      top: Math.round(basePanel.bottom + ANCHOR_GAP),
-      width,
-      maxHeight: Math.max(190, spaceBelow),
-      wideMode,
-    };
-  }
-
-  // Fallback per pannelli molto grandi (es. 6x5): card flottante centrata con scroll interno
-  const wideMode = safeVw >= WIDE_WIDTH + EDGE_PAD * 2;
-  const width = wideMode ? WIDE_WIDTH : Math.min(NARROW_WIDTH, safeVw - EDGE_PAD * 2);
-  const estH = wideMode ? EST_WIDE_HEIGHT : EST_NARROW_HEIGHT;
-  return {
-    left: Math.round((safeVw - width) / 2),
-    top: Math.round(clampNum((safeVh - estH) / 2, EDGE_PAD + 36, safeVh - EDGE_PAD - 160)),
-    width,
-    maxHeight: Math.max(200, safeVh - EDGE_PAD * 2 - 40),
-    wideMode,
-  };
-}
-
-const IosToggle: React.FC<{ checked: boolean }> = ({ checked }) => (
-  <span
-    aria-hidden="true"
-    style={checked ? { backgroundColor: "var(--wdi-accent)" } : undefined}
-    className={`relative inline-flex h-[17px] w-[30px] shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 ${
-      checked ? "" : "bg-zinc-600/80"
-    }`}
-  >
-    <span
-      className={`h-[13px] w-[13px] rounded-full bg-white shadow-sm transition-transform duration-150 ${
-        checked ? "translate-x-[13px]" : "translate-x-0"
-      }`}
-    />
-  </span>
-);
 
 function renderStylePreview(styleId: ClockFlipStyleId) {
   return (
@@ -274,292 +81,6 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
 }) => {
   const { t } = useI18n();
   const rule = resolveClockLayoutRule(colSpan, rowSpan);
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-  const lastSentRef = useRef<{ x: number; y: number; w: number; h: number } | null>(
-    null
-  );
-  const dragSessionRef = useRef<PopoverDragSession | null>(null);
-  const dragRafRef = useRef<number | null>(null);
-  const cleanupDragRef = useRef<(() => void) | null>(null);
-  const mountedRef = useRef<boolean>(true);
-  const [customPos, setCustomPos] = useState<SavedPopoverPos | null>(
-    loadSavedPopoverPos
-  );
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [viewport, setViewport] = useState<{ w: number; h: number }>(() => ({
-    w: typeof window !== "undefined" ? window.innerWidth : 960,
-    h: typeof window !== "undefined" ? window.innerHeight : 560,
-  }));
-
-  useEffect(() => {
-    const onResize = () => {
-      setViewport({ w: window.innerWidth, h: window.innerHeight });
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [onClose]);
-
-  useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      if (popoverRef.current?.contains(target)) return;
-      if (target.closest("[data-clock-settings-trigger='true']")) return;
-      onClose();
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [onClose]);
-
-  const autoPlacement = useMemo(
-    () =>
-      computeFloatingPopoverPlacement(panelRect, anchorRect, viewport.w, viewport.h),
-    [panelRect, anchorRect, viewport.w, viewport.h]
-  );
-
-  const placement = useMemo<PopoverPlacement>(() => {
-    if (!customPos) return autoPlacement;
-    const width = autoPlacement.width;
-    const wideMode = autoPlacement.wideMode;
-    const maxCap = wideMode ? 340 : 460;
-    const left = Math.round(
-      clampNum(customPos.left, EDGE_PAD, Math.max(EDGE_PAD, viewport.w - width - EDGE_PAD))
-    );
-    const top = Math.round(
-      clampNum(customPos.top, EDGE_PAD, Math.max(EDGE_PAD, viewport.h - EDGE_PAD - 160))
-    );
-    return {
-      left,
-      top,
-      width,
-      maxHeight: Math.max(180, Math.min(maxCap, viewport.h - top - EDGE_PAD)),
-      wideMode,
-    };
-  }, [autoPlacement, customPos, viewport.w, viewport.h]);
-
-  const reportPopoverBounds = useCallback(() => {
-    const el = popoverRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return;
-    const next = {
-      x: Math.round(r.left),
-      y: Math.round(r.top),
-      w: Math.round(r.width),
-      h: Math.round(r.height),
-    };
-    const prev = lastSentRef.current;
-    if (
-      prev &&
-      Math.abs(prev.x - next.x) < 1 &&
-      Math.abs(prev.y - next.y) < 1 &&
-      Math.abs(prev.w - next.w) < 1 &&
-      Math.abs(prev.h - next.h) < 1
-    ) {
-      return;
-    }
-    lastSentRef.current = next;
-    invoke("update_popover_interactive_bounds", {
-      rect: {
-        x: next.x,
-        y: next.y,
-        width: next.w,
-        height: next.h,
-        earWidth: 0,
-      },
-    }).catch(() => {});
-  }, []);
-
-  useLayoutEffect(() => {
-    if (dragSessionRef.current?.moved) return;
-    reportPopoverBounds();
-    const el = popoverRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
-      if (!dragSessionRef.current?.moved) {
-        reportPopoverBounds();
-      }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [placement, rule.separateSecondsTile, reportPopoverBounds]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      cleanupDragRef.current?.();
-      lastSentRef.current = null;
-      invoke("update_popover_interactive_bounds", { rect: null }).catch(() => {});
-    };
-  }, []);
-
-  const handleResetPosition = useCallback(() => {
-    setCustomPos(null);
-    savePopoverPos(null);
-  }, []);
-
-  const handleHeaderPointerDown = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0) return;
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("button")) return;
-      const popEl = popoverRef.current;
-      if (!popEl) return;
-
-      e.stopPropagation();
-      cleanupDragRef.current?.();
-
-      const headerEl = e.currentTarget;
-      const rect = popEl.getBoundingClientRect();
-      const session: PopoverDragSession = {
-        pointerId: e.pointerId,
-        startX: e.clientX,
-        startY: e.clientY,
-        origLeft: rect.left,
-        origTop: rect.top,
-        width: rect.width,
-        height: rect.height,
-        curLeft: rect.left,
-        curTop: rect.top,
-        moved: false,
-      };
-      dragSessionRef.current = session;
-
-      try {
-        headerEl.setPointerCapture?.(e.pointerId);
-      } catch {
-        // Fallback ai listener su window
-      }
-
-      const applyDragFrame = () => {
-        dragRafRef.current = null;
-        const ds = dragSessionRef.current;
-        const el = popoverRef.current;
-        if (!ds || !el) return;
-        el.style.left = `${Math.round(ds.curLeft)}px`;
-        el.style.top = `${Math.round(ds.curTop)}px`;
-      };
-
-      const detachListeners = () => {
-        window.removeEventListener("pointermove", onPointerMove);
-        window.removeEventListener("pointerup", onPointerEnd);
-        window.removeEventListener("pointercancel", onPointerEnd);
-        window.removeEventListener("blur", onWindowBlur);
-        if (dragRafRef.current !== null) {
-          window.cancelAnimationFrame(dragRafRef.current);
-          dragRafRef.current = null;
-        }
-        try {
-          if (headerEl.hasPointerCapture?.(session.pointerId)) {
-            headerEl.releasePointerCapture(session.pointerId);
-          }
-        } catch {
-          // Ignora se gia' rilasciato
-        }
-        cleanupDragRef.current = null;
-      };
-
-      const finalizeDrag = (commit: boolean) => {
-        const ds = dragSessionRef.current;
-        dragSessionRef.current = null;
-        detachListeners();
-        if (!ds || !mountedRef.current) return;
-
-        if (ds.moved) {
-          setIsDragging(false);
-          const finalPos: SavedPopoverPos = {
-            left: Math.round(ds.curLeft),
-            top: Math.round(ds.curTop),
-          };
-          if (commit) {
-            if (popoverRef.current) {
-              popoverRef.current.style.left = `${finalPos.left}px`;
-              popoverRef.current.style.top = `${finalPos.top}px`;
-            }
-            setCustomPos(finalPos);
-            savePopoverPos(finalPos);
-          } else if (popoverRef.current) {
-            popoverRef.current.style.left = `${Math.round(ds.origLeft)}px`;
-            popoverRef.current.style.top = `${Math.round(ds.origTop)}px`;
-          }
-          // Forza l'invio del rettangolo finale stretto al posto di quello temporaneo a tutto canvas
-          lastSentRef.current = null;
-          reportPopoverBounds();
-        }
-      };
-
-      const onPointerMove = (ev: PointerEvent) => {
-        const ds = dragSessionRef.current;
-        if (!ds || ev.pointerId !== ds.pointerId) return;
-        if (ev.buttons === 0) {
-          finalizeDrag(true);
-          return;
-        }
-        const dx = ev.clientX - ds.startX;
-        const dy = ev.clientY - ds.startY;
-        if (!ds.moved) {
-          if (Math.hypot(dx, dy) < DRAG_ACTIVATION_PX) return;
-          ds.moved = true;
-          setIsDragging(true);
-          // Espande temporaneamente il box del popover all'intero canvas per evitare click-through
-          // durante trascinamenti veloci (resta dentro is_left_button_down && !drag_started_outside).
-          lastSentRef.current = null;
-          invoke("update_popover_interactive_bounds", {
-            rect: {
-              x: 0,
-              y: 0,
-              width: Math.max(300, Math.round(window.innerWidth)),
-              height: Math.max(240, Math.round(window.innerHeight)),
-              earWidth: 0,
-            },
-          }).catch(() => {});
-        }
-
-        const maxLeft = Math.max(EDGE_PAD, window.innerWidth - ds.width - EDGE_PAD);
-        const maxTop = Math.max(EDGE_PAD, window.innerHeight - ds.height - EDGE_PAD);
-        ds.curLeft = clampNum(ds.origLeft + dx, EDGE_PAD, maxLeft);
-        ds.curTop = clampNum(ds.origTop + dy, EDGE_PAD, maxTop);
-
-        if (dragRafRef.current === null) {
-          dragRafRef.current = window.requestAnimationFrame(applyDragFrame);
-        }
-      };
-
-      const onPointerEnd = (ev: PointerEvent) => {
-        const ds = dragSessionRef.current;
-        if (!ds || ev.pointerId !== ds.pointerId) return;
-        finalizeDrag(ev.type === "pointerup");
-      };
-
-      const onWindowBlur = () => {
-        finalizeDrag(true);
-      };
-
-      cleanupDragRef.current = () => {
-        dragSessionRef.current = null;
-        detachListeners();
-      };
-
-      window.addEventListener("pointermove", onPointerMove);
-      window.addEventListener("pointerup", onPointerEnd);
-      window.addEventListener("pointercancel", onPointerEnd);
-      window.addEventListener("blur", onWindowBlur);
-    },
-    [reportPopoverBounds]
-  );
 
   const lockHintKey =
     rule.ruleKind === "wide-multi-row"
@@ -575,7 +96,8 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
     return opt !== rule.lockedOrientation;
   };
 
-  const effectiveActiveLayout: ClockLayoutPref = rule.lockedOrientation ?? prefs.layout;
+  const effectiveActiveLayout: ClockLayoutPref =
+    rule.lockedOrientation ?? prefs.layout;
 
   const LeftColumn = (
     <div className="space-y-2.5">
@@ -682,7 +204,8 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
           </span>
           <span className="text-[9px] font-semibold text-zinc-300">
             {t(
-              (TIMEZONE_PRESETS.find((z) => z.id === prefs.tzId) ??
+              (
+                TIMEZONE_PRESETS.find((z) => z.id === prefs.tzId) ??
                 TIMEZONE_PRESETS[0]
               ).labelKey
             )}
@@ -696,7 +219,9 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
                 key={tz.id}
                 type="button"
                 onClick={() => onUpdatePrefs({ tzId: tz.id })}
-                style={active ? { backgroundColor: "var(--wdi-accent)" } : undefined}
+                style={
+                  active ? { backgroundColor: "var(--wdi-accent)" } : undefined
+                }
                 title={t(tz.labelKey)}
                 className={`rounded-lg py-1 text-[9px] font-bold leading-none transition cursor-pointer ${
                   active ? "text-white" : "text-zinc-300 hover:bg-white/10"
@@ -725,7 +250,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
             className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
           >
             <span>{t("clock.use24hLabel")}</span>
-            <IosToggle checked={prefs.use24h} />
+            <PopoverToggleSwitch checked={prefs.use24h} />
           </button>
           <button
             type="button"
@@ -733,7 +258,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
             className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
           >
             <span>{t("clock.showSecondsLabel")}</span>
-            <IosToggle checked={prefs.showSeconds} />
+            <PopoverToggleSwitch checked={prefs.showSeconds} />
           </button>
           <button
             type="button"
@@ -743,7 +268,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
             className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
           >
             <span>{t("clock.showDateDayLabel")}</span>
-            <IosToggle checked={prefs.showDateAndDay} />
+            <PopoverToggleSwitch checked={prefs.showDateAndDay} />
           </button>
         </div>
       </div>
@@ -815,7 +340,9 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
               value={prefs.sizePct}
               aria-label={t("clock.sizeLabel")}
               onChange={(e) =>
-                onUpdatePrefs({ sizePct: clampClockSizePct(Number(e.target.value)) })
+                onUpdatePrefs({
+                  sizePct: clampClockSizePct(Number(e.target.value)),
+                })
               }
               style={{ accentColor: "var(--wdi-accent)" }}
               className="h-1 w-full cursor-pointer"
@@ -862,9 +389,15 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
                       key={sc}
                       type="button"
                       onClick={() => onUpdatePrefs({ secondsScalePct: sc })}
-                      style={active ? { backgroundColor: "var(--wdi-accent)" } : undefined}
+                      style={
+                        active
+                          ? { backgroundColor: "var(--wdi-accent)" }
+                          : undefined
+                      }
                       className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none transition cursor-pointer ${
-                        active ? "text-white" : "text-zinc-400 hover:text-zinc-100"
+                        active
+                          ? "text-white"
+                          : "text-zinc-400 hover:text-zinc-100"
                       }`}
                     >
                       {sc}%
@@ -882,99 +415,24 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
             className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
           >
             <span>{t("clock.soundLabel")}</span>
-            <IosToggle checked={prefs.soundEnabled} />
+            <PopoverToggleSwitch checked={prefs.soundEnabled} />
           </button>
         </div>
       </div>
     </div>
   );
 
-  const node = (
-    <div
-      ref={popoverRef}
-      role="dialog"
-      aria-label={t("clock.settingsHeader")}
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      style={{
-        left: `${placement.left}px`,
-        top: `${placement.top}px`,
-        width: `${placement.width}px`,
-        maxHeight: `${placement.maxHeight}px`,
-      }}
-      className={`fixed z-50 flex flex-col overflow-hidden rounded-[18px] border bg-[#141416]/96 text-zinc-100 backdrop-blur-xl ${
-        isDragging
-          ? "border-[var(--wdi-accent)]/60 shadow-[0_22px_56px_rgba(0,0,0,0.72)] transition-none"
-          : "border-white/14 shadow-[0_18px_48px_rgba(0,0,0,0.62)]"
-      }`}
+  return (
+    <FloatingWidgetPopover
+      title={t("clock.settingsHeader")}
+      storageKey="wdi_clock_popover_pos_v1"
+      anchorRect={anchorRect}
+      panelRect={panelRect}
+      contentVersion={rule.separateSecondsTile}
+      onClose={onClose}
     >
-      {/* Header trascinabile (doppio clic o ↺ per ripristinare la posizione automatica) */}
-      <div
-        onPointerDown={handleHeaderPointerDown}
-        onDoubleClick={(e) => {
-          if ((e.target as HTMLElement | null)?.closest("button")) return;
-          handleResetPosition();
-        }}
-        title={t("clock.dragPopoverTitle")}
-        className="flex shrink-0 cursor-grab select-none touch-none items-center justify-between gap-2 border-b border-white/8 px-3 py-1.5 active:cursor-grabbing"
-      >
-        <div className="flex min-w-0 items-center gap-1.5">
-          <svg
-            aria-hidden="true"
-            className="h-3 w-3 shrink-0 text-zinc-500"
-            fill="currentColor"
-            viewBox="0 0 16 16"
-          >
-            <circle cx="5.5" cy="4" r="1.15" />
-            <circle cx="10.5" cy="4" r="1.15" />
-            <circle cx="5.5" cy="8" r="1.15" />
-            <circle cx="10.5" cy="8" r="1.15" />
-            <circle cx="5.5" cy="12" r="1.15" />
-            <circle cx="10.5" cy="12" r="1.15" />
-          </svg>
-          <span className="truncate text-[13px] font-bold tracking-tight text-white">
-            {t("clock.settingsHeader")}
-          </span>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {customPos !== null && (
-            <button
-              type="button"
-              onClick={handleResetPosition}
-              aria-label={t("clock.resetPopoverPosTitle")}
-              title={t("clock.resetPopoverPosTitle")}
-              className="flex h-5 w-5 items-center justify-center rounded-full bg-white/8 text-[11px] font-semibold leading-none text-zinc-300 transition hover:bg-white/16 hover:text-white cursor-pointer"
-            >
-              ↺
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t("common.close")}
-            title={t("common.close")}
-            className="flex h-5 w-5 items-center justify-center rounded-full bg-white/8 text-[13px] font-medium leading-none text-zinc-300 transition hover:bg-white/16 hover:text-white cursor-pointer"
-          >
-            ×
-          </button>
-        </div>
-      </div>
-
-      {/* Body */}
-      <div
-        className={`min-h-0 flex-1 overflow-y-auto px-3 py-2 ${
-          placement.wideMode ? "grid grid-cols-2 gap-3" : "space-y-2.5"
-        }`}
-      >
-        {LeftColumn}
-        {RightColumn}
-      </div>
-    </div>
+      {LeftColumn}
+      {RightColumn}
+    </FloatingWidgetPopover>
   );
-
-  if (typeof document === "undefined") {
-    return node;
-  }
-  return createPortal(node, document.body);
 };

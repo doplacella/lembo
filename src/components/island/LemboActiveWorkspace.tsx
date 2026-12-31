@@ -234,9 +234,9 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const [dragHoverBarPanelId, setDragHoverBarPanelId] = useState<string | null>(null);
   const focusEditModeRef = useRef<boolean>(false);
   focusEditModeRef.current = focusEditMode;
-  const [clockSettingsOpen, setClockSettingsOpen] = useState<boolean>(false);
-  const clockSettingsOpenRef = useRef<boolean>(false);
-  clockSettingsOpenRef.current = clockSettingsOpen;
+  const [widgetSettingsOpen, setWidgetSettingsOpen] = useState<boolean>(false);
+  const widgetSettingsOpenRef = useRef<boolean>(false);
+  widgetSettingsOpenRef.current = widgetSettingsOpen;
   const panelLayouts = usePanelLayoutState();
   const [barBehaviorPrefs, setBarBehaviorPrefs] =
     useState<BarBehaviorPreferences>(() =>
@@ -960,7 +960,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   });
 
   const scheduleCloseExpanded = () => {
-    if (isDragActivated() || focusEditModeRef.current || clockSettingsOpenRef.current) return;
+    if (isDragActivated() || focusEditModeRef.current || widgetSettingsOpenRef.current) return;
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
       setHoveredPlugin(null);
@@ -1555,6 +1555,12 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     weatherPrefs,
     weatherIconStyle: appearancePrefs.weatherIconStyle,
     onRefreshWeather: refresh,
+    onUpdateWeatherPrefs,
+    onSelectWeatherCity: (cityName) => {
+      setCity(cityName);
+      onUpdateWeatherPrefs({ ...weatherPrefs, city: cityName });
+    },
+    onOpenWeatherSettings: () => openSettings("weather"),
     battery,
     btDevices,
     sysmon,
@@ -1572,7 +1578,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     <div
       className="relative flex h-screen w-screen items-start justify-center pt-0 m-0"
       onClick={() => {
-        if (focusEditModeRef.current || clockSettingsOpenRef.current) return;
+        if (focusEditModeRef.current || widgetSettingsOpenRef.current) return;
         dragOpenedClipboardRef.current = false;
         suppressHoverUntilRef.current = 0;
         if (hoveredPlugin) setHoveredPlugin(null);
@@ -2230,8 +2236,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onChangeLayoutsState={panelLayouts.updateLayoutsState}
                 onSwitchToPanel={handleSwitchModularPanel}
                 onDragHoverBarPanel={setDragHoverBarPanelId}
-                onClockSettingsOpenChange={(open) => {
-                  setClockSettingsOpen(open);
+                onWidgetSettingsOpenChange={(open) => {
+                  setWidgetSettingsOpen(open);
                   if (open) {
                     clearCloseTimer();
                     setHoveredPlugin(null);
@@ -2595,8 +2601,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onResetFocusLayout: panelLayouts.resetFocusPanelLayout,
                 onSwitchToPanel: handleSwitchModularPanel,
                 onDragHoverBarPanel: setDragHoverBarPanelId,
-                onClockSettingsOpenChange: (open) => {
-                  setClockSettingsOpen(open);
+                onWidgetSettingsOpenChange: (open) => {
+                  setWidgetSettingsOpen(open);
                   if (open) {
                     clearCloseTimer();
                     setHoveredPlugin(null);
