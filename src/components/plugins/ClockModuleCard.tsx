@@ -633,10 +633,21 @@ const FlipTile: React.FC<FlipTileProps> = ({
 };
 
 export const ClockModuleCard: React.FC<{
-  shape: ModuleShape;
+  shape?: ModuleShape;
+  colSpan?: number;
+  rowSpan?: number;
   instanceKey: string;
   editMode?: boolean;
-}> = ({ shape, instanceKey, editMode = false }) => {
+}> = ({ shape: shapeProp, colSpan, rowSpan, instanceKey, editMode = false }) => {
+  const shape: ModuleShape =
+    shapeProp ??
+    (colSpan !== undefined && rowSpan !== undefined
+      ? colSpan <= 1
+        ? "1x1"
+        : rowSpan <= 1
+        ? "2x1"
+        : "2x2"
+      : "1x1");
   const { locale, t } = useI18n();
   const [now, setNow] = useState<Date>(() => new Date());
   const [prefs, setPrefs] = useState<ClockModulePrefs>(() =>

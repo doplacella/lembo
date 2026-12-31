@@ -1,32 +1,33 @@
-export type ModuleShape = "1x1" | "2x1" | "1x2" | "2x2";
-
-export type SlotCellIndex = 0 | 1 | 2 | 3;
-
 export type WidthMode = "dynamic" | "fixed";
 
 export type EmptyPolicy = "collapse" | "keep";
 
+/** Legacy v1 aliases retained for backward-compatible parsing & migration. */
+export type ModuleShape = "1x1" | "2x1" | "1x2" | "2x2";
+export type SlotCellIndex = 0 | 1 | 2 | 3;
+
 export interface PlacedModule {
   id: string;
-  shape: ModuleShape;
-  cell: SlotCellIndex;
-}
-
-export interface PanelPlaceholder {
-  id: string;
-  items: PlacedModule[];
+  /** Persistent instance key for multi-instance modules (e.g. Flip Clock). */
+  instanceKey?: string;
+  col: number;
+  row: number;
+  colSpan: number;
+  rowSpan: number;
 }
 
 export interface PanelLayout {
   id: string;
   title: string;
   icon: string;
-  placeholders: PanelPlaceholder[];
+  cols: number;
+  rows: number;
+  items: PlacedModule[];
   custom?: boolean;
 }
 
 export interface PanelLayoutsState {
-  version: 1;
+  version: 2;
   gapPx: number;
   widthMode: WidthMode;
   emptyPolicy: EmptyPolicy;
@@ -36,8 +37,12 @@ export interface PanelLayoutsState {
 export interface ModuleRegistryEntry {
   id: string;
   label: string;
-  supportedShapes: readonly ModuleShape[];
-  defaultShape: ModuleShape;
+  minColSpan: number;
+  maxColSpan: number;
+  minRowSpan: number;
+  maxRowSpan: number;
+  defaultColSpan: number;
+  defaultRowSpan: number;
   singleton: boolean;
 }
 
@@ -53,15 +58,17 @@ export interface PanelGeometry {
   widthPx: number;
   innerWidthPx: number;
   heightPx: number;
-  placeholderWidthsPx: number[];
-  visiblePlaceholderCount: number;
+  visibleCols: number;
+  visibleRows: number;
+  colTrackIndices: number[];
+  rowTrackIndices: number[];
   clampedToMax: boolean;
 }
 
 export type LayoutMutationReason =
   | "not-found"
-  | "invalid-shape"
-  | "invalid-cell"
+  | "invalid-span"
+  | "invalid-position"
   | "occupied"
   | "no-space"
   | "duplicate"
@@ -69,10 +76,10 @@ export type LayoutMutationReason =
   | "protected"
   | "not-empty";
 
-export interface PlaceholderMutationResult {
+export interface PanelMutationResult {
   ok: boolean;
   reason?: LayoutMutationReason;
-  placeholder: PanelPlaceholder;
+  panel: PanelLayout;
   movedNeighborIds: string[];
 }
 
@@ -81,22 +88,24 @@ export interface StateMutationResult {
   reason?: LayoutMutationReason;
   state: PanelLayoutsState;
   movedNeighborIds?: string[];
+  createdPanelId?: string;
 }
 
 export const PANEL_LAYOUTS_STORAGE_KEY = "wdi_panel_layouts_v1";
-export const PANEL_LAYOUT_VERSION = 1 as const;
-export const MAX_PLACEHOLDERS_PER_PANEL = 3;
+export const PANEL_LAYOUT_VERSION = 2 as const;
+export const MAX_GRID_COLS = 6;
+export const MAX_GRID_ROWS = 5;
+export const MIN_GRID_COLS = 1;
+export const MIN_GRID_ROWS = 1;
 export const MAX_CUSTOM_PANELS = 6;
-export const CELLS_PER_PLACEHOLDER = 4;
 export const CELL_WIDTH_PX = 140;
 export const CELL_HEIGHT_PX = 88;
 export const DEFAULT_MODULE_GAP_PX = 6;
 export const MIN_MODULE_GAP_PX = 4;
 export const MAX_MODULE_GAP_PX = 14;
 export const PANEL_PADDING_X_PX = 28;
-export const PLACEHOLDER_WIDTH_PX = CELL_WIDTH_PX * 2 + DEFAULT_MODULE_GAP_PX;
-export const PLACEHOLDER_HEIGHT_PX = CELL_HEIGHT_PX * 2 + DEFAULT_MODULE_GAP_PX;
 export const CANVAS_MAX_WIDTH_PX = 960;
+export const CANVAS_MAX_HEIGHT_PX = 560;
 export const DEFAULT_MAX_INNER_WIDTH_PX = 920;
 export const MIN_PANEL_WIDTH_PX = PANEL_PADDING_X_PX + CELL_WIDTH_PX;
 export const MAX_PANEL_TITLE_LEN = 24;
@@ -112,110 +121,110 @@ export const CUSTOM_PANEL_ICONS = [
   "sliders",
 ] as const;
 
-export const VALID_MODULE_SHAPES: readonly ModuleShape[] = [
-  "1x1",
-  "2x1",
-  "1x2",
-  "2x2",
-];
-
-export const SHAPE_SLOT_COUNT: Record<ModuleShape, 1 | 2 | 4> = {
-  "1x1": 1,
-  "2x1": 2,
-  "1x2": 2,
-  "2x2": 4,
-};
-
-export const SHAPE_COLUMNS: Record<ModuleShape, 1 | 2> = {
-  "1x1": 1,
-  "2x1": 2,
-  "1x2": 1,
-  "2x2": 2,
-};
-
-export const SHAPE_ROWS: Record<ModuleShape, 1 | 2> = {
-  "1x1": 1,
-  "2x1": 1,
-  "1x2": 2,
-  "2x2": 2,
-};
-
 export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
   {
     id: "notes",
     label: "Note Rapide",
-    supportedShapes: ["2x2", "1x2"],
-    defaultShape: "2x2",
+    minColSpan: 1,
+    maxColSpan: 6,
+    minRowSpan: 2,
+    maxRowSpan: 5,
+    defaultColSpan: 2,
+    defaultRowSpan: 2,
     singleton: true,
   },
   {
     id: "pomodoro",
     label: "Timer Pomodoro",
-    supportedShapes: ["2x2"],
-    defaultShape: "2x2",
+    minColSpan: 2,
+    maxColSpan: 4,
+    minRowSpan: 2,
+    maxRowSpan: 3,
+    defaultColSpan: 2,
+    defaultRowSpan: 2,
     singleton: true,
   },
   {
     id: "clock",
     label: "Orologio",
-    supportedShapes: ["1x1", "2x1", "2x2"],
-    defaultShape: "1x1",
+    minColSpan: 1,
+    maxColSpan: 6,
+    minRowSpan: 1,
+    maxRowSpan: 3,
+    defaultColSpan: 1,
+    defaultRowSpan: 1,
     singleton: false,
   },
   {
     id: "weather",
     label: "Meteo",
-    supportedShapes: ["1x1", "2x1", "2x2"],
-    defaultShape: "1x1",
+    minColSpan: 1,
+    maxColSpan: 4,
+    minRowSpan: 1,
+    maxRowSpan: 3,
+    defaultColSpan: 1,
+    defaultRowSpan: 1,
     singleton: true,
   },
   {
     id: "battery",
     label: "Batteria",
-    supportedShapes: ["1x1", "2x1"],
-    defaultShape: "1x1",
+    minColSpan: 1,
+    maxColSpan: 4,
+    minRowSpan: 1,
+    maxRowSpan: 2,
+    defaultColSpan: 1,
+    defaultRowSpan: 1,
     singleton: true,
   },
   {
     id: "sysmon",
     label: "CPU & RAM",
-    supportedShapes: ["1x1", "2x1", "2x2"],
-    defaultShape: "1x1",
+    minColSpan: 1,
+    maxColSpan: 4,
+    minRowSpan: 1,
+    maxRowSpan: 3,
+    defaultColSpan: 1,
+    defaultRowSpan: 1,
     singleton: true,
   },
   {
     id: "volume",
     label: "Volume",
-    supportedShapes: ["1x1", "2x1", "1x2"],
-    defaultShape: "1x1",
+    minColSpan: 1,
+    maxColSpan: 4,
+    minRowSpan: 1,
+    maxRowSpan: 3,
+    defaultColSpan: 1,
+    defaultRowSpan: 1,
     singleton: true,
   },
   {
     id: "quicktoggles",
     label: "Toggle Rapidi",
-    supportedShapes: ["2x1", "2x2"],
-    defaultShape: "2x1",
+    minColSpan: 2,
+    maxColSpan: 6,
+    minRowSpan: 1,
+    maxRowSpan: 2,
+    defaultColSpan: 2,
+    defaultRowSpan: 1,
     singleton: true,
   },
   {
     id: "colorpicker",
     label: "Color Picker",
-    supportedShapes: ["2x2"],
-    defaultShape: "2x2",
+    minColSpan: 2,
+    maxColSpan: 4,
+    minRowSpan: 3,
+    maxRowSpan: 4,
+    defaultColSpan: 2,
+    defaultRowSpan: 3,
     singleton: true,
   },
 ];
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-export function isModuleShape(raw: unknown): raw is ModuleShape {
-  return raw === "1x1" || raw === "2x1" || raw === "1x2" || raw === "2x2";
-}
-
-export function isSlotCellIndex(raw: unknown): raw is SlotCellIndex {
-  return raw === 0 || raw === 1 || raw === 2 || raw === 3;
 }
 
 export function normalizeWidthMode(raw: unknown): WidthMode {
@@ -233,6 +242,16 @@ export function clampGapPx(raw: unknown): number {
   return Math.max(MIN_MODULE_GAP_PX, Math.min(MAX_MODULE_GAP_PX, Math.round(raw)));
 }
 
+export function clampGridCols(raw: unknown, fallback = 4): number {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return fallback;
+  return Math.max(MIN_GRID_COLS, Math.min(MAX_GRID_COLS, Math.round(raw)));
+}
+
+export function clampGridRows(raw: unknown, fallback = 2): number {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return fallback;
+  return Math.max(MIN_GRID_ROWS, Math.min(MAX_GRID_ROWS, Math.round(raw)));
+}
+
 export function getModuleRegistryEntry(
   moduleId: string,
   registry: readonly ModuleRegistryEntry[] = DEFAULT_MODULE_REGISTRY
@@ -240,163 +259,172 @@ export function getModuleRegistryEntry(
   return registry.find((entry) => entry.id === moduleId) ?? null;
 }
 
-export function isShapeSupportedForModule(
+export function getModuleIdentity(mod: Pick<PlacedModule, "id" | "instanceKey">): string {
+  return mod.instanceKey && mod.instanceKey.trim() ? mod.instanceKey.trim() : mod.id;
+}
+
+export function generateModuleInstanceKey(
+  state: PanelLayoutsState,
+  moduleId: string
+): string {
+  const used = new Set<string>();
+  for (const p of state.panels) {
+    for (const item of p.items) {
+      used.add(getModuleIdentity(item));
+    }
+  }
+  let seq = 1;
+  while (used.has(`${moduleId}-${seq}`)) {
+    seq += 1;
+  }
+  return `${moduleId}-${seq}`;
+}
+
+export function isSpanSupportedForModule(
   moduleId: string,
-  shape: ModuleShape,
+  colSpan: number,
+  rowSpan: number,
   registry: readonly ModuleRegistryEntry[] = DEFAULT_MODULE_REGISTRY
 ): boolean {
   const entry = getModuleRegistryEntry(moduleId, registry);
   if (!entry) return false;
-  return entry.supportedShapes.includes(shape);
+  if (!Number.isInteger(colSpan) || !Number.isInteger(rowSpan)) return false;
+  return (
+    colSpan >= entry.minColSpan &&
+    colSpan <= entry.maxColSpan &&
+    rowSpan >= entry.minRowSpan &&
+    rowSpan <= entry.maxRowSpan
+  );
 }
 
-/**
- * Converte una cella qualsiasi `0..3` nell'ancora canonica per la forma indicata:
- * `0 | 1` (riga superiore), `2 | 3` (riga inferiore).
- */
-export function normalizeAnchorCell(
-  shape: ModuleShape,
-  cell: SlotCellIndex
-): SlotCellIndex {
-  if (shape === "1x1") return cell;
-  if (shape === "2x1") return cell < 2 ? 0 : 2;
-  if (shape === "1x2") return cell % 2 === 0 ? 0 : 1;
-  return 0;
-}
-
-/**
- * Restituisce le celle `0..3` occupate da un modulo con ancora canonica esplicita,
- * oppure `null` se l'ancora non e' valida per quella forma.
- */
-export function getOccupiedCells(
-  shape: ModuleShape,
-  anchorCell: SlotCellIndex
-): SlotCellIndex[] | null {
-  if (shape === "1x1") {
-    return [anchorCell];
-  }
-  if (shape === "2x1") {
-    if (anchorCell === 0) return [0, 1];
-    if (anchorCell === 2) return [2, 3];
-    return null;
-  }
-  if (shape === "1x2") {
-    if (anchorCell === 0) return [0, 2];
-    if (anchorCell === 1) return [1, 3];
-    return null;
-  }
-  if (anchorCell === 0) {
-    return [0, 1, 2, 3];
-  }
-  return null;
-}
-
-export function getCandidateAnchors(shape: ModuleShape): SlotCellIndex[] {
-  if (shape === "1x1") return [0, 1, 2, 3];
-  if (shape === "2x1") return [0, 2];
-  if (shape === "1x2") return [0, 1];
-  return [0];
-}
-
-export function getOccupiedCellSet(
-  placeholder: PanelPlaceholder,
-  ignoreModuleId?: string
-): Set<SlotCellIndex> {
-  const occupied = new Set<SlotCellIndex>();
-  for (const item of placeholder.items) {
-    if (ignoreModuleId !== undefined && item.id === ignoreModuleId) continue;
-    const cells = getOccupiedCells(item.shape, item.cell);
-    if (!cells) continue;
-    for (const c of cells) {
-      occupied.add(c);
-    }
-  }
-  return occupied;
-}
-
-export function canPlaceShapeAt(
-  placeholder: PanelPlaceholder,
-  shape: ModuleShape,
-  anchorCell: SlotCellIndex,
-  ignoreModuleId?: string
+export function rectsOverlap(
+  a: Pick<PlacedModule, "col" | "row" | "colSpan" | "rowSpan">,
+  b: Pick<PlacedModule, "col" | "row" | "colSpan" | "rowSpan">
 ): boolean {
-  const cells = getOccupiedCells(shape, anchorCell);
-  if (!cells) return false;
-  const occupied = getOccupiedCellSet(placeholder, ignoreModuleId);
-  return cells.every((c) => !occupied.has(c));
+  return (
+    a.col < b.col + b.colSpan &&
+    a.col + a.colSpan > b.col &&
+    a.row < b.row + b.rowSpan &&
+    a.row + a.rowSpan > b.row
+  );
 }
 
-export function findFirstFreeAnchor(
-  placeholder: PanelPlaceholder,
-  shape: ModuleShape,
-  ignoreModuleId?: string
-): SlotCellIndex | null {
-  for (const candidate of getCandidateAnchors(shape)) {
-    if (canPlaceShapeAt(placeholder, shape, candidate, ignoreModuleId)) {
-      return candidate;
+export function isRectInsideGrid(
+  panel: Pick<PanelLayout, "cols" | "rows">,
+  col: number,
+  row: number,
+  colSpan: number,
+  rowSpan: number
+): boolean {
+  return (
+    Number.isInteger(col) &&
+    Number.isInteger(row) &&
+    Number.isInteger(colSpan) &&
+    Number.isInteger(rowSpan) &&
+    col >= 0 &&
+    row >= 0 &&
+    colSpan >= 1 &&
+    rowSpan >= 1 &&
+    col + colSpan <= panel.cols &&
+    row + rowSpan <= panel.rows
+  );
+}
+
+export function canPlaceRectAt(
+  panel: PanelLayout,
+  col: number,
+  row: number,
+  colSpan: number,
+  rowSpan: number,
+  ignoreKey?: string
+): boolean {
+  if (!isRectInsideGrid(panel, col, row, colSpan, rowSpan)) return false;
+  const candidate = { col, row, colSpan, rowSpan };
+  for (const item of panel.items) {
+    if (ignoreKey !== undefined && getModuleIdentity(item) === ignoreKey) continue;
+    if (rectsOverlap(candidate, item)) return false;
+  }
+  return true;
+}
+
+export function findFirstFreeRect(
+  panel: PanelLayout,
+  colSpan: number,
+  rowSpan: number,
+  ignoreKey?: string
+): { col: number; row: number } | null {
+  for (let row = 0; row <= panel.rows - rowSpan; row++) {
+    for (let col = 0; col <= panel.cols - colSpan; col++) {
+      if (canPlaceRectAt(panel, col, row, colSpan, rowSpan, ignoreKey)) {
+        return { col, row };
+      }
     }
   }
   return null;
 }
 
-export function findClosestValidAnchor(
-  placeholder: PanelPlaceholder,
-  shape: ModuleShape,
-  preferredCell: SlotCellIndex,
-  ignoreModuleId?: string
-): SlotCellIndex | null {
-  const canonical = normalizeAnchorCell(shape, preferredCell);
-  if (canPlaceShapeAt(placeholder, shape, canonical, ignoreModuleId)) {
-    return canonical;
-  }
-  const prefRow = Math.floor(preferredCell / 2);
-  const prefCol = preferredCell % 2;
-  const candidates = getCandidateAnchors(shape)
-    .filter((c) => canPlaceShapeAt(placeholder, shape, c, ignoreModuleId))
-    .sort((a, b) => {
-      const da = Math.abs(Math.floor(a / 2) - prefRow) + Math.abs((a % 2) - prefCol);
-      const db = Math.abs(Math.floor(b / 2) - prefRow) + Math.abs((b % 2) - prefCol);
-      return da - db || a - b;
-    });
-  return candidates.length > 0 ? candidates[0] : null;
-}
+export function findClosestValidRect(
+  panel: PanelLayout,
+  colSpan: number,
+  rowSpan: number,
+  preferredCol: number,
+  preferredRow: number,
+  ignoreKey?: string
+): { col: number; row: number } | null {
+  const maxCol = panel.cols - colSpan;
+  const maxRow = panel.rows - rowSpan;
+  if (maxCol < 0 || maxRow < 0) return null;
 
-export function getPlaceholderUsedColumns(placeholder: PanelPlaceholder): 0 | 1 | 2 {
-  if (placeholder.items.length === 0) return 0;
-  let usesLeft = false;
-  let usesRight = false;
-  for (const item of placeholder.items) {
-    const cells = getOccupiedCells(item.shape, item.cell);
-    if (!cells) continue;
-    for (const c of cells) {
-      if (c % 2 === 0) usesLeft = true;
-      else usesRight = true;
+  const clampedCol = Math.max(0, Math.min(maxCol, Math.round(preferredCol)));
+  const clampedRow = Math.max(0, Math.min(maxRow, Math.round(preferredRow)));
+  if (canPlaceRectAt(panel, clampedCol, clampedRow, colSpan, rowSpan, ignoreKey)) {
+    return { col: clampedCol, row: clampedRow };
+  }
+
+  let best: { col: number; row: number } | null = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (let row = 0; row <= maxRow; row++) {
+    for (let col = 0; col <= maxCol; col++) {
+      if (!canPlaceRectAt(panel, col, row, colSpan, rowSpan, ignoreKey)) continue;
+      const dist = Math.abs(col - preferredCol) + Math.abs(row - preferredRow);
+      if (
+        dist < bestDist ||
+        (dist === bestDist && best && (row < best.row || (row === best.row && col < best.col)))
+      ) {
+        bestDist = dist;
+        best = { col, row };
+      }
     }
   }
-  if (usesLeft && usesRight) return 2;
-  if (usesLeft || usesRight) return 1;
-  return 0;
+  return best;
 }
 
-export function computePlaceholderWidthPx(
-  placeholder: PanelPlaceholder,
-  options: Pick<PanelGeometryOptions, "gapPx" | "widthMode" | "emptyPolicy" | "editMode"> = {}
-): number {
-  const gapPx = clampGapPx(options.gapPx);
-  const widthMode = normalizeWidthMode(options.widthMode);
-  const emptyPolicy = normalizeEmptyPolicy(options.emptyPolicy);
-  const editMode = Boolean(options.editMode);
-  const fullWidth = CELL_WIDTH_PX * 2 + gapPx;
-
-  if (editMode) return fullWidth;
-  const usedCols = getPlaceholderUsedColumns(placeholder);
-  if (usedCols === 0) {
-    return emptyPolicy === "keep" ? fullWidth : 0;
+export function getOccupiedBounds(panel: PanelLayout): {
+  colIndices: number[];
+  rowIndices: number[];
+  maxColEnd: number;
+  maxRowEnd: number;
+} {
+  const colSet = new Set<number>();
+  const rowSet = new Set<number>();
+  let maxColEnd = 0;
+  let maxRowEnd = 0;
+  for (const item of panel.items) {
+    for (let c = item.col; c < item.col + item.colSpan; c++) {
+      colSet.add(c);
+    }
+    for (let r = item.row; r < item.row + item.rowSpan; r++) {
+      rowSet.add(r);
+    }
+    if (item.col + item.colSpan > maxColEnd) maxColEnd = item.col + item.colSpan;
+    if (item.row + item.rowSpan > maxRowEnd) maxRowEnd = item.row + item.rowSpan;
   }
-  if (widthMode === "fixed" || usedCols === 2) {
-    return fullWidth;
-  }
-  return CELL_WIDTH_PX;
+  return {
+    colIndices: Array.from(colSet).sort((a, b) => a - b),
+    rowIndices: Array.from(rowSet).sort((a, b) => a - b),
+    maxColEnd,
+    maxRowEnd,
+  };
 }
 
 export function computePanelGeometry(
@@ -414,43 +442,56 @@ export function computePanelGeometry(
       ? Math.floor(options.maxInnerWidth)
       : DEFAULT_MAX_INNER_WIDTH_PX;
 
-  const placeholderWidthsPx = panel.placeholders.map((ph) =>
-    computePlaceholderWidthPx(ph, { gapPx, widthMode, emptyPolicy, editMode })
-  );
-  const visibleWidths = placeholderWidthsPx.filter((w) => w > 0);
-  const visiblePlaceholderCount = visibleWidths.length;
+  const fullCols = Array.from({ length: panel.cols }, (_, i) => i);
+  const fullRows = Array.from({ length: panel.rows }, (_, i) => i);
+
+  let colTrackIndices = fullCols;
+  let rowTrackIndices = fullRows;
+
+  if (!editMode) {
+    const bounds = getOccupiedBounds(panel);
+    if (emptyPolicy === "collapse") {
+      if (widthMode === "dynamic") {
+        colTrackIndices = bounds.colIndices;
+      } else {
+        colTrackIndices = fullCols;
+      }
+      rowTrackIndices = bounds.rowIndices.length > 0 ? bounds.rowIndices : [0];
+    } else if (widthMode === "dynamic" && bounds.maxColEnd > 0) {
+      // In "Mantieni" preserviamo tutte le colonne del pannello così gli slot vuoti restano visibili
+      colTrackIndices = fullCols;
+      rowTrackIndices = fullRows;
+    }
+  }
+
+  const visibleCols = colTrackIndices.length;
+  const visibleRows = Math.max(1, rowTrackIndices.length);
 
   const contentWidth =
-    visiblePlaceholderCount === 0
+    visibleCols === 0
       ? CELL_WIDTH_PX
-      : visibleWidths.reduce((sum, w) => sum + w, 0) +
-        gapPx * (visiblePlaceholderCount - 1);
+      : visibleCols * CELL_WIDTH_PX + gapPx * (visibleCols - 1);
   const innerWidthPx = Math.max(MIN_PANEL_WIDTH_PX, PANEL_PADDING_X_PX + contentWidth);
   const clampedToMax = innerWidthPx > maxInnerWidth;
   const widthPx = clampedToMax ? maxInnerWidth : innerWidthPx;
-  const heightPx = CELL_HEIGHT_PX * 2 + gapPx;
+  const heightPx = visibleRows * CELL_HEIGHT_PX + gapPx * (visibleRows - 1);
 
   return {
     widthPx,
     innerWidthPx,
     heightPx,
-    placeholderWidthsPx,
-    visiblePlaceholderCount,
+    visibleCols,
+    visibleRows,
+    colTrackIndices,
+    rowTrackIndices,
     clampedToMax,
-  };
-}
-
-function clonePlaceholder(ph: PanelPlaceholder): PanelPlaceholder {
-  return {
-    id: ph.id,
-    items: ph.items.map((item) => ({ ...item })),
   };
 }
 
 function clonePanel(panel: PanelLayout): PanelLayout {
   return {
     ...panel,
-    placeholders: panel.placeholders.map(clonePlaceholder),
+    items: panel.items.map((item) => ({ ...item })),
   };
 }
 
@@ -475,319 +516,284 @@ export function createDefaultPanelLayoutsState(): PanelLayoutsState {
         id: "focus",
         title: "Focus",
         icon: "layers",
-        placeholders: [
-          {
-            id: "focus-ph-1",
-            items: [{ id: "notes", shape: "2x2", cell: 0 }],
-          },
-          {
-            id: "focus-ph-2",
-            items: [{ id: "pomodoro", shape: "2x2", cell: 0 }],
-          },
-        ],
-      },
-      {
-        id: "today",
-        title: "Oggi",
-        icon: "clock",
-        placeholders: [
-          {
-            id: "today-ph-1",
-            items: [
-              { id: "clock", shape: "1x1", cell: 0 },
-              { id: "weather", shape: "1x1", cell: 1 },
-              { id: "battery", shape: "1x1", cell: 2 },
-            ],
-          },
+        cols: 4,
+        rows: 2,
+        items: [
+          { id: "notes", col: 0, row: 0, colSpan: 2, rowSpan: 2 },
+          { id: "pomodoro", col: 2, row: 0, colSpan: 2, rowSpan: 2 },
         ],
       },
     ],
   };
 }
 
+export function createPresetTodayPanel(state: PanelLayoutsState): StateMutationResult {
+  return createCustomPanel(state, {
+    title: "Oggi",
+    icon: "clock",
+    cols: 4,
+    rows: 2,
+    seedItems: [
+      { id: "clock", instanceKey: generateModuleInstanceKey(state, "clock"), col: 0, row: 0, colSpan: 2, rowSpan: 1 },
+      { id: "weather", col: 2, row: 0, colSpan: 1, rowSpan: 1 },
+      { id: "battery", col: 3, row: 0, colSpan: 1, rowSpan: 1 },
+      { id: "quicktoggles", col: 0, row: 1, colSpan: 2, rowSpan: 1 },
+      { id: "sysmon", col: 2, row: 1, colSpan: 1, rowSpan: 1 },
+      { id: "volume", col: 3, row: 1, colSpan: 1, rowSpan: 1 },
+    ],
+  });
+}
+
 export function findModuleLocation(
   state: PanelLayoutsState,
-  moduleId: string
-): { panelIndex: number; placeholderIndex: number; itemIndex: number } | null {
+  moduleIdOrKey: string
+): { panelIndex: number; itemIndex: number; panelId: string; item: PlacedModule } | null {
   for (let p = 0; p < state.panels.length; p++) {
     const panel = state.panels[p];
-    for (let ph = 0; ph < panel.placeholders.length; ph++) {
-      const idx = panel.placeholders[ph].items.findIndex((m) => m.id === moduleId);
-      if (idx !== -1) {
-        return { panelIndex: p, placeholderIndex: ph, itemIndex: idx };
-      }
+    const idx = panel.items.findIndex(
+      (m) => getModuleIdentity(m) === moduleIdOrKey || m.id === moduleIdOrKey
+    );
+    if (idx !== -1) {
+      return {
+        panelIndex: p,
+        itemIndex: idx,
+        panelId: panel.id,
+        item: panel.items[idx],
+      };
     }
   }
   return null;
 }
 
-export function placeModuleInPlaceholder(
-  placeholder: PanelPlaceholder,
+export function getPlacedSingletonIds(state: PanelLayoutsState): Set<string> {
+  const placed = new Set<string>();
+  for (const panel of state.panels) {
+    for (const item of panel.items) {
+      const entry = getModuleRegistryEntry(item.id);
+      if (!entry || entry.singleton) {
+        placed.add(item.id);
+      }
+    }
+  }
+  return placed;
+}
+
+export function placeModuleInPanel(
+  panel: PanelLayout,
   mod: PlacedModule,
   registry?: readonly ModuleRegistryEntry[]
-): PlaceholderMutationResult {
-  if (!isModuleShape(mod.shape)) {
-    return { ok: false, reason: "invalid-shape", placeholder, movedNeighborIds: [] };
+): PanelMutationResult {
+  if (!isRectInsideGrid(panel, mod.col, mod.row, mod.colSpan, mod.rowSpan)) {
+    return { ok: false, reason: "invalid-position", panel, movedNeighborIds: [] };
   }
-  if (registry && !isShapeSupportedForModule(mod.id, mod.shape, registry)) {
-    return { ok: false, reason: "invalid-shape", placeholder, movedNeighborIds: [] };
+  if (registry && !isSpanSupportedForModule(mod.id, mod.colSpan, mod.rowSpan, registry)) {
+    return { ok: false, reason: "invalid-span", panel, movedNeighborIds: [] };
   }
-  if (!isSlotCellIndex(mod.cell)) {
-    return { ok: false, reason: "invalid-cell", placeholder, movedNeighborIds: [] };
+  const key = getModuleIdentity(mod);
+  if (panel.items.some((item) => getModuleIdentity(item) === key)) {
+    return { ok: false, reason: "duplicate", panel, movedNeighborIds: [] };
   }
-  const canonical = normalizeAnchorCell(mod.shape, mod.cell);
-  if (placeholder.items.some((item) => item.id === mod.id)) {
-    return { ok: false, reason: "duplicate", placeholder, movedNeighborIds: [] };
-  }
-  if (!canPlaceShapeAt(placeholder, mod.shape, canonical)) {
-    return { ok: false, reason: "occupied", placeholder, movedNeighborIds: [] };
+  if (!canPlaceRectAt(panel, mod.col, mod.row, mod.colSpan, mod.rowSpan)) {
+    return { ok: false, reason: "occupied", panel, movedNeighborIds: [] };
   }
   return {
     ok: true,
-    placeholder: {
-      id: placeholder.id,
-      items: [
-        ...placeholder.items.map((i) => ({ ...i })),
-        { id: mod.id, shape: mod.shape, cell: canonical },
-      ],
+    panel: {
+      ...clonePanel(panel),
+      items: [...panel.items.map((i) => ({ ...i })), { ...mod }],
     },
     movedNeighborIds: [],
   };
 }
 
 function backtrackRelocate(
+  panel: Pick<PanelLayout, "cols" | "rows">,
   queue: PlacedModule[],
   idx: number,
-  used: Set<SlotCellIndex>,
-  placed: PlacedModule[]
+  fixedList: PlacedModule[]
 ): PlacedModule[] | null {
-  if (idx >= queue.length) return placed;
+  if (idx >= queue.length) return [];
   const item = queue[idx];
-  for (const candidate of getCandidateAnchors(item.shape)) {
-    const cells = getOccupiedCells(item.shape, candidate);
-    if (!cells || cells.some((c) => used.has(c))) continue;
-    for (const c of cells) used.add(c);
-    placed.push({ id: item.id, shape: item.shape, cell: candidate });
-    const res = backtrackRelocate(queue, idx + 1, used, placed);
-    if (res) return res;
-    placed.pop();
-    for (const c of cells) used.delete(c);
+  for (let row = 0; row <= panel.rows - item.rowSpan; row++) {
+    for (let col = 0; col <= panel.cols - item.colSpan; col++) {
+      const cand: PlacedModule = { ...item, col, row };
+      if (fixedList.some((other) => rectsOverlap(cand, other))) continue;
+      fixedList.push(cand);
+      const rest = backtrackRelocate(panel, queue, idx + 1, fixedList);
+      if (rest !== null) {
+        return [cand, ...rest];
+      }
+      fixedList.pop();
+    }
   }
   return null;
 }
 
 /**
- * Ridimensiona un modulo dentro lo stesso placeholder cercando di mantenere la sua ancora
- * canonica e spostando in automatico gli eventuali vicini che collidono.
- * Se non esiste una configurazione valida senza rimozioni, lascia tutto invariato (`no-space`).
+ * Ridimensiona un modulo su griglia libera `(col, row, colSpan, rowSpan)` spostando
+ * automaticamente gli eventuali vicini in collisione dentro i limiti `cols x rows`.
+ * Se non esiste soluzione valida senza rimozioni, restituisce `no-space` lasciando tutto intatto.
  */
 export function resizeModuleWithRelocation(
-  placeholder: PanelPlaceholder,
-  moduleId: string,
-  nextShape: ModuleShape,
+  panel: PanelLayout,
+  moduleKey: string,
+  nextColSpan: number,
+  nextRowSpan: number,
   registry?: readonly ModuleRegistryEntry[]
-): PlaceholderMutationResult {
-  if (!isModuleShape(nextShape)) {
-    return { ok: false, reason: "invalid-shape", placeholder, movedNeighborIds: [] };
-  }
-  const targetIdx = placeholder.items.findIndex((i) => i.id === moduleId);
+): PanelMutationResult {
+  const targetIdx = panel.items.findIndex((i) => getModuleIdentity(i) === moduleKey);
   if (targetIdx === -1) {
-    return { ok: false, reason: "not-found", placeholder, movedNeighborIds: [] };
+    return { ok: false, reason: "not-found", panel, movedNeighborIds: [] };
   }
-  if (registry && !isShapeSupportedForModule(moduleId, nextShape, registry)) {
-    return { ok: false, reason: "invalid-shape", placeholder, movedNeighborIds: [] };
+  const current = panel.items[targetIdx];
+  if (registry && !isSpanSupportedForModule(current.id, nextColSpan, nextRowSpan, registry)) {
+    return { ok: false, reason: "invalid-span", panel, movedNeighborIds: [] };
+  }
+  if (nextColSpan > panel.cols || nextRowSpan > panel.rows) {
+    return { ok: false, reason: "no-space", panel, movedNeighborIds: [] };
+  }
+  if (current.colSpan === nextColSpan && current.rowSpan === nextRowSpan) {
+    return { ok: true, panel: clonePanel(panel), movedNeighborIds: [] };
   }
 
-  const current = placeholder.items[targetIdx];
-  if (current.shape === nextShape) {
-    return { ok: true, placeholder: clonePlaceholder(placeholder), movedNeighborIds: [] };
+  const maxAnchorCol = panel.cols - nextColSpan;
+  const maxAnchorRow = panel.rows - nextRowSpan;
+  const anchors: { col: number; row: number; dist: number }[] = [];
+  for (let r = 0; r <= maxAnchorRow; r++) {
+    for (let c = 0; c <= maxAnchorCol; c++) {
+      anchors.push({
+        col: c,
+        row: r,
+        dist: Math.abs(c - current.col) + Math.abs(r - current.row),
+      });
+    }
   }
+  anchors.sort((a, b) => a.dist - b.dist || a.row - b.row || a.col - b.col);
 
-  const preferredAnchor = normalizeAnchorCell(nextShape, current.cell);
-  const candidateAnchors = [
-    preferredAnchor,
-    ...getCandidateAnchors(nextShape).filter((a) => a !== preferredAnchor),
-  ];
-  const others = placeholder.items.filter((i) => i.id !== moduleId);
+  const others = panel.items.filter((_, idx) => idx !== targetIdx);
 
-  for (const anchor of candidateAnchors) {
-    const newCells = getOccupiedCells(nextShape, anchor);
-    if (!newCells) continue;
-    const newCellSet = new Set<SlotCellIndex>(newCells);
-
-    // Mantieni fermi i vicini che non collidono e sposta solo quelli che si sovrappongono
-    const fixed: PlacedModule[] = [];
+  for (const anchor of anchors) {
+    const resized: PlacedModule = {
+      ...current,
+      col: anchor.col,
+      row: anchor.row,
+      colSpan: nextColSpan,
+      rowSpan: nextRowSpan,
+    };
+    const fixed: PlacedModule[] = [resized];
     const colliding: PlacedModule[] = [];
-    const used = new Set<SlotCellIndex>(newCells);
 
     for (const other of others) {
-      const otherCells = getOccupiedCells(other.shape, other.cell);
-      if (!otherCells) {
-        colliding.push(other);
-        continue;
-      }
-      const overlaps = otherCells.some((c) => newCellSet.has(c));
-      if (overlaps) {
+      if (rectsOverlap(resized, other)) {
         colliding.push(other);
       } else {
         fixed.push({ ...other });
-        for (const c of otherCells) used.add(c);
       }
     }
 
     if (colliding.length === 0) {
-      const nextItems = placeholder.items.map((item) =>
-        item.id === moduleId ? { id: moduleId, shape: nextShape, cell: anchor } : { ...item }
+      const nextItems = panel.items.map((item, idx) =>
+        idx === targetIdx ? resized : { ...item }
       );
       return {
         ok: true,
-        placeholder: { id: placeholder.id, items: nextItems },
+        panel: { ...clonePanel(panel), items: nextItems },
         movedNeighborIds: [],
       };
     }
 
     const sortedColliding = colliding
       .slice()
-      .sort((a, b) => SHAPE_SLOT_COUNT[b.shape] - SHAPE_SLOT_COUNT[a.shape]);
-    const relocated = backtrackRelocate(sortedColliding, 0, used, []);
-    if (relocated) {
-      const nextById = new Map<string, PlacedModule>();
-      nextById.set(moduleId, { id: moduleId, shape: nextShape, cell: anchor });
-      for (const f of fixed) nextById.set(f.id, f);
-      for (const r of relocated) nextById.set(r.id, r);
-      const nextItems = placeholder.items.map((orig) => nextById.get(orig.id) ?? orig);
+      .sort((a, b) => b.colSpan * b.rowSpan - a.colSpan * a.rowSpan);
+    const relocated = backtrackRelocate(panel, sortedColliding, 0, [...fixed]);
+    if (relocated !== null) {
+      const byKey = new Map<string, PlacedModule>();
+      byKey.set(getModuleIdentity(resized), resized);
+      for (const f of fixed.slice(1)) byKey.set(getModuleIdentity(f), f);
+      for (const r of relocated) byKey.set(getModuleIdentity(r), r);
+      const nextItems = panel.items.map(
+        (orig) => byKey.get(getModuleIdentity(orig)) ?? { ...orig }
+      );
       return {
         ok: true,
-        placeholder: { id: placeholder.id, items: nextItems },
-        movedNeighborIds: relocated.map((r) => r.id),
+        panel: { ...clonePanel(panel), items: nextItems },
+        movedNeighborIds: relocated.map((r) => getModuleIdentity(r)),
       };
     }
   }
 
-  return { ok: false, reason: "no-space", placeholder, movedNeighborIds: [] };
+  return { ok: false, reason: "no-space", panel, movedNeighborIds: [] };
 }
 
-/**
- * Rimuove un modulo mantenendo intatto il placeholder (anche se resta vuoto).
- */
-export function removeModuleFromPanel(
+export function resizePanelGrid(
   state: PanelLayoutsState,
   panelId: string,
-  placeholderId: string,
-  moduleId: string
+  nextCols: number,
+  nextRows: number
 ): StateMutationResult {
   const next = clonePanelLayoutsState(state);
   const panel = next.panels.find((p) => p.id === panelId);
-  const ph = panel?.placeholders.find((x) => x.id === placeholderId);
-  if (!panel || !ph) {
+  if (!panel) {
     return { ok: false, reason: "not-found", state };
   }
-  const idx = ph.items.findIndex((i) => i.id === moduleId);
-  if (idx === -1) {
-    return { ok: false, reason: "not-found", state };
+  const safeCols = clampGridCols(nextCols, panel.cols);
+  const safeRows = clampGridRows(nextRows, panel.rows);
+
+  for (const item of panel.items) {
+    if (item.col + item.colSpan > safeCols || item.row + item.rowSpan > safeRows) {
+      return { ok: false, reason: "occupied", state };
+    }
   }
-  ph.items.splice(idx, 1);
+  panel.cols = safeCols;
+  panel.rows = safeRows;
   return { ok: true, state: next };
 }
 
-/**
- * Sposta un modulo (nello stesso placeholder, tra placeholder o tra pannelli diversi).
- * Se la cella di destinazione e' occupata, lascia intatto lo stato originario (`occupied`).
- */
+export function removeModuleFromPanel(
+  state: PanelLayoutsState,
+  panelId: string,
+  moduleKey: string
+): StateMutationResult {
+  const next = clonePanelLayoutsState(state);
+  const panel = next.panels.find((p) => p.id === panelId);
+  if (!panel) {
+    return { ok: false, reason: "not-found", state };
+  }
+  const idx = panel.items.findIndex((i) => getModuleIdentity(i) === moduleKey);
+  if (idx === -1) {
+    return { ok: false, reason: "not-found", state };
+  }
+  panel.items.splice(idx, 1);
+  return { ok: true, state: next };
+}
+
 export function moveModuleAcrossPanels(
   state: PanelLayoutsState,
   fromPanelId: string,
-  fromPlaceholderId: string,
-  moduleId: string,
+  moduleKey: string,
   toPanelId: string,
-  toPlaceholderId: string,
-  targetCell: SlotCellIndex
+  targetCol: number,
+  targetRow: number
 ): StateMutationResult {
-  if (!isSlotCellIndex(targetCell)) {
-    return { ok: false, reason: "invalid-cell", state };
-  }
   const next = clonePanelLayoutsState(state);
   const srcPanel = next.panels.find((p) => p.id === fromPanelId);
-  const srcPh = srcPanel?.placeholders.find((x) => x.id === fromPlaceholderId);
   const dstPanel = next.panels.find((p) => p.id === toPanelId);
-  const dstPh = dstPanel?.placeholders.find((x) => x.id === toPlaceholderId);
-  if (!srcPanel || !srcPh || !dstPanel || !dstPh) {
+  if (!srcPanel || !dstPanel) {
     return { ok: false, reason: "not-found", state };
   }
-
-  const srcIdx = srcPh.items.findIndex((i) => i.id === moduleId);
+  const srcIdx = srcPanel.items.findIndex((i) => getModuleIdentity(i) === moduleKey);
   if (srcIdx === -1) {
     return { ok: false, reason: "not-found", state };
   }
 
-  const moving = srcPh.items[srcIdx];
-  const canonical = normalizeAnchorCell(moving.shape, targetCell);
-  const samePlaceholder = fromPanelId === toPanelId && fromPlaceholderId === toPlaceholderId;
-
-  if (!canPlaceShapeAt(dstPh, moving.shape, canonical, samePlaceholder ? moduleId : undefined)) {
+  const moving = srcPanel.items[srcIdx];
+  const samePanel = fromPanelId === toPanelId;
+  if (!canPlaceRectAt(dstPanel, targetCol, targetRow, moving.colSpan, moving.rowSpan, samePanel ? moduleKey : undefined)) {
     return { ok: false, reason: "occupied", state };
   }
-  if (!samePlaceholder && dstPh.items.some((i) => i.id === moduleId)) {
-    return { ok: false, reason: "duplicate", state };
-  }
 
-  srcPh.items.splice(srcIdx, 1);
-  dstPh.items.push({ id: moving.id, shape: moving.shape, cell: canonical });
-  return { ok: true, state: next };
-}
-
-export function addPlaceholderToPanel(
-  state: PanelLayoutsState,
-  panelId: string,
-  placeholderId?: string
-): StateMutationResult {
-  const next = clonePanelLayoutsState(state);
-  const panel = next.panels.find((p) => p.id === panelId);
-  if (!panel) {
-    return { ok: false, reason: "not-found", state };
-  }
-  if (panel.placeholders.length >= MAX_PLACEHOLDERS_PER_PANEL) {
-    return { ok: false, reason: "limit-reached", state };
-  }
-
-  const existingIds = new Set(
-    next.panels.flatMap((p) => p.placeholders.map((ph) => ph.id))
-  );
-  let newId = placeholderId?.trim() || "";
-  if (!newId || existingIds.has(newId)) {
-    let seq = panel.placeholders.length + 1;
-    do {
-      newId = `${panel.id}-ph-${seq}`;
-      seq += 1;
-    } while (existingIds.has(newId));
-  }
-
-  panel.placeholders.push({ id: newId, items: [] });
-  return { ok: true, state: next };
-}
-
-export function removePlaceholderFromPanel(
-  state: PanelLayoutsState,
-  panelId: string,
-  placeholderId: string,
-  options: { allowNonEmpty?: boolean } = {}
-): StateMutationResult {
-  const next = clonePanelLayoutsState(state);
-  const panel = next.panels.find((p) => p.id === panelId);
-  if (!panel) {
-    return { ok: false, reason: "not-found", state };
-  }
-  const idx = panel.placeholders.findIndex((ph) => ph.id === placeholderId);
-  if (idx === -1) {
-    return { ok: false, reason: "not-found", state };
-  }
-  if (panel.placeholders.length <= 1) {
-    return { ok: false, reason: "protected", state };
-  }
-  if (!options.allowNonEmpty && panel.placeholders[idx].items.length > 0) {
-    return { ok: false, reason: "not-empty", state };
-  }
-  panel.placeholders.splice(idx, 1);
+  srcPanel.items.splice(srcIdx, 1);
+  dstPanel.items.push({ ...moving, col: targetCol, row: targetRow });
   return { ok: true, state: next };
 }
 
@@ -799,7 +805,10 @@ function sanitizePanelTitle(raw: unknown, fallback = "Pannello"): string {
 }
 
 function sanitizePanelIcon(raw: unknown): string {
-  if (typeof raw === "string" && (CUSTOM_PANEL_ICONS as readonly string[]).includes(raw)) {
+  if (
+    typeof raw === "string" &&
+    (CUSTOM_PANEL_ICONS as readonly string[]).includes(raw)
+  ) {
     return raw;
   }
   return "grid";
@@ -807,7 +816,14 @@ function sanitizePanelIcon(raw: unknown): string {
 
 export function createCustomPanel(
   state: PanelLayoutsState,
-  input: { title?: string; icon?: string; id?: string } = {}
+  input: {
+    title?: string;
+    icon?: string;
+    id?: string;
+    cols?: number;
+    rows?: number;
+    seedItems?: PlacedModule[];
+  } = {}
 ): StateMutationResult {
   const customCount = state.panels.filter((p) => p.custom).length;
   if (customCount >= MAX_CUSTOM_PANELS) {
@@ -825,16 +841,36 @@ export function createCustomPanel(
     } while (existingPanelIds.has(newId));
   }
 
+  const cols = clampGridCols(input.cols, 2);
+  const rows = clampGridRows(input.rows, 2);
   const title = sanitizePanelTitle(input.title, `Pannello ${customCount + 1}`);
   const icon = sanitizePanelIcon(input.icon);
+  const placedSingletons = getPlacedSingletonIds(next);
+
+  const validItems: PlacedModule[] = [];
+  if (Array.isArray(input.seedItems)) {
+    const tempPanel: PanelLayout = { id: newId, title, icon, cols, rows, items: validItems, custom: true };
+    for (const seed of input.seedItems) {
+      const reg = getModuleRegistryEntry(seed.id);
+      if (!reg) continue;
+      if (reg.singleton && placedSingletons.has(seed.id)) continue;
+      if (!isSpanSupportedForModule(seed.id, seed.colSpan, seed.rowSpan)) continue;
+      if (!canPlaceRectAt(tempPanel, seed.col, seed.row, seed.colSpan, seed.rowSpan)) continue;
+      validItems.push({ ...seed });
+      if (reg.singleton) placedSingletons.add(seed.id);
+    }
+  }
+
   next.panels.push({
     id: newId,
     title,
     icon,
+    cols,
+    rows,
     custom: true,
-    placeholders: [{ id: `${newId}-ph-1`, items: [] }],
+    items: validItems,
   });
-  return { ok: true, state: next };
+  return { ok: true, state: next, createdPanelId: newId };
 }
 
 export function deleteCustomPanel(
@@ -851,8 +887,7 @@ export function deleteCustomPanel(
   if (!panel.custom) {
     return { ok: false, reason: "protected", state };
   }
-  const hasItems = panel.placeholders.some((ph) => ph.items.length > 0);
-  if (!options.allowNonEmpty && hasItems) {
+  if (!options.allowNonEmpty && panel.items.length > 0) {
     return { ok: false, reason: "not-empty", state };
   }
   next.panels.splice(idx, 1);
@@ -877,12 +912,75 @@ export function renamePanel(
   return { ok: true, state: next };
 }
 
+function shapeToSpan(shape: unknown): { colSpan: number; rowSpan: number } | null {
+  if (shape === "1x1") return { colSpan: 1, rowSpan: 1 };
+  if (shape === "2x1") return { colSpan: 2, rowSpan: 1 };
+  if (shape === "1x2") return { colSpan: 1, rowSpan: 2 };
+  if (shape === "2x2") return { colSpan: 2, rowSpan: 2 };
+  return null;
+}
+
 /**
- * Convalida e normalizza un payload deserializzato da `wdi_panel_layouts_v1`:
- * - ignora payload non validi o versioni diverse ripristinando `fallback`;
- * - elimina ID duplicati, forme non supportate, celle fuori `0..3` e collisioni;
- * - rispetta `singleton` del registro moduli (max 1 istanza globale);
- * - limita i placeholder per pannello a `MAX_PLACEHOLDERS_PER_PANEL`.
+ * Migra un payload v1 (placeholder 2x2) nel nuovo modello v2 a griglia libera.
+ */
+function migrateV1Panel(
+  rawPanel: Record<string, unknown>,
+  placedSingletons: Set<string>,
+  registry: readonly ModuleRegistryEntry[]
+): PanelLayout | null {
+  if (typeof rawPanel.id !== "string" || !rawPanel.id.trim()) return null;
+  const panelId = rawPanel.id.trim().slice(0, 48);
+  const title = sanitizePanelTitle(rawPanel.title, panelId);
+  const icon = sanitizePanelIcon(rawPanel.icon);
+  const custom = rawPanel.custom === true;
+
+  const rawPhs = Array.isArray(rawPanel.placeholders)
+    ? rawPanel.placeholders.slice(0, 3)
+    : [];
+  const cols = clampGridCols(Math.max(2, rawPhs.length * 2), 4);
+  const rows = 2;
+  const items: PlacedModule[] = [];
+  const tempPanel: PanelLayout = { id: panelId, title, icon, cols, rows, items };
+
+  for (let phIdx = 0; phIdx < rawPhs.length; phIdx++) {
+    const rawPh = rawPhs[phIdx];
+    if (!isPlainRecord(rawPh) || !Array.isArray(rawPh.items)) continue;
+    const phId =
+      typeof rawPh.id === "string" && rawPh.id.trim()
+        ? rawPh.id.trim().slice(0, 48)
+        : `${panelId}-ph-${phIdx + 1}`;
+    const baseCol = phIdx * 2;
+    for (const rawItem of rawPh.items) {
+      if (!isPlainRecord(rawItem) || typeof rawItem.id !== "string") continue;
+      const modId = rawItem.id.trim().slice(0, 48);
+      const reg = getModuleRegistryEntry(modId, registry);
+      if (!reg) continue;
+      if (reg.singleton && placedSingletons.has(modId)) continue;
+      const span = shapeToSpan(rawItem.shape);
+      const cell = rawItem.cell;
+      if (!span || (cell !== 0 && cell !== 1 && cell !== 2 && cell !== 3)) continue;
+      const col = baseCol + (span.colSpan === 2 ? 0 : cell % 2);
+      const row = span.rowSpan === 2 ? 0 : Math.floor(cell / 2);
+      if (!isSpanSupportedForModule(modId, span.colSpan, span.rowSpan, registry)) continue;
+      if (!canPlaceRectAt(tempPanel, col, row, span.colSpan, span.rowSpan)) continue;
+      const instanceKey = reg.singleton ? undefined : `${phId}-${modId}`;
+      items.push(
+        instanceKey
+          ? { id: modId, instanceKey, col, row, colSpan: span.colSpan, rowSpan: span.rowSpan }
+          : { id: modId, col, row, colSpan: span.colSpan, rowSpan: span.rowSpan }
+      );
+      if (reg.singleton) placedSingletons.add(modId);
+    }
+  }
+
+  return custom
+    ? { id: panelId, title, icon, cols, rows, custom: true, items }
+    : { id: panelId, title, icon, cols, rows, items };
+}
+
+/**
+ * Convalida e normalizza un payload deserializzato da `wdi_panel_layouts_v1`.
+ * Supporta sia `version: 2` (griglia libera) sia migrazione automatica da `version: 1` (placeholder 2x2).
  */
 export function sanitizePanelLayoutsState(
   raw: unknown,
@@ -890,9 +988,6 @@ export function sanitizePanelLayoutsState(
   registry: readonly ModuleRegistryEntry[] = DEFAULT_MODULE_REGISTRY
 ): PanelLayoutsState {
   if (!isPlainRecord(raw)) {
-    return clonePanelLayoutsState(fallback);
-  }
-  if (raw.version !== undefined && raw.version !== PANEL_LAYOUT_VERSION) {
     return clonePanelLayoutsState(fallback);
   }
   if (!Array.isArray(raw.panels) || raw.panels.length === 0) {
@@ -903,9 +998,35 @@ export function sanitizePanelLayoutsState(
   const widthMode = normalizeWidthMode(raw.widthMode);
   const emptyPolicy = normalizeEmptyPolicy(raw.emptyPolicy);
 
+  // Migrazione automatica v1 -> v2
+  if (raw.version === 1) {
+    const seenIds = new Set<string>();
+    const placedSingletons = new Set<string>();
+    const panels: PanelLayout[] = [];
+    for (const rawPanel of raw.panels) {
+      if (!isPlainRecord(rawPanel)) continue;
+      const migrated = migrateV1Panel(rawPanel, placedSingletons, registry);
+      if (!migrated || seenIds.has(migrated.id)) continue;
+      seenIds.add(migrated.id);
+      panels.push(migrated);
+    }
+    if (panels.length === 0) return clonePanelLayoutsState(fallback);
+    return {
+      version: PANEL_LAYOUT_VERSION,
+      gapPx,
+      widthMode,
+      emptyPolicy,
+      panels,
+    };
+  }
+
+  if (raw.version !== undefined && raw.version !== PANEL_LAYOUT_VERSION) {
+    return clonePanelLayoutsState(fallback);
+  }
+
   const seenPanelIds = new Set<string>();
-  const seenPlaceholderIds = new Set<string>();
   const placedSingletons = new Set<string>();
+  const seenKeys = new Set<string>();
   const panels: PanelLayout[] = [];
 
   for (const rawPanel of raw.panels) {
@@ -918,65 +1039,60 @@ export function sanitizePanelLayoutsState(
     const title = sanitizePanelTitle(rawPanel.title, panelId);
     const icon = sanitizePanelIcon(rawPanel.icon);
     const custom = rawPanel.custom === true;
+    const cols = clampGridCols(rawPanel.cols, 4);
+    const rows = clampGridRows(rawPanel.rows, 2);
+    const items: PlacedModule[] = [];
+    const tempPanel: PanelLayout = { id: panelId, title, icon, cols, rows, items };
 
-    const rawPlaceholders = Array.isArray(rawPanel.placeholders)
-      ? rawPanel.placeholders.slice(0, MAX_PLACEHOLDERS_PER_PANEL)
-      : [];
-    const placeholders: PanelPlaceholder[] = [];
+    if (Array.isArray(rawPanel.items)) {
+      for (const rawItem of rawPanel.items) {
+        if (!isPlainRecord(rawItem)) continue;
+        if (typeof rawItem.id !== "string" || !rawItem.id.trim()) continue;
+        const modId = rawItem.id.trim().slice(0, 48);
+        const reg = getModuleRegistryEntry(modId, registry);
+        if (!reg) continue;
+        if (reg.singleton && placedSingletons.has(modId)) continue;
 
-    for (let phIdx = 0; phIdx < rawPlaceholders.length; phIdx++) {
-      const rawPh = rawPlaceholders[phIdx];
-      if (!isPlainRecord(rawPh)) continue;
-      let phId =
-        typeof rawPh.id === "string" && rawPh.id.trim()
-          ? rawPh.id.trim().slice(0, 64)
-          : `${panelId}-ph-${phIdx + 1}`;
-      if (seenPlaceholderIds.has(phId)) {
-        let suffix = 2;
-        while (seenPlaceholderIds.has(`${phId}-${suffix}`)) suffix += 1;
-        phId = `${phId}-${suffix}`;
-      }
-      seenPlaceholderIds.add(phId);
-
-      const usedCells = new Set<SlotCellIndex>();
-      const localModuleIds = new Set<string>();
-      const items: PlacedModule[] = [];
-
-      if (Array.isArray(rawPh.items)) {
-        for (const rawItem of rawPh.items) {
-          if (!isPlainRecord(rawItem)) continue;
-          if (typeof rawItem.id !== "string" || !rawItem.id.trim()) continue;
-          const modId = rawItem.id.trim().slice(0, 48);
-          const regEntry = getModuleRegistryEntry(modId, registry);
-          if (!regEntry) continue;
-          if (regEntry.singleton && placedSingletons.has(modId)) continue;
-          if (localModuleIds.has(modId)) continue;
-
-          if (!isModuleShape(rawItem.shape) || !isSlotCellIndex(rawItem.cell)) continue;
-          if (!regEntry.supportedShapes.includes(rawItem.shape)) continue;
-
-          const anchor = normalizeAnchorCell(rawItem.shape, rawItem.cell);
-          const cells = getOccupiedCells(rawItem.shape, anchor);
-          if (!cells || cells.some((c) => usedCells.has(c))) continue;
-
-          for (const c of cells) usedCells.add(c);
-          localModuleIds.add(modId);
-          if (regEntry.singleton) placedSingletons.add(modId);
-          items.push({ id: modId, shape: rawItem.shape, cell: anchor });
+        const col = rawItem.col;
+        const row = rawItem.row;
+        const colSpan = rawItem.colSpan;
+        const rowSpan = rawItem.rowSpan;
+        if (
+          typeof col !== "number" ||
+          typeof row !== "number" ||
+          typeof colSpan !== "number" ||
+          typeof rowSpan !== "number"
+        ) {
+          continue;
         }
+        if (!isSpanSupportedForModule(modId, colSpan, rowSpan, registry)) continue;
+        if (!canPlaceRectAt(tempPanel, col, row, colSpan, rowSpan)) continue;
+
+        let instanceKey =
+          typeof rawItem.instanceKey === "string" && rawItem.instanceKey.trim()
+            ? rawItem.instanceKey.trim().slice(0, 64)
+            : undefined;
+        if (!reg.singleton && !instanceKey) {
+          instanceKey = `${modId}-${seenKeys.size + 1}`;
+        }
+        const identity = instanceKey ?? modId;
+        if (seenKeys.has(identity)) continue;
+
+        seenKeys.add(identity);
+        if (reg.singleton) placedSingletons.add(modId);
+        items.push(
+          instanceKey
+            ? { id: modId, instanceKey, col, row, colSpan, rowSpan }
+            : { id: modId, col, row, colSpan, rowSpan }
+        );
       }
-
-      placeholders.push({ id: phId, items });
     }
 
-    if (placeholders.length === 0) {
-      placeholders.push({ id: `${panelId}-ph-1`, items: [] });
-    }
-
-    const panelObj: PanelLayout = custom
-      ? { id: panelId, title, icon, custom: true, placeholders }
-      : { id: panelId, title, icon, placeholders };
-    panels.push(panelObj);
+    panels.push(
+      custom
+        ? { id: panelId, title, icon, cols, rows, custom: true, items }
+        : { id: panelId, title, icon, cols, rows, items }
+    );
   }
 
   if (panels.length === 0) {

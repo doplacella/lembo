@@ -1,0 +1,1644 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "../../../i18n";
+import {
+  CELL_HEIGHT_PX,
+  CELL_WIDTH_PX,
+  CUSTOM_PANEL_ICONS,
+  DEFAULT_MODULE_REGISTRY,
+  MAX_CUSTOM_PANELS,
+  MAX_GRID_COLS,
+  MAX_GRID_ROWS,
+  MAX_MODULE_GAP_PX,
+  MIN_GRID_COLS,
+  MIN_GRID_ROWS,
+  MIN_MODULE_GAP_PX,
+  type PanelLayout,
+  type PanelLayoutsState,
+  type PlacedModule,
+  clampGapPx,
+  computePanelGeometry,
+  createCustomPanel,
+  createDefaultPanelLayoutsState,
+  createPresetTodayPanel,
+  deleteCustomPanel,
+  findClosestValidRect,
+  findFirstFreeRect,
+  generateModuleInstanceKey,
+  getModuleIdentity,
+  getModuleRegistryEntry,
+  getPlacedSingletonIds,
+  moveModuleAcrossPanels,
+  placeModuleInPanel,
+  removeModuleFromPanel,
+  renamePanel,
+  resizeModuleWithRelocation,
+  resizePanelGrid,
+} from "../../../utils/panelLayoutCore";
+import type {
+  BatteryPayload,
+  BluetoothBatteryDevice,
+  CalendarEventItem,
+  NoteTag,
+  NotesPreferences,
+  NotesStatePayload,
+  PomodoroFocusTarget,
+  PomodoroPhase,
+  PomodoroPreferences,
+  PomodoroState,
+  QuickActionsPayload,
+  SysMonPayload,
+  VolumePayload,
+  WeatherIconStyle,
+  WeatherPayload,
+  WeatherPreferences,
+} from "../../../types/plugins";
+import { NotesExpandedCard } from "../NotesWidget";
+import { PomodoroExpandedCard } from "../PomodoroWidget";
+import { ClockModuleCard } from "../ClockModuleCard";
+import { ColorPickerPanel } from "../ColorPickerPanel";
+import {
+  BatteryModuleCard,
+  QuickTogglesModuleCard,
+  SysMonModuleCard,
+  VolumeModuleCard,
+  WeatherModuleCard,
+} from "./ModularUtilityCards";
+
+const MAGNET_PAD_PX = 40;
+const DOCK_PAD_PX = 10;
+const DWELL_OPEN_MS = 350;
+
+export interface ModularWidgetsBundle {
+  notes: NotesStatePayload;
+  notesPrefs: NotesPreferences;
+  onAddNote: (text: string, isTodo: boolean, tag?: NoteTag) => void;
+  onToggleNoteDone: (id: string) => void;
+  onToggleNotePin: (id: string) => void;
+  onSetNoteTag?: (id: string, tag: NoteTag) => void;
+  onDeleteNote: (id: string) => void;
+  onClearCompletedNotes: () => void;
+  pomodoro: PomodoroState;
+  pomodoroPrefs: PomodoroPreferences;
+  onPomodoroToggleRunning: () => void;
+  onPomodoroReset: () => void;
+  onPomodoroSwitchPhase: (phase: PomodoroPhase) => void;
+  onPomodoroSetCustomMinutes?: (minutes: number) => void;
+  onPomodoroToggleSound?: () => void;
+  todayEvents?: CalendarEventItem[];
+  googleAuthenticated?: boolean;
+  pomodoroTarget?: PomodoroFocusTarget;
+  onPomodoroSelectTarget?: (target: PomodoroFocusTarget) => void;
+  eyeBreakEnabled?: boolean;
+  onToggleEyeBreak?: () => void;
+  eyeBreakDue?: boolean;
+  eyeBreakSecondsLeft?: number | null;
+  onStartEyeBreak?: () => void;
+  onDismissEyeBreak?: () => void;
+  weather?: WeatherPayload | null;
+  weatherPrefs?: WeatherPreferences;
+  weatherIconStyle?: WeatherIconStyle;
+  onRefreshWeather?: () => void;
+  battery?: BatteryPayload | null;
+  btDevices?: BluetoothBatteryDevice[];
+  sysmon?: SysMonPayload | null;
+  volume?: VolumePayload | null;
+  onSetVolumePercent?: (pct: number) => void;
+  onToggleMute?: () => void;
+  quickActions?: QuickActionsPayload | null;
+  onToggleWifi?: () => void;
+  onToggleBluetooth?: () => void;
+  onToggleAirplaneMode?: () => void;
+  onRunSystemAction?: (action: string) => void;
+}
+
+interface DragSession {
+  source: "cell" | "dock";
+  moduleId: string;
+  moduleKey: string;
+  colSpan: number;
+  rowSpan: number;
+  startX: number;
+  startY: number;
+  activated: boolean;
+  overDock: boolean;
+  hoverBarPanelId: string | null;
+  snapCol: number | null;
+  snapRow: number | null;
+  lastSnapKey: string;
+}
+
+interface SnapPreview {
+  col: number;
+  row: number;
+  colSpan: number;
+  rowSpan: number;
+  moduleId: string;
+}
+
+function getModuleDisplayName(
+  moduleId: string,
+  t: ReturnType<typeof useI18n>["t"]
+): string {
+  switch (moduleId) {
+    case "notes":
+      return t("focusLayout.modNotes");
+    case "pomodoro":
+      return t("focusLayout.modPomodoro");
+    case "clock":
+      return t("focusLayout.modClock");
+    case "weather":
+      return t("plugins.weather");
+    case "battery":
+      return t("modGrid.batteryShort");
+    case "sysmon":
+      return t("modGrid.sysmonTitle");
+    case "volume":
+      return t("plugins.volume");
+    case "quicktoggles":
+      return t("modGrid.quickTogglesTitle");
+    case "colorpicker":
+      return t("modGrid.colorPicker");
+    default:
+      return getModuleRegistryEntry(moduleId)?.label ?? moduleId;
+  }
+}
+
+export function ModularPanelIcon({ id, className = "h-3.5 w-3.5 shrink-0" }: { id: string; className?: string }) {
+  switch (id) {
+    case "pomodoro":
+      return (
+        <svg className={`${className} text-[#d97706] dark:text-[#f59e0b]`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <circle cx="12" cy="13" r="7" />
+          <path d="M10 3h4M12 3v3M12 13v-3" />
+        </svg>
+      );
+    case "clock":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+      );
+    case "weather":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M17.5 19H9a5 5 0 1 1 .9-9.9A6 6 0 0 1 21 12a4.5 4.5 0 0 1-3.5 7z" />
+        </svg>
+      );
+    case "battery":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <rect x="2" y="7" width="17" height="10" rx="2" />
+          <path d="M22 11v2" />
+        </svg>
+      );
+    case "sysmon":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <rect x="5" y="5" width="14" height="14" rx="2" />
+          <path d="M9 9h6v6H9z" />
+        </svg>
+      );
+    case "volume":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7" />
+        </svg>
+      );
+    case "quicktoggles":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+        </svg>
+      );
+    case "colorpicker":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="m2 22 1-1h3l9-9" />
+          <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+        </svg>
+      );
+    case "star":
+      return (
+        <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M12 2l3 6.5L22 9l-5 4.8L18.2 21 12 17.5 5.8 21 7 13.8 2 9l7-.5L12 2z" />
+        </svg>
+      );
+    case "bolt":
+      return (
+        <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+        </svg>
+      );
+    case "layers":
+      return (
+        <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+        </svg>
+      );
+    case "sparkles":
+      return (
+        <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
+        </svg>
+      );
+    case "pin":
+      return (
+        <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3-1-7z" />
+        </svg>
+      );
+    case "sliders":
+      return (
+        <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M4 7h16M4 17h16M8 4v6M16 14v6" />
+        </svg>
+      );
+    case "grid":
+      return (
+        <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+      );
+    default:
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M9 11l3 3L22 4" />
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+        </svg>
+      );
+  }
+}
+
+interface ModularPanelGridProps {
+  panelId: string;
+  widgets: ModularWidgetsBundle;
+  layoutsState?: PanelLayoutsState;
+  onChangeLayoutsState?: (next: PanelLayoutsState) => void;
+  onResetCurrentPanel?: () => void;
+  onSwitchToPanel?: (panelId: string) => void;
+  onDragHoverBarPanel?: (panelId: string | null) => void;
+  editMode?: boolean;
+  onEditModeChange?: (next: boolean) => void;
+  snapSoundEnabled?: boolean;
+  onToggleSnapSound?: () => void;
+  onPlaySnapTick?: () => void;
+}
+
+export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
+  panelId,
+  widgets,
+  layoutsState: externalLayoutsState,
+  onChangeLayoutsState,
+  onResetCurrentPanel,
+  onSwitchToPanel,
+  onDragHoverBarPanel,
+  editMode: externalEditMode,
+  onEditModeChange,
+  snapSoundEnabled = true,
+  onToggleSnapSound,
+  onPlaySnapTick,
+}) => {
+  const { t } = useI18n();
+  const [localLayouts, setLocalLayouts] = useState<PanelLayoutsState>(
+    createDefaultPanelLayoutsState
+  );
+  const [localEditMode, setLocalEditMode] = useState<boolean>(false);
+
+  const layoutsState = externalLayoutsState ?? localLayouts;
+  const setLayouts = useCallback(
+    (next: PanelLayoutsState) => {
+      if (onChangeLayoutsState) {
+        onChangeLayoutsState(next);
+      } else {
+        setLocalLayouts(next);
+      }
+    },
+    [onChangeLayoutsState]
+  );
+
+  const editMode = externalEditMode ?? localEditMode;
+  const setEditMode = useCallback(
+    (next: boolean) => {
+      if (onEditModeChange) {
+        onEditModeChange(next);
+      } else {
+        setLocalEditMode(next);
+      }
+    },
+    [onEditModeChange]
+  );
+
+  const panel: PanelLayout = useMemo(() => {
+    return (
+      layoutsState.panels.find((p) => p.id === panelId) ??
+      createDefaultPanelLayoutsState().panels[0]
+    );
+  }, [layoutsState.panels, panelId]);
+
+  const restGeometry = useMemo(
+    () =>
+      computePanelGeometry(panel, {
+        gapPx: layoutsState.gapPx,
+        widthMode: layoutsState.widthMode,
+        emptyPolicy: layoutsState.emptyPolicy,
+        editMode: false,
+      }),
+    [panel, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]
+  );
+
+  const activeGeometry = useMemo(
+    () =>
+      computePanelGeometry(panel, {
+        gapPx: layoutsState.gapPx,
+        widthMode: layoutsState.widthMode,
+        emptyPolicy: layoutsState.emptyPolicy,
+        editMode,
+      }),
+    [panel, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy, editMode]
+  );
+
+  const colIndexLookup = useMemo(() => {
+    const map = new Map<number, number>();
+    activeGeometry.colTrackIndices.forEach((origCol, idx) => map.set(origCol, idx));
+    return map;
+  }, [activeGeometry.colTrackIndices]);
+
+  const rowIndexLookup = useMemo(() => {
+    const map = new Map<number, number>();
+    activeGeometry.rowTrackIndices.forEach((origRow, idx) => map.set(origRow, idx));
+    return map;
+  }, [activeGeometry.rowTrackIndices]);
+
+  const placedSingletons = useMemo(
+    () => getPlacedSingletonIds(layoutsState),
+    [layoutsState]
+  );
+
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const [draggingModId, setDraggingModId] = useState<string>("");
+  const [draggingSpan, setDraggingSpan] = useState<{ c: number; r: number }>({ c: 1, r: 1 });
+  const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
+  const [snapPreview, setSnapPreview] = useState<SnapPreview | null>(null);
+  const [overDock, setOverDock] = useState<boolean>(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusWarn, setStatusWarn] = useState<boolean>(false);
+  const [shakeKey, setShakeKey] = useState<string | null>(null);
+  const [isRenaming, setIsRenaming] = useState<boolean>(false);
+  const [titleDraft, setTitleDraft] = useState<string>(panel.title);
+  const [moveMenuKey, setMoveMenuKey] = useState<string | null>(null);
+
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const dragSessionRef = useRef<DragSession | null>(null);
+  const dwellTimerRef = useRef<number | null>(null);
+  const dwellTargetRef = useRef<string | null>(null);
+  const suppressClickRef = useRef<boolean>(false);
+  const suppressTimerRef = useRef<number | null>(null);
+  const statusTimerRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+
+  const layoutsRef = useRef(layoutsState);
+  layoutsRef.current = layoutsState;
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
+  const setLayoutsRef = useRef(setLayouts);
+  setLayoutsRef.current = setLayouts;
+  const playSnapTickRef = useRef(onPlaySnapTick);
+  playSnapTickRef.current = onPlaySnapTick;
+  const onSwitchToPanelRef = useRef(onSwitchToPanel);
+  onSwitchToPanelRef.current = onSwitchToPanel;
+  const onDragHoverBarPanelRef = useRef(onDragHoverBarPanel);
+  onDragHoverBarPanelRef.current = onDragHoverBarPanel;
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  useEffect(() => {
+    setTitleDraft(panel.title);
+    setIsRenaming(false);
+    setMoveMenuKey(null);
+  }, [panel.id, panel.title]);
+
+  const flashStatus = useCallback((msg: string, warn = false) => {
+    setStatusMsg(msg);
+    setStatusWarn(warn);
+    if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+    statusTimerRef.current = window.setTimeout(() => {
+      statusTimerRef.current = null;
+      setStatusMsg(null);
+      setStatusWarn(false);
+    }, 2200);
+  }, []);
+  const flashStatusRef = useRef(flashStatus);
+  flashStatusRef.current = flashStatus;
+
+  const triggerShake = useCallback((key: string) => {
+    setShakeKey(key);
+    if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = window.setTimeout(() => {
+      shakeTimerRef.current = null;
+      setShakeKey(null);
+    }, 360);
+  }, []);
+
+  const clearDwell = useCallback(() => {
+    if (dwellTimerRef.current !== null) {
+      window.clearTimeout(dwellTimerRef.current);
+      dwellTimerRef.current = null;
+    }
+    dwellTargetRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearDwell();
+      onDragHoverBarPanelRef.current?.(null);
+      if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+      if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    };
+  }, [clearDwell]);
+
+  // Pointer Events engine (zero HTML5 DnD -> zero conflict with native OLE file drop)
+  useEffect(() => {
+    if (!editMode) {
+      dragSessionRef.current = null;
+      clearDwell();
+      onDragHoverBarPanelRef.current?.(null);
+      setDraggingKey(null);
+      setGhostPos(null);
+      setSnapPreview(null);
+      setOverDock(false);
+      setMoveMenuKey(null);
+      return;
+    }
+
+    const resetVisuals = () => {
+      clearDwell();
+      onDragHoverBarPanelRef.current?.(null);
+      dragSessionRef.current = null;
+      setDraggingKey(null);
+      setGhostPos(null);
+      setSnapPreview(null);
+      setOverDock(false);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const ds = dragSessionRef.current;
+      if (!ds) return;
+      if (e.buttons === 0) {
+        resetVisuals();
+        return;
+      }
+
+      if (!ds.activated) {
+        if (Math.hypot(e.clientX - ds.startX, e.clientY - ds.startY) < 4) return;
+        ds.activated = true;
+        setDraggingKey(ds.moduleKey);
+        setDraggingModId(ds.moduleId);
+        setDraggingSpan({ c: ds.colSpan, r: ds.rowSpan });
+      }
+
+      // Check hover over bar panel tabs (`data-panel-drop-id`) for cross-panel transfer
+      let hitBarPanelId: string | null = null;
+      const barTargets = document.querySelectorAll<HTMLElement>("[data-panel-drop-id]");
+      for (const el of barTargets) {
+        const pid = el.dataset.panelDropId;
+        if (!pid || pid === panelRef.current.id) continue;
+        const r = el.getBoundingClientRect();
+        if (
+          e.clientX >= r.left - 4 &&
+          e.clientX <= r.right + 4 &&
+          e.clientY >= r.top - 4 &&
+          e.clientY <= r.bottom + 4
+        ) {
+          hitBarPanelId = pid;
+          break;
+        }
+      }
+
+      if (hitBarPanelId) {
+        ds.hoverBarPanelId = hitBarPanelId;
+        ds.overDock = false;
+        ds.snapCol = null;
+        ds.snapRow = null;
+        setOverDock(false);
+        setSnapPreview(null);
+        setGhostPos({ x: e.clientX, y: e.clientY });
+        onDragHoverBarPanelRef.current?.(hitBarPanelId);
+        if (dwellTargetRef.current !== hitBarPanelId) {
+          clearDwell();
+          dwellTargetRef.current = hitBarPanelId;
+          playSnapTickRef.current?.();
+          const targetId = hitBarPanelId;
+          dwellTimerRef.current = window.setTimeout(() => {
+            dwellTimerRef.current = null;
+            const cur = dragSessionRef.current;
+            if (cur && cur.hoverBarPanelId === targetId && cur.source === "cell") {
+              const dstPanel = layoutsRef.current.panels.find((p) => p.id === targetId);
+              if (dstPanel) {
+                const free = findFirstFreeRect(dstPanel, cur.colSpan, cur.rowSpan);
+                if (free) {
+                  const res = moveModuleAcrossPanels(
+                    layoutsRef.current,
+                    panelRef.current.id,
+                    cur.moduleKey,
+                    targetId,
+                    free.col,
+                    free.row
+                  );
+                  if (res.ok) {
+                    setLayoutsRef.current(res.state);
+                    onSwitchToPanelRef.current?.(targetId);
+                    flashStatusRef.current(tRef.current("modGrid.movedToPanel", { name: dstPanel.title }));
+                  }
+                } else {
+                  flashStatusRef.current(tRef.current("focusLayout.noFreeSlot"), true);
+                }
+              }
+              resetVisuals();
+            }
+          }, DWELL_OPEN_MS);
+        }
+        return;
+      }
+
+      if (ds.hoverBarPanelId) {
+        ds.hoverBarPanelId = null;
+        clearDwell();
+        onDragHoverBarPanelRef.current?.(null);
+      }
+
+      // Check Dock park zone
+      const dockEl = dockRef.current;
+      const isOverDock = Boolean(
+        ds.source === "cell" &&
+          dockEl &&
+          (() => {
+            const dr = dockEl.getBoundingClientRect();
+            return (
+              e.clientX >= dr.left - DOCK_PAD_PX &&
+              e.clientX <= dr.right + DOCK_PAD_PX &&
+              e.clientY >= dr.top - DOCK_PAD_PX &&
+              e.clientY <= dr.bottom + DOCK_PAD_PX
+            );
+          })()
+      );
+
+      if (isOverDock) {
+        ds.overDock = true;
+        ds.snapCol = null;
+        ds.snapRow = null;
+        setOverDock(true);
+        setSnapPreview(null);
+        setGhostPos({ x: e.clientX, y: e.clientY });
+        if (ds.lastSnapKey !== "dock") {
+          ds.lastSnapKey = "dock";
+          playSnapTickRef.current?.();
+        }
+        return;
+      }
+
+      ds.overDock = false;
+      setOverDock(false);
+
+      // Check magnetic free-grid cell snap
+      const gridEl = gridRef.current;
+      if (gridEl) {
+        const gr = gridEl.getBoundingClientRect();
+        const inside =
+          e.clientX >= gr.left - MAGNET_PAD_PX &&
+          e.clientX <= gr.right + MAGNET_PAD_PX &&
+          e.clientY >= gr.top - MAGNET_PAD_PX &&
+          e.clientY <= gr.bottom + MAGNET_PAD_PX;
+        if (inside) {
+          const gap = layoutsRef.current.gapPx;
+          const rawCol = Math.floor((e.clientX - gr.left) / (CELL_WIDTH_PX + gap));
+          const rawRow = Math.floor((e.clientY - gr.top) / (CELL_HEIGHT_PX + gap));
+          const ignoreKey = ds.source === "cell" ? ds.moduleKey : undefined;
+          const closest = findClosestValidRect(
+            panelRef.current,
+            ds.colSpan,
+            ds.rowSpan,
+            rawCol,
+            rawRow,
+            ignoreKey
+          );
+          if (closest) {
+            ds.snapCol = closest.col;
+            ds.snapRow = closest.row;
+            const centerX =
+              gr.left +
+              closest.col * (CELL_WIDTH_PX + gap) +
+              (ds.colSpan * CELL_WIDTH_PX + (ds.colSpan - 1) * gap) / 2;
+            const centerY =
+              gr.top +
+              closest.row * (CELL_HEIGHT_PX + gap) +
+              (ds.rowSpan * CELL_HEIGHT_PX + (ds.rowSpan - 1) * gap) / 2;
+            setSnapPreview({
+              col: closest.col,
+              row: closest.row,
+              colSpan: ds.colSpan,
+              rowSpan: ds.rowSpan,
+              moduleId: ds.moduleId,
+            });
+            setGhostPos({
+              x: e.clientX + (centerX - e.clientX) * 0.2,
+              y: e.clientY + (centerY - e.clientY) * 0.2,
+            });
+            const key = `${closest.col},${closest.row}`;
+            if (ds.lastSnapKey !== key) {
+              ds.lastSnapKey = key;
+              playSnapTickRef.current?.();
+            }
+            return;
+          }
+        }
+      }
+
+      ds.snapCol = null;
+      ds.snapRow = null;
+      ds.lastSnapKey = "";
+      setSnapPreview(null);
+      setGhostPos({ x: e.clientX, y: e.clientY });
+    };
+
+    const onPointerUp = () => {
+      const ds = dragSessionRef.current;
+      if (!ds) return;
+
+      if (ds.activated) {
+        suppressClickRef.current = true;
+        if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = window.setTimeout(() => {
+          suppressClickRef.current = false;
+          suppressTimerRef.current = null;
+        }, 80);
+
+        const curState = layoutsRef.current;
+        const curPanelId = panelRef.current.id;
+
+        if (ds.hoverBarPanelId && ds.source === "cell") {
+          const dstPanel = curState.panels.find((p) => p.id === ds.hoverBarPanelId);
+          if (dstPanel) {
+            const free = findFirstFreeRect(dstPanel, ds.colSpan, ds.rowSpan);
+            if (free) {
+              const res = moveModuleAcrossPanels(
+                curState,
+                curPanelId,
+                ds.moduleKey,
+                dstPanel.id,
+                free.col,
+                free.row
+              );
+              if (res.ok) {
+                setLayoutsRef.current(res.state);
+                onSwitchToPanelRef.current?.(dstPanel.id);
+                playSnapTickRef.current?.();
+                flashStatusRef.current(tRef.current("modGrid.movedToPanel", { name: dstPanel.title }));
+              }
+            } else {
+              flashStatusRef.current(tRef.current("focusLayout.noFreeSlot"), true);
+            }
+          }
+        } else if (ds.source === "cell" && ds.overDock) {
+          const res = removeModuleFromPanel(curState, curPanelId, ds.moduleKey);
+          if (res.ok) {
+            setLayoutsRef.current(res.state);
+            flashStatusRef.current(tRef.current("focusLayout.parkedToast"));
+          }
+        } else if (ds.snapCol !== null && ds.snapRow !== null) {
+          if (ds.source === "cell") {
+            const res = moveModuleAcrossPanels(
+              curState,
+              curPanelId,
+              ds.moduleKey,
+              curPanelId,
+              ds.snapCol,
+              ds.snapRow
+            );
+            if (res.ok) {
+              setLayoutsRef.current(res.state);
+              playSnapTickRef.current?.();
+            }
+          } else {
+            const entry = getModuleRegistryEntry(ds.moduleId, DEFAULT_MODULE_REGISTRY);
+            if (entry) {
+              const instanceKey = entry.singleton
+                ? undefined
+                : generateModuleInstanceKey(curState, ds.moduleId);
+              const next: PanelLayoutsState = {
+                ...curState,
+                panels: curState.panels.map((p) => {
+                  if (p.id !== curPanelId) return p;
+                  const res = placeModuleInPanel(
+                    p,
+                    instanceKey
+                      ? { id: ds.moduleId, instanceKey, col: ds.snapCol!, row: ds.snapRow!, colSpan: ds.colSpan, rowSpan: ds.rowSpan }
+                      : { id: ds.moduleId, col: ds.snapCol!, row: ds.snapRow!, colSpan: ds.colSpan, rowSpan: ds.rowSpan },
+                    DEFAULT_MODULE_REGISTRY
+                  );
+                  return res.ok ? res.panel : p;
+                }),
+              };
+              setLayoutsRef.current(next);
+              playSnapTickRef.current?.();
+            }
+          }
+        }
+      }
+
+      resetVisuals();
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("blur", resetVisuals);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("blur", resetVisuals);
+    };
+  }, [editMode, clearDwell]);
+
+  const handleResizeModuleSpan = (
+    modKey: string,
+    nextColSpan: number,
+    nextRowSpan: number
+  ) => {
+    const res = resizeModuleWithRelocation(
+      panel,
+      modKey,
+      nextColSpan,
+      nextRowSpan,
+      DEFAULT_MODULE_REGISTRY
+    );
+    if (!res.ok) {
+      triggerShake(modKey);
+      flashStatus(
+        res.reason === "no-space"
+          ? t("modGrid.expandGridHint")
+          : t("focusLayout.noSpace"),
+        true
+      );
+      return;
+    }
+    const next: PanelLayoutsState = {
+      ...layoutsState,
+      panels: layoutsState.panels.map((p) => (p.id === panel.id ? res.panel : p)),
+    };
+    setLayouts(next);
+    onPlaySnapTick?.();
+    if (res.movedNeighborIds.length > 0) {
+      flashStatus(t("focusLayout.relocatedToast"));
+    }
+  };
+
+  const handleChangeGridSize = (deltaCols: number, deltaRows: number) => {
+    const res = resizePanelGrid(
+      layoutsState,
+      panel.id,
+      panel.cols + deltaCols,
+      panel.rows + deltaRows
+    );
+    if (!res.ok) {
+      flashStatus(t("modGrid.gridShrinkBlocked"), true);
+      return;
+    }
+    setLayouts(res.state);
+    onPlaySnapTick?.();
+  };
+
+  const handleQuickAddFromDock = (modId: string) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    const entry = getModuleRegistryEntry(modId, DEFAULT_MODULE_REGISTRY);
+    if (!entry) return;
+    if (entry.singleton && placedSingletons.has(modId)) {
+      flashStatus(t("focusLayout.alreadyPlaced"), true);
+      return;
+    }
+    const free = findFirstFreeRect(panel, entry.defaultColSpan, entry.defaultRowSpan);
+    if (!free) {
+      flashStatus(t("modGrid.expandGridHint"), true);
+      return;
+    }
+    const instanceKey = entry.singleton
+      ? undefined
+      : generateModuleInstanceKey(layoutsState, modId);
+    const next: PanelLayoutsState = {
+      ...layoutsState,
+      panels: layoutsState.panels.map((p) => {
+        if (p.id !== panel.id) return p;
+        const res = placeModuleInPanel(
+          p,
+          instanceKey
+            ? { id: modId, instanceKey, col: free.col, row: free.row, colSpan: entry.defaultColSpan, rowSpan: entry.defaultRowSpan }
+            : { id: modId, col: free.col, row: free.row, colSpan: entry.defaultColSpan, rowSpan: entry.defaultRowSpan },
+          DEFAULT_MODULE_REGISTRY
+        );
+        return res.ok ? res.panel : p;
+      }),
+    };
+    setLayouts(next);
+    onPlaySnapTick?.();
+  };
+
+  const handleMoveToOtherPanel = (mod: PlacedModule, dstPanelId: string) => {
+    const dst = layoutsState.panels.find((p) => p.id === dstPanelId);
+    if (!dst) return;
+    const free = findFirstFreeRect(dst, mod.colSpan, mod.rowSpan);
+    if (!free) {
+      flashStatus(t("focusLayout.noFreeSlot"), true);
+      setMoveMenuKey(null);
+      return;
+    }
+    const res = moveModuleAcrossPanels(
+      layoutsState,
+      panel.id,
+      getModuleIdentity(mod),
+      dst.id,
+      free.col,
+      free.row
+    );
+    if (res.ok) {
+      setLayouts(res.state);
+      setMoveMenuKey(null);
+      onPlaySnapTick?.();
+      flashStatus(t("modGrid.movedToPanel", { name: dst.title }));
+    }
+  };
+
+  const handleCreateCustomPanel = (presetToday = false) => {
+    const res = presetToday
+      ? createPresetTodayPanel(layoutsState)
+      : createCustomPanel(layoutsState, {
+          title: t("modGrid.newPanelDefaultName", {
+            n: layoutsState.panels.filter((p) => p.custom).length + 1,
+          }),
+          icon: "grid",
+          cols: 2,
+          rows: 2,
+        });
+    if (!res.ok || !res.createdPanelId) {
+      flashStatus(t("modGrid.maxPanelsReached"), true);
+      return;
+    }
+    setLayouts(res.state);
+    onPlaySnapTick?.();
+    onSwitchToPanel?.(res.createdPanelId);
+  };
+
+  const handleDeleteCurrentCustomPanel = () => {
+    if (!panel.custom) return;
+    const res = deleteCustomPanel(layoutsState, panel.id, { allowNonEmpty: true });
+    if (!res.ok) return;
+    setLayouts(res.state);
+    setEditMode(false);
+    onSwitchToPanel?.("focus");
+  };
+
+  const firstActiveTodo =
+    widgets.notes.items.find((i) => i.isTodo && !i.done)?.text ?? null;
+
+  const renderModuleBody = (mod: PlacedModule) => {
+    const modKey = getModuleIdentity(mod);
+    switch (mod.id) {
+      case "notes":
+        return (
+          <NotesExpandedCard
+            notes={widgets.notes}
+            prefs={widgets.notesPrefs}
+            compact={mod.colSpan === 1}
+            onAddItem={widgets.onAddNote}
+            onToggleDone={widgets.onToggleNoteDone}
+            onTogglePin={widgets.onToggleNotePin}
+            onSetItemTag={widgets.onSetNoteTag}
+            onDeleteItem={widgets.onDeleteNote}
+            onClearCompleted={widgets.onClearCompletedNotes}
+          />
+        );
+      case "pomodoro":
+        return (
+          <PomodoroExpandedCard
+            pomodoro={widgets.pomodoro}
+            prefs={widgets.pomodoroPrefs}
+            activeTaskTitle={firstActiveTodo}
+            noteItems={widgets.notes.items}
+            todayEvents={widgets.todayEvents ?? []}
+            googleAuthenticated={widgets.googleAuthenticated ?? false}
+            focusTarget={widgets.pomodoroTarget}
+            onSelectFocusTarget={widgets.onPomodoroSelectTarget}
+            eyeBreakEnabled={widgets.eyeBreakEnabled}
+            onToggleEyeBreak={widgets.onToggleEyeBreak}
+            eyeBreakDue={widgets.eyeBreakDue}
+            eyeBreakSecondsLeft={widgets.eyeBreakSecondsLeft}
+            onStartEyeBreak={widgets.onStartEyeBreak}
+            onDismissEyeBreak={widgets.onDismissEyeBreak}
+            onToggleRunning={widgets.onPomodoroToggleRunning}
+            onReset={widgets.onPomodoroReset}
+            onSwitchPhase={widgets.onPomodoroSwitchPhase}
+            onSetCustomMinutes={widgets.onPomodoroSetCustomMinutes}
+            onToggleSound={widgets.onPomodoroToggleSound}
+          />
+        );
+      case "clock":
+        return (
+          <ClockModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            instanceKey={modKey}
+            editMode={editMode}
+          />
+        );
+      case "weather":
+        return (
+          <WeatherModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            weather={widgets.weather ?? null}
+            weatherPrefs={widgets.weatherPrefs ?? { city: "", unit: "C", showMinMax: true, showHumidity: true, showWind: true }}
+            weatherIconStyle={widgets.weatherIconStyle ?? "classic"}
+            onRefresh={() => widgets.onRefreshWeather?.()}
+          />
+        );
+      case "battery":
+        return (
+          <BatteryModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            battery={widgets.battery ?? null}
+            btDevices={widgets.btDevices ?? []}
+          />
+        );
+      case "sysmon":
+        return (
+          <SysMonModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            sysmon={widgets.sysmon ?? null}
+          />
+        );
+      case "volume":
+        return (
+          <VolumeModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            volume={widgets.volume ?? null}
+            onSetVolumePercent={(pct) => widgets.onSetVolumePercent?.(pct)}
+            onToggleMute={() => widgets.onToggleMute?.()}
+          />
+        );
+      case "quicktoggles":
+        return (
+          <QuickTogglesModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            quickActions={widgets.quickActions ?? null}
+            onToggleWifi={() => widgets.onToggleWifi?.()}
+            onToggleBluetooth={() => widgets.onToggleBluetooth?.()}
+            onToggleAirplaneMode={() => widgets.onToggleAirplaneMode?.()}
+            onRunSystemAction={(act) => widgets.onRunSystemAction?.(act)}
+          />
+        );
+      case "colorpicker":
+        return <ColorPickerPanel />;
+      default:
+        return null;
+    }
+  };
+
+  const gap = layoutsState.gapPx;
+  const visibleCols = activeGeometry.visibleCols;
+  const visibleRows = activeGeometry.visibleRows;
+  const gridWidthPx =
+    visibleCols > 0 ? visibleCols * CELL_WIDTH_PX + gap * (visibleCols - 1) : CELL_WIDTH_PX;
+  const gridHeightPx = activeGeometry.heightPx;
+  const otherPanels = layoutsState.panels.filter((p) => p.id !== panel.id);
+  const canCreateMorePanels =
+    layoutsState.panels.filter((p) => p.custom).length < MAX_CUSTOM_PANELS;
+
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="group/mod-panel relative flex w-full min-w-0 flex-col items-center"
+    >
+      {/* Pulsante discreto Modifica (zero ingombro verticale a riposo) */}
+      {!editMode && (
+        <button
+          type="button"
+          onClick={() => setEditMode(true)}
+          title={t("focusLayout.editTitle")}
+          aria-label={t("focusLayout.editAria")}
+          className="absolute -top-[10px] right-0.5 z-30 flex h-[18px] items-center gap-1 rounded-full border border-black/12 bg-white/95 px-1.5 text-[9.5px] font-bold text-zinc-600 opacity-35 shadow-xs transition hover:border-[var(--wdi-accent)] hover:text-[var(--wdi-accent)] hover:opacity-100 group-hover/mod-panel:opacity-90 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--wdi-accent)] dark:border-white/14 dark:bg-zinc-900/95 dark:text-zinc-300 cursor-pointer"
+        >
+          <ModularPanelIcon id="grid" className="h-2.5 w-2.5 shrink-0" />
+          <span>{t("focusLayout.editShort")}</span>
+        </button>
+      )}
+
+      {/* Griglia libera senza limite 2x2 (scroll verticale solo se edit + 4+ righe) */}
+      <div
+        className={`w-full overflow-x-auto ${
+          editMode && gridHeightPx > 320 ? "max-h-[320px] overflow-y-auto pr-0.5" : ""
+        }`}
+      >
+        <div
+          ref={gridRef}
+          style={{
+            width: `${gridWidthPx}px`,
+            height: `${gridHeightPx}px`,
+            gap: `${gap}px`,
+            gridTemplateColumns:
+              visibleCols > 0
+                ? `repeat(${visibleCols}, ${CELL_WIDTH_PX}px)`
+                : `${CELL_WIDTH_PX}px`,
+            gridTemplateRows: `repeat(${visibleRows}, ${CELL_HEIGHT_PX}px)`,
+          }}
+          className="relative mx-auto grid"
+        >
+          {/* Celle vuote tratteggiate magnetiche (visibili in Modifica) */}
+          {editMode &&
+            Array.from({ length: panel.rows }, (_, r) =>
+              Array.from({ length: panel.cols }, (_, c) => (
+                <div
+                  key={`bg-${c}-${r}`}
+                  style={{
+                    gridColumn: `${c + 1} / span 1`,
+                    gridRow: `${r + 1} / span 1`,
+                  }}
+                  className="pointer-events-none flex items-center justify-center rounded-2xl border border-dashed border-black/12 bg-black/2 dark:border-white/12 dark:bg-white/2"
+                >
+                  <span className="h-1 w-1 rounded-full bg-black/15 dark:bg-white/15" />
+                </div>
+              ))
+            )}
+
+          {/* Stato pannello completamente vuoto */}
+          {panel.items.length === 0 && (
+            <div
+              style={{
+                gridColumn: `1 / span ${Math.max(1, visibleCols)}`,
+                gridRow: `1 / span ${Math.max(1, visibleRows)}`,
+              }}
+              className="pointer-events-none z-10 flex items-center justify-center rounded-2xl border border-dashed border-black/12 bg-black/2 px-4 text-center text-[10.5px] font-semibold opacity-55 dark:border-white/12 dark:bg-white/2"
+            >
+              {editMode
+                ? t("focusLayout.dropEmptyPlaceholder")
+                : t("focusLayout.emptyPlaceholderRest")}
+            </div>
+          )}
+
+          {/* Anteprima calamita consapevole di (colSpan x rowSpan) */}
+          {editMode && snapPreview && (
+            <div
+              style={{
+                gridColumn: `${snapPreview.col + 1} / span ${snapPreview.colSpan}`,
+                gridRow: `${snapPreview.row + 1} / span ${snapPreview.rowSpan}`,
+              }}
+              className={`pointer-events-none relative z-20 rounded-2xl border-2 border-dashed transition-all duration-75 ${
+                snapPreview.moduleId === "pomodoro"
+                  ? "border-[#f59e0b] bg-[#f59e0b]/12"
+                  : "border-[var(--wdi-accent)] bg-[var(--wdi-accent)]/12"
+              }`}
+            >
+              <span className="absolute left-1.5 top-1.5 h-2.5 w-2.5 rounded-tl-md border-l-2 border-t-2 border-current" />
+              <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-tr-md border-r-2 border-t-2 border-current" />
+              <span className="absolute bottom-1.5 left-1.5 h-2.5 w-2.5 rounded-bl-md border-b-2 border-l-2 border-current" />
+              <span className="absolute bottom-1.5 right-1.5 h-2.5 w-2.5 rounded-br-md border-b-2 border-r-2 border-current" />
+            </div>
+          )}
+
+          {/* Moduli posizionati (Card Sottili 16 px) */}
+          {panel.items.map((mod) => {
+            const modKey = getModuleIdentity(mod);
+            const entry = getModuleRegistryEntry(mod.id, DEFAULT_MODULE_REGISTRY);
+            const mappedCol = editMode ? mod.col : colIndexLookup.get(mod.col);
+            const mappedRow = editMode ? mod.row : rowIndexLookup.get(mod.row);
+            if (mappedCol === undefined || mappedRow === undefined) return null;
+
+            const isPomodoro = mod.id === "pomodoro";
+            const isDraggedSelf = draggingKey === modKey;
+            const isShaking = shakeKey === modKey;
+            const cardPadding =
+              mod.id === "clock"
+                ? "p-0"
+                : mod.colSpan === 1 || mod.rowSpan === 1
+                ? "p-2"
+                : "p-2.5";
+
+            const canShrinkW = Boolean(entry && mod.colSpan > entry.minColSpan);
+            const canGrowW = Boolean(entry && mod.colSpan < Math.min(entry.maxColSpan, panel.cols));
+            const canShrinkH = Boolean(entry && mod.rowSpan > entry.minRowSpan);
+            const canGrowH = Boolean(entry && mod.rowSpan < Math.min(entry.maxRowSpan, panel.rows));
+
+            return (
+              <div
+                key={modKey}
+                style={{
+                  gridColumn: `${mappedCol + 1} / span ${mod.colSpan}`,
+                  gridRow: `${mappedRow + 1} / span ${mod.rowSpan}`,
+                }}
+                onPointerDown={(e) => {
+                  if (!editMode || e.button !== 0) return;
+                  if ((e.target as HTMLElement).closest("button")) return;
+                  if ((e.target as HTMLElement).closest("input")) return;
+                  e.stopPropagation();
+                  dragSessionRef.current = {
+                    source: "cell",
+                    moduleId: mod.id,
+                    moduleKey: modKey,
+                    colSpan: mod.colSpan,
+                    rowSpan: mod.rowSpan,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    activated: false,
+                    overDock: false,
+                    hoverBarPanelId: null,
+                    snapCol: null,
+                    snapRow: null,
+                    lastSnapKey: "",
+                  };
+                }}
+                className={`relative z-10 flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border transition-all duration-150 ${cardPadding} ${
+                  editMode
+                    ? isDraggedSelf
+                      ? "scale-[0.96] border-dashed border-black/25 bg-black/2 opacity-35 dark:border-white/25 dark:bg-white/2"
+                      : isPomodoro
+                      ? "scale-[0.985] border-dashed border-[#f59e0b]/65 bg-black/4 cursor-grab active:cursor-grabbing dark:bg-white/5"
+                      : "scale-[0.985] border-dashed border-[var(--wdi-accent)]/60 bg-black/4 cursor-grab active:cursor-grabbing dark:bg-white/5"
+                    : "border-black/10 bg-black/3 dark:border-white/10 dark:bg-white/4"
+                } ${isShaking ? "translate-x-1 ring-2 ring-rose-500/70" : ""}`}
+              >
+                <div
+                  className={`flex h-full min-h-0 w-full min-w-0 flex-col ${
+                    editMode ? "pointer-events-none select-none opacity-65" : ""
+                  }`}
+                >
+                  {renderModuleBody(mod)}
+                </div>
+
+                {/* Controlli inline: Maniglia · W± / H± · Sposta · Parcheggia */}
+                {editMode && (
+                  <div className="absolute inset-x-1 top-1 z-30 flex items-center justify-between gap-0.5 rounded-xl border border-black/12 bg-white/94 px-1 py-0.5 shadow-sm backdrop-blur-sm dark:border-white/14 dark:bg-zinc-900/94">
+                    <span aria-hidden="true" className="shrink-0 text-[9.5px] font-bold leading-none opacity-55">
+                      ⋮⋮
+                    </span>
+
+                    <div className="flex min-w-0 items-center gap-0.5 text-[8.5px] font-bold tabular-nums">
+                      <button
+                        type="button"
+                        disabled={!canShrinkW}
+                        onClick={() => handleResizeModuleSpan(modKey, mod.colSpan - 1, mod.rowSpan)}
+                        title={t("modGrid.shrinkW")}
+                        className="rounded bg-black/6 px-1 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <span className="opacity-70">{mod.colSpan}</span>
+                      <button
+                        type="button"
+                        disabled={!canGrowW}
+                        onClick={() => handleResizeModuleSpan(modKey, mod.colSpan + 1, mod.rowSpan)}
+                        title={t("modGrid.growW")}
+                        className="rounded bg-black/6 px-1 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer"
+                      >
+                        +
+                      </button>
+                      <span className="opacity-40">×</span>
+                      <button
+                        type="button"
+                        disabled={!canShrinkH}
+                        onClick={() => handleResizeModuleSpan(modKey, mod.colSpan, mod.rowSpan - 1)}
+                        title={t("modGrid.shrinkH")}
+                        className="rounded bg-black/6 px-1 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <span className="opacity-70">{mod.rowSpan}</span>
+                      <button
+                        type="button"
+                        disabled={!canGrowH}
+                        onClick={() => handleResizeModuleSpan(modKey, mod.colSpan, mod.rowSpan + 1)}
+                        title={t("modGrid.growH")}
+                        className="rounded bg-black/6 px-1 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      {otherPanels.length > 0 && (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMoveMenuKey((cur) => (cur === modKey ? null : modKey))
+                            }
+                            title={t("modGrid.moveToPanelTitle")}
+                            className="flex h-4 w-4 items-center justify-center rounded-full bg-black/8 text-[9px] font-bold leading-none hover:bg-black/16 dark:bg-white/12 cursor-pointer"
+                          >
+                            ▸
+                          </button>
+                          {moveMenuKey === modKey && (
+                            <div className="absolute right-0 top-5 z-50 min-w-28 rounded-xl border border-black/12 bg-white/98 p-1 shadow-lg dark:border-white/14 dark:bg-zinc-900">
+                              {otherPanels.map((op) => (
+                                <button
+                                  key={op.id}
+                                  type="button"
+                                  onClick={() => handleMoveToOtherPanel(mod, op.id)}
+                                  className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1 text-left text-[9.5px] font-semibold hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
+                                >
+                                  <ModularPanelIcon id={op.icon} className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">{op.title}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = removeModuleFromPanel(layoutsState, panel.id, modKey);
+                          if (res.ok) {
+                            setLayouts(res.state);
+                            flashStatus(t("focusLayout.parkedToast"));
+                          }
+                        }}
+                        title={t("focusLayout.parkTitle")}
+                        aria-label={t("focusLayout.parkAria")}
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-[10px] font-bold leading-none text-rose-600 transition hover:bg-rose-500 hover:text-white dark:text-rose-300 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Feedback rapido */}
+      {editMode && statusMsg && (
+        <div
+          role="status"
+          className={`mt-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+            statusWarn
+              ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
+              : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+          }`}
+        >
+          {statusMsg}
+        </div>
+      )}
+
+      {/* Toolbar & Dock (solo in Modifica) */}
+      {editMode && (
+        <div className="mt-2 w-full space-y-1.5">
+          {/* Toolbar principale griglia libera + pannelli custom */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-black/10 bg-black/4 px-2 py-1 text-[10px] dark:border-white/10 dark:bg-white/4">
+            <div className="flex flex-wrap items-center gap-1">
+              {/* Controlli colonne (1..6) e righe (1..5) */}
+              <div className="flex items-center gap-0.5 rounded-lg bg-black/6 px-1 py-0.5 font-bold tabular-nums dark:bg-white/10">
+                <button
+                  type="button"
+                  disabled={panel.cols <= MIN_GRID_COLS}
+                  onClick={() => handleChangeGridSize(-1, 0)}
+                  title={t("modGrid.removeCol")}
+                  className="rounded px-1 hover:bg-black/12 disabled:opacity-30 cursor-pointer"
+                >
+                  −
+                </button>
+                <span className="px-0.5 opacity-80">{panel.cols}C</span>
+                <button
+                  type="button"
+                  disabled={panel.cols >= MAX_GRID_COLS}
+                  onClick={() => handleChangeGridSize(1, 0)}
+                  title={t("modGrid.addCol")}
+                  className="rounded px-1 hover:bg-black/12 disabled:opacity-30 cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+
+              <div className="flex items-center gap-0.5 rounded-lg bg-black/6 px-1 py-0.5 font-bold tabular-nums dark:bg-white/10">
+                <button
+                  type="button"
+                  disabled={panel.rows <= MIN_GRID_ROWS}
+                  onClick={() => handleChangeGridSize(0, -1)}
+                  title={t("modGrid.removeRow")}
+                  className="rounded px-1 hover:bg-black/12 disabled:opacity-30 cursor-pointer"
+                >
+                  −
+                </button>
+                <span className="px-0.5 opacity-80">{panel.rows}R</span>
+                <button
+                  type="button"
+                  disabled={panel.rows >= MAX_GRID_ROWS}
+                  onClick={() => handleChangeGridSize(0, 1)}
+                  title={t("modGrid.addRow")}
+                  className="rounded px-1 hover:bg-black/12 disabled:opacity-30 cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setLayouts({
+                    ...layoutsState,
+                    widthMode:
+                      layoutsState.widthMode === "dynamic" ? "fixed" : "dynamic",
+                  })
+                }
+                title={t("focusLayout.widthModeTitle")}
+                className="rounded-lg bg-black/6 px-2 py-0.5 font-semibold hover:bg-black/12 dark:bg-white/10 cursor-pointer"
+              >
+                {layoutsState.widthMode === "dynamic"
+                  ? t("focusLayout.widthDynamic")
+                  : t("focusLayout.widthFixed")}
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setLayouts({
+                    ...layoutsState,
+                    emptyPolicy:
+                      layoutsState.emptyPolicy === "collapse" ? "keep" : "collapse",
+                  })
+                }
+                title={t("focusLayout.emptyPolicyTitle")}
+                className="rounded-lg bg-black/6 px-2 py-0.5 font-semibold hover:bg-black/12 dark:bg-white/10 cursor-pointer"
+              >
+                {layoutsState.emptyPolicy === "collapse"
+                  ? t("focusLayout.emptyCollapse")
+                  : t("focusLayout.emptyKeep")}
+              </button>
+
+              <label
+                className="flex items-center gap-1 rounded-lg bg-black/6 px-1.5 py-0.5 font-semibold dark:bg-white/10"
+                title={t("focusLayout.gapTitle")}
+              >
+                <span className="opacity-65">{t("focusLayout.gapLabel")}</span>
+                <input
+                  type="range"
+                  min={MIN_MODULE_GAP_PX}
+                  max={MAX_MODULE_GAP_PX}
+                  value={layoutsState.gapPx}
+                  onChange={(e) =>
+                    setLayouts({
+                      ...layoutsState,
+                      gapPx: clampGapPx(Number(e.target.value)),
+                    })
+                  }
+                  className="h-1 w-10 accent-[var(--wdi-accent)] cursor-pointer"
+                />
+                <span className="w-4 text-right tabular-nums opacity-80">
+                  {layoutsState.gapPx}
+                </span>
+              </label>
+
+              {onToggleSnapSound && (
+                <button
+                  type="button"
+                  onClick={onToggleSnapSound}
+                  aria-pressed={snapSoundEnabled}
+                  title={
+                    snapSoundEnabled
+                      ? t("focusLayout.snapSoundOn")
+                      : t("focusLayout.snapSoundOff")
+                  }
+                  className={`flex h-5 w-5 items-center justify-center rounded-lg cursor-pointer ${
+                    snapSoundEnabled ? "wdi-accent-chip" : "bg-black/6 opacity-55 dark:bg-white/10"
+                  }`}
+                >
+                  <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                    {snapSoundEnabled ? (
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    ) : (
+                      <path d="M22 9l-6 6M16 9l6 6" />
+                    )}
+                  </svg>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={!canCreateMorePanels}
+                onClick={() => handleCreateCustomPanel(false)}
+                title={t("modGrid.newPanelTitle")}
+                className="rounded-lg bg-black/6 px-2 py-0.5 font-bold hover:bg-black/12 disabled:opacity-40 dark:bg-white/10 cursor-pointer"
+              >
+                {t("modGrid.newPanelBtn")}
+              </button>
+
+              {!layoutsState.panels.some((p) => p.title === "Oggi") && (
+                <button
+                  type="button"
+                  disabled={!canCreateMorePanels}
+                  onClick={() => handleCreateCustomPanel(true)}
+                  title={t("modGrid.presetTodayTitle")}
+                  className="rounded-lg bg-black/6 px-2 py-0.5 font-semibold hover:bg-black/12 disabled:opacity-40 dark:bg-white/10 cursor-pointer"
+                >
+                  {t("modGrid.presetTodayBtn")}
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1">
+              {panel.custom && (
+                <>
+                  {isRenaming ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const res = renamePanel(layoutsState, panel.id, titleDraft);
+                        if (res.ok) setLayouts(res.state);
+                        setIsRenaming(false);
+                      }}
+                      className="flex items-center gap-0.5"
+                    >
+                      <input
+                        type="text"
+                        value={titleDraft}
+                        maxLength={24}
+                        autoFocus
+                        onChange={(e) => setTitleDraft(e.target.value)}
+                        className="w-20 rounded bg-black/8 px-1.5 py-0.5 text-[10px] outline-none dark:bg-white/12"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded wdi-accent-solid px-1.5 py-0.5 text-[9px] font-bold cursor-pointer"
+                      >
+                        OK
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setIsRenaming(true)}
+                        title={t("modGrid.renamePanelTitle")}
+                        className="rounded-lg bg-black/6 px-1.5 py-0.5 font-semibold hover:bg-black/12 dark:bg-white/10 cursor-pointer"
+                      >
+                        {panel.title}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const idx = (CUSTOM_PANEL_ICONS as readonly string[]).indexOf(panel.icon);
+                          const nextIcon = CUSTOM_PANEL_ICONS[(idx + 1) % CUSTOM_PANEL_ICONS.length];
+                          const res = renamePanel(layoutsState, panel.id, panel.title, nextIcon);
+                          if (res.ok) setLayouts(res.state);
+                        }}
+                        title={t("modGrid.cycleIconTitle")}
+                        className="flex h-5 w-5 items-center justify-center rounded-lg bg-black/6 hover:bg-black/12 dark:bg-white/10 cursor-pointer"
+                      >
+                        <ModularPanelIcon id={panel.icon} className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDeleteCurrentCustomPanel}
+                        title={t("modGrid.deletePanelTitle")}
+                        className="rounded-lg bg-rose-500/15 px-1.5 py-0.5 font-bold text-rose-600 hover:bg-rose-500 hover:text-white dark:text-rose-300 cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+
+              <span className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tabular-nums opacity-75 dark:bg-white/8">
+                {restGeometry.widthPx}×{restGeometry.heightPx}
+              </span>
+
+              {!panel.custom && onResetCurrentPanel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetCurrentPanel();
+                    flashStatus(t("focusLayout.resetToast"));
+                  }}
+                  className="rounded-lg bg-black/6 px-2 py-0.5 font-semibold opacity-80 hover:bg-black/12 hover:opacity-100 dark:bg-white/10 cursor-pointer"
+                >
+                  {t("focusLayout.resetBtn")}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setEditMode(false)}
+                className="rounded-lg wdi-accent-solid px-2.5 py-0.5 font-bold shadow-sm hover:opacity-90 cursor-pointer"
+              >
+                {t("focusLayout.doneBtn")}
+              </button>
+            </div>
+          </div>
+
+          {/* Dock Libreria Moduli (tutti i 9 moduli live!) */}
+          <div
+            ref={dockRef}
+            className={`flex flex-wrap items-center justify-center gap-1 rounded-xl border border-dashed px-2 py-1.5 transition ${
+              overDock
+                ? "border-rose-500/80 bg-rose-500/12"
+                : "border-black/12 bg-black/2 dark:border-white/12 dark:bg-white/2"
+            }`}
+          >
+            {overDock ? (
+              <span className="py-1 text-[10.5px] font-bold text-rose-600 dark:text-rose-300">
+                {t("focusLayout.dropToPark")}
+              </span>
+            ) : (
+              DEFAULT_MODULE_REGISTRY.map((entry) => {
+                const isPlacedSingleton =
+                  entry.singleton && placedSingletons.has(entry.id);
+                const label = getModuleDisplayName(entry.id, t);
+
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    disabled={isPlacedSingleton}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0 || isPlacedSingleton) return;
+                      e.stopPropagation();
+                      dragSessionRef.current = {
+                        source: "dock",
+                        moduleId: entry.id,
+                        moduleKey: entry.id,
+                        colSpan: entry.defaultColSpan,
+                        rowSpan: entry.defaultRowSpan,
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        activated: false,
+                        overDock: false,
+                        hoverBarPanelId: null,
+                        snapCol: null,
+                        snapRow: null,
+                        lastSnapKey: "",
+                      };
+                    }}
+                    onClick={() => handleQuickAddFromDock(entry.id)}
+                    title={
+                      isPlacedSingleton
+                        ? t("focusLayout.alreadyPlaced")
+                        : t("focusLayout.dockItemTitle", { name: label })
+                    }
+                    className={`flex touch-none select-none items-center gap-1 rounded-xl border px-2 py-1 text-[10px] font-semibold transition ${
+                      isPlacedSingleton
+                        ? "border-black/6 bg-black/3 opacity-45 cursor-not-allowed dark:border-white/6 dark:bg-white/3"
+                        : "border-black/12 bg-white/70 hover:border-[var(--wdi-accent)] hover:bg-white cursor-grab active:cursor-grabbing dark:border-white/12 dark:bg-white/6 dark:hover:bg-white/12"
+                    }`}
+                  >
+                    <ModularPanelIcon id={entry.id} className="h-3 w-3 shrink-0" />
+                    <span>{label}</span>
+                    <span className="rounded bg-black/6 px-1 py-px text-[8px] font-bold opacity-65 tabular-nums dark:bg-white/10">
+                      {isPlacedSingleton
+                        ? t("focusLayout.inPanelTag")
+                        : `${entry.defaultColSpan}×${entry.defaultRowSpan}`}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Ghost fluttuante */}
+      {editMode && draggingKey && ghostPos && (
+        <div
+          aria-hidden="true"
+          style={{ left: ghostPos.x, top: ghostPos.y }}
+          className={`pointer-events-none fixed z-50 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-bold text-white shadow-xl backdrop-blur-md ${
+            overDock
+              ? "border-rose-400 bg-rose-950/92"
+              : draggingModId === "pomodoro"
+              ? "border-[#f59e0b] bg-zinc-900/92"
+              : "border-[var(--wdi-accent)] bg-zinc-900/92"
+          }`}
+        >
+          <ModularPanelIcon id={draggingModId} className="h-3.5 w-3.5 shrink-0" />
+          <span>{getModuleDisplayName(draggingModId, t)}</span>
+          <span className="rounded bg-white/15 px-1 py-px text-[8.5px] tabular-nums">
+            {overDock ? t("focusLayout.ghostPark") : `${draggingSpan.c}×${draggingSpan.r}`}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+};

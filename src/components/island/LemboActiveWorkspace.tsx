@@ -122,6 +122,12 @@ import { useNews } from "../../hooks/useNews";
 import { useBarDragReorder } from "../../hooks/useBarDragReorder";
 import { usePanelLayoutState } from "../../hooks/usePanelLayoutState";
 import {
+  ModularPanelGrid,
+  ModularPanelIcon,
+  type ModularWidgetsBundle,
+} from "../plugins/modular/ModularPanelGrid";
+import { EtchedDivider } from "../ui/EtchedDivider";
+import {
   computePanelGeometry,
   createDefaultPanelLayoutsState,
 } from "../../utils/panelLayoutCore";
@@ -224,6 +230,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const [telemetryTab, setTelemetryTab] = useState<TelemetryTab>("sysmon");
   const [calendarExpandedView, setCalendarExpandedView] = useState<boolean>(false);
   const [focusEditMode, setFocusEditMode] = useState<boolean>(false);
+  const [activeCustomPanelId, setActiveCustomPanelId] = useState<string | null>(null);
+  const [dragHoverBarPanelId, setDragHoverBarPanelId] = useState<string | null>(null);
   const focusEditModeRef = useRef<boolean>(false);
   focusEditModeRef.current = focusEditMode;
   const panelLayouts = usePanelLayoutState();
@@ -297,11 +305,23 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const activePlugin: PluginId | null =
     pinnedPlugin ?? hoveredPlugin ?? liveActivityPlugin;
 
+  const customPanels = useMemo(
+    () => panelLayouts.layoutsState.panels.filter((p) => p.custom),
+    [panelLayouts.layoutsState.panels]
+  );
+
   useEffect(() => {
-    if (activePlugin !== "notes" && focusEditModeRef.current) {
+    if (activeCustomPanelId && !customPanels.some((p) => p.id === activeCustomPanelId)) {
+      setActiveCustomPanelId(null);
       setFocusEditMode(false);
     }
-  }, [activePlugin]);
+  }, [activeCustomPanelId, customPanels]);
+
+  useEffect(() => {
+    if (activePlugin !== "notes" && !activeCustomPanelId && focusEditModeRef.current) {
+      setFocusEditMode(false);
+    }
+  }, [activePlugin, activeCustomPanelId]);
 
   useEffect(() => {
     if (!focusEditMode) return;
@@ -813,6 +833,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       }
       if (target) {
         setOverflowOpen(false);
+        setActiveCustomPanelId(null);
         clearLiveActivityTimer();
         setLiveActivityPlugin(null);
         setHoveredPlugin(null);
@@ -951,7 +972,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     if (Date.now() < suppressHoverUntilRef.current) return;
     clearCloseTimer();
     // Se un pannello è aperto e fissato, il passaggio del mouse sulle altre icone non deve chiuderlo né aprirle
-    if (pinnedPluginRef.current) return;
+    if (pinnedPluginRef.current || activeCustomPanelId) return;
     clearLiveActivityTimer();
     setLiveActivityPlugin(null);
     setHoveredPlugin(id);
@@ -1101,31 +1122,32 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     if (iconsRowRef.current) ro.observe(iconsRowRef.current);
 
     return () => ro.disconnect();
-  }, [primaryBarPlugins.length, hasOverflowIcons, plugins]);
+  }, [primaryBarPlugins.length, hasOverflowIcons, plugins, customPanels.length]);
 
   // Misura altezza del solo pannello espanso attivo
   useEffect(() => {
+    const hasExpandedPanel = Boolean(activePlugin || activeCustomPanelId || isOverflowDrawerVisible);
     const measureExpanded = () => {
       if (isCollapsingRef.current || wheelSqueezeActiveRef.current) return;
-      if ((activePlugin || isOverflowDrawerVisible) && expandedInnerEl) {
+      if (hasExpandedPanel && expandedInnerEl) {
         const h = Math.ceil(expandedInnerEl.offsetHeight);
         if (h > 0) {
           setContentHeight((prev) => (prev !== h ? h : prev));
         }
-      } else if (!activePlugin && !isOverflowDrawerVisible) {
+      } else if (!hasExpandedPanel) {
         setContentHeight((prev) => (prev === 0 ? prev : 0));
       }
     };
 
     measureExpanded();
-    if (!expandedInnerEl || (!activePlugin && !isOverflowDrawerVisible)) {
+    if (!expandedInnerEl || !hasExpandedPanel) {
       return;
     }
     const ro = new ResizeObserver(measureExpanded);
     ro.observe(expandedInnerEl);
 
     return () => ro.disconnect();
-  }, [activePlugin, isOverflowDrawerVisible, expandedInnerEl]);
+  }, [activePlugin, activeCustomPanelId, isOverflowDrawerVisible, expandedInnerEl]);
 
   useEffect(() => {
     const prev = prevActivePluginRef.current;
@@ -1253,16 +1275,30 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     }, 240);
   }, [collapsedWidth, activePlugin, isCollapsingToUltra, isEnteringFromUltra]);
   const safeCollapseW = Math.max(74, Math.min(720, collapseTargetWidth));
+  const activeCustomPanelObj = activeCustomPanelId
+    ? customPanels.find((p) => p.id === activeCustomPanelId) ?? null
+    : null;
+  const customPanelWidth = activeCustomPanelObj
+    ? computePanelGeometry(activeCustomPanelObj, {
+        gapPx: panelLayouts.layoutsState.gapPx,
+        widthMode: panelLayouts.layoutsState.widthMode,
+        emptyPolicy: panelLayouts.layoutsState.emptyPolicy,
+        editMode: focusEditMode,
+        maxInnerWidth: Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8),
+      }).widthPx
+    : collapsedWidth;
   const targetWidth = isCollapsingToUltra
     ? safeCollapseW
     : activePlugin
     ? Math.max(collapsedWidth, getTabWidth(activePlugin))
+    : activeCustomPanelObj
+    ? Math.max(collapsedWidth, customPanelWidth)
     : isOverflowDrawerVisible
     ? Math.max(collapsedWidth, 300)
     : collapsedWidth;
   const targetHeight = isCollapsingToUltra
     ? ULTRA_COMPACT_HEIGHT
-    : (activePlugin || isOverflowDrawerVisible) && contentHeight > 0
+    : (activePlugin || activeCustomPanelObj || isOverflowDrawerVisible) && contentHeight > 0
     ? COLLAPSED_HEIGHT + contentHeight
     : COLLAPSED_HEIGHT;
 
@@ -1289,7 +1325,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       wheelSqueezeActiveRef,
       syncLiveFrameRef,
       appearancePrefs,
-      activePlugin,
+      activePlugin: activePlugin ?? (activeCustomPanelObj ? ("notes" as PluginId) : null),
       targetWidth,
       targetHeight,
       viewportWidth,
@@ -1466,6 +1502,69 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     pomodoro,
   });
 
+  const handleSwitchModularPanel = (targetPanelId: string) => {
+    clearCloseTimer();
+    clearLiveActivityTimer();
+    setLiveActivityPlugin(null);
+    setHoveredPlugin(null);
+    setOverflowOpen(false);
+    if (targetPanelId === "focus") {
+      setActiveCustomPanelId(null);
+      setPinnedPlugin("notes");
+    } else {
+      setPinnedPlugin(null);
+      setActiveCustomPanelId(targetPanelId);
+    }
+  };
+
+  const modularWidgetsBundle: ModularWidgetsBundle = {
+    notes,
+    notesPrefs,
+    onAddNote: addNoteItem,
+    onToggleNoteDone: toggleNoteDone,
+    onToggleNotePin: toggleNotePin,
+    onSetNoteTag: setNoteTag,
+    onDeleteNote: deleteNoteItem,
+    onClearCompletedNotes: clearCompletedNotes,
+    pomodoro,
+    pomodoroPrefs,
+    onPomodoroToggleRunning,
+    onPomodoroReset,
+    onPomodoroSwitchPhase,
+    onPomodoroSetCustomMinutes,
+    onPomodoroToggleSound: () => {
+      savePrefJson(POMODORO_PREFS_KEY, {
+        ...pomodoroPrefs,
+        soundEnabled: !pomodoroPrefs.soundEnabled,
+      });
+    },
+    todayEvents: todayPomodoroEvents,
+    googleAuthenticated: google.authenticated,
+    pomodoroTarget: pomodoroFocusTarget,
+    onPomodoroSelectTarget,
+    eyeBreakEnabled: pomodoroEyeBreakEnabled,
+    onToggleEyeBreak: onPomodoroToggleEyeBreak,
+    eyeBreakDue: pomodoroEyeBreakDue,
+    eyeBreakSecondsLeft: pomodoroEyeBreakSecondsLeft,
+    onStartEyeBreak: onPomodoroStartEyeBreak,
+    onDismissEyeBreak: onPomodoroDismissEyeBreak,
+    weather,
+    weatherPrefs,
+    weatherIconStyle: appearancePrefs.weatherIconStyle,
+    onRefreshWeather: refresh,
+    battery,
+    btDevices,
+    sysmon,
+    volume,
+    onSetVolumePercent: setVolumePercent,
+    onToggleMute: toggleMute,
+    quickActions,
+    onToggleWifi: toggleWifi,
+    onToggleBluetooth: toggleBluetooth,
+    onToggleAirplaneMode: toggleAirplaneMode,
+    onRunSystemAction: runSystemAction,
+  };
+
   return (
     <div
       className="relative flex h-screen w-screen items-start justify-center pt-0 m-0"
@@ -1477,6 +1576,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         if (pinnedPlugin) setPinnedPlugin(null);
         if (liveActivityPlugin) setLiveActivityPlugin(null);
         if (overflowOpen) setOverflowOpen(false);
+        if (activeCustomPanelId) setActiveCustomPanelId(null);
       }}
     >
       <motion.div
@@ -1578,7 +1678,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           isCollapsingToUltra={isCollapsingToUltra}
           isEnteringFromUltra={isEnteringFromUltra}
           activePlugin={activePlugin}
-          isOverflowDrawerVisible={isOverflowDrawerVisible}
+          isOverflowDrawerVisible={isOverflowDrawerVisible || Boolean(activeCustomPanelObj)}
           suppressCaustic={isBarWidthResizing}
           domHandleRef={backdropDomRef}
           notchSpotlightRef={notchSpotlightRef}
@@ -1696,6 +1796,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               return (
                 <button
                   key={plugin.id}
+                  data-panel-drop-id={plugin.id === "notes" ? "focus" : undefined}
                   ref={(el) => registerIconButton(plugin.id, el)}
                   type="button"
                   title={
@@ -1734,6 +1835,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                     suppressHoverUntilRef.current = 0;
                     clearLiveActivityTimer();
                     setLiveActivityPlugin(null);
+                    setActiveCustomPanelId(null);
                     setHoveredPlugin(null);
                     setPinnedPlugin((prev) =>
                       prev === plugin.id ? null : plugin.id
@@ -1755,6 +1857,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                     ${
                       isDraggingThis
                         ? "wdi-chip-active bg-black/15 shadow-md ring-1 ring-current/40 cursor-grabbing transition-none dark:bg-white/20"
+                        : plugin.id === "notes" && dragHoverBarPanelId === "focus"
+                        ? "wdi-chip-active ring-2 ring-[var(--wdi-accent)] scale-110 transition-all duration-150 cursor-pointer"
                         : isActive
                         ? "wdi-chip-active transition-colors duration-150 cursor-pointer"
                         : "transition-colors duration-150 cursor-pointer hover:bg-black/6 dark:hover:bg-white/10"
@@ -1823,6 +1927,53 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             >
               <span className="wdi-icon-glyph leading-none">⋯</span>
             </button>
+          )}
+
+          {/* Icone pannelli personalizzati (+) */}
+          {customPanels.length > 0 && (
+            <div className="ml-0.5 flex items-center gap-1 border-l border-black/12 pl-1.5 dark:border-white/15">
+              {customPanels.map((cp) => {
+                const isActiveCp = activeCustomPanelId === cp.id && !activePlugin;
+                const isDragTargetCp = dragHoverBarPanelId === cp.id;
+                return (
+                  <button
+                    key={cp.id}
+                    type="button"
+                    data-panel-drop-id={cp.id}
+                    title={cp.title}
+                    aria-label={cp.title}
+                    onMouseEnter={() => {
+                      if (pinnedPluginRef.current || activeCustomPanelId) return;
+                      clearCloseTimer();
+                      setHoveredPlugin(null);
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      clearLiveActivityTimer();
+                      setLiveActivityPlugin(null);
+                      setHoveredPlugin(null);
+                      setPinnedPlugin(null);
+                      setOverflowOpen(false);
+                      setActiveCustomPanelId((prev) => (prev === cp.id ? null : cp.id));
+                    }}
+                    style={
+                      isActiveCp
+                        ? { boxShadow: `0 0 0 1.5px ${accentMeta.hex}` }
+                        : undefined
+                    }
+                    className={`wdi-icon-chip flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
+                      isDragTargetCp
+                        ? "wdi-chip-active scale-110 ring-2 ring-[var(--wdi-accent)]"
+                        : isActiveCp
+                        ? "wdi-chip-active bg-black/10 dark:bg-white/15"
+                        : "opacity-80 hover:bg-black/8 hover:opacity-100 dark:hover:bg-white/12"
+                    }`}
+                  >
+                    <ModularPanelIcon id={cp.icon} className="h-4 w-4" />
+                  </button>
+                );
+              })}
+            </div>
           )}
 
           {/* Separatore verticale */}
@@ -2057,6 +2208,38 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 radioIsBuffering: webRadio.isBuffering,
               }}
             />
+          )}
+          {!activePlugin && activeCustomPanelObj && (
+            <motion.div
+              key={`custom-panel-${activeCustomPanelObj.id}`}
+              ref={setExpandedInnerEl}
+              initial={panelSwitchMotion.initial}
+              animate={panelSwitchMotion.animate}
+              transition={panelSwitchMotion.transition}
+              className="w-full px-3.5 pb-3.5 pt-0.5"
+            >
+              <EtchedDivider className="mb-2" />
+              <ModularPanelGrid
+                panelId={activeCustomPanelObj.id}
+                widgets={modularWidgetsBundle}
+                layoutsState={panelLayouts.layoutsState}
+                onChangeLayoutsState={panelLayouts.updateLayoutsState}
+                onSwitchToPanel={handleSwitchModularPanel}
+                onDragHoverBarPanel={setDragHoverBarPanelId}
+                editMode={focusEditMode}
+                onEditModeChange={(next) => {
+                  setFocusEditMode(next);
+                  if (next) {
+                    clearCloseTimer();
+                    setHoveredPlugin(null);
+                    setPinnedPlugin(null);
+                  }
+                }}
+                snapSoundEnabled={panelLayouts.snapSoundEnabled}
+                onToggleSnapSound={panelLayouts.toggleSnapSound}
+                onPlaySnapTick={panelLayouts.playSnapTick}
+              />
+            </motion.div>
           )}
           {activePlugin && (
             <IslandExpandedPanel
@@ -2395,39 +2578,12 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onStopLanShare: stopLanShare,
               }}
               notesProps={{
-                notes,
-                notesPrefs,
-                onAddNote: addNoteItem,
-                onToggleNoteDone: toggleNoteDone,
-                onToggleNotePin: toggleNotePin,
-                onSetNoteTag: setNoteTag,
-                onDeleteNote: deleteNoteItem,
-                onClearCompletedNotes: clearCompletedNotes,
-                pomodoro,
-                pomodoroPrefs,
-                onPomodoroToggleRunning,
-                onPomodoroReset,
-                onPomodoroSwitchPhase,
-                onPomodoroSetCustomMinutes,
-                onPomodoroToggleSound: () => {
-                  savePrefJson(POMODORO_PREFS_KEY, {
-                    ...pomodoroPrefs,
-                    soundEnabled: !pomodoroPrefs.soundEnabled,
-                  });
-                },
-                todayEvents: todayPomodoroEvents,
-                googleAuthenticated: google.authenticated,
-                pomodoroTarget: pomodoroFocusTarget,
-                onPomodoroSelectTarget,
-                eyeBreakEnabled: pomodoroEyeBreakEnabled,
-                onToggleEyeBreak: onPomodoroToggleEyeBreak,
-                eyeBreakDue: pomodoroEyeBreakDue,
-                eyeBreakSecondsLeft: pomodoroEyeBreakSecondsLeft,
-                onStartEyeBreak: onPomodoroStartEyeBreak,
-                onDismissEyeBreak: onPomodoroDismissEyeBreak,
+                ...modularWidgetsBundle,
                 layoutsState: panelLayouts.layoutsState,
                 onChangeLayoutsState: panelLayouts.updateLayoutsState,
                 onResetFocusLayout: panelLayouts.resetFocusPanelLayout,
+                onSwitchToPanel: handleSwitchModularPanel,
+                onDragHoverBarPanel: setDragHoverBarPanelId,
                 editMode: focusEditMode,
                 onEditModeChange: (next) => {
                   setFocusEditMode(next);
@@ -2435,6 +2591,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                     clearCloseTimer();
                     setHoveredPlugin(null);
                     setPinnedPlugin("notes");
+                    setActiveCustomPanelId(null);
                   }
                 },
                 snapSoundEnabled: panelLayouts.snapSoundEnabled,
