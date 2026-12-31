@@ -11,6 +11,7 @@ export interface FocusExpandedCardProps extends ModularWidgetsBundle {
   onResetFocusLayout?: () => void;
   onSwitchToPanel?: (panelId: string) => void;
   onDragHoverBarPanel?: (panelId: string | null) => void;
+  onClockSettingsOpenChange?: (open: boolean) => void;
   editMode?: boolean;
   onEditModeChange?: (next: boolean) => void;
   snapSoundEnabled?: boolean;
@@ -24,6 +25,7 @@ export const FocusExpandedCard: React.FC<FocusExpandedCardProps> = ({
   onResetFocusLayout,
   onSwitchToPanel,
   onDragHoverBarPanel,
+  onClockSettingsOpenChange,
   editMode,
   onEditModeChange,
   snapSoundEnabled,
@@ -40,6 +42,7 @@ export const FocusExpandedCard: React.FC<FocusExpandedCardProps> = ({
       onResetCurrentPanel={onResetFocusLayout}
       onSwitchToPanel={onSwitchToPanel}
       onDragHoverBarPanel={onDragHoverBarPanel}
+      onClockSettingsOpenChange={onClockSettingsOpenChange}
       editMode={editMode}
       onEditModeChange={onEditModeChange}
       snapSoundEnabled={snapSoundEnabled}

@@ -55,6 +55,12 @@ import type {
 import { NotesExpandedCard } from "../NotesWidget";
 import { PomodoroExpandedCard } from "../PomodoroWidget";
 import { ClockModuleCard } from "../ClockModuleCard";
+import {
+  type ClockModulePrefs,
+  loadClockPrefs,
+  saveClockPrefs,
+} from "../clock/clockTypes";
+import { ClockSettingsOverlay } from "../clock/ClockSettingsOverlay";
 import { ColorPickerPanel } from "../ColorPickerPanel";
 import {
   BatteryModuleCard,
@@ -281,6 +287,7 @@ interface ModularPanelGridProps {
   onResetCurrentPanel?: () => void;
   onSwitchToPanel?: (panelId: string) => void;
   onDragHoverBarPanel?: (panelId: string | null) => void;
+  onClockSettingsOpenChange?: (open: boolean) => void;
   editMode?: boolean;
   onEditModeChange?: (next: boolean) => void;
   snapSoundEnabled?: boolean;
@@ -296,6 +303,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   onResetCurrentPanel,
   onSwitchToPanel,
   onDragHoverBarPanel,
+  onClockSettingsOpenChange,
   editMode: externalEditMode,
   onEditModeChange,
   snapSoundEnabled = true,
@@ -390,6 +398,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const [isRenaming, setIsRenaming] = useState<boolean>(false);
   const [titleDraft, setTitleDraft] = useState<string>(panel.title);
   const [moveMenuKey, setMoveMenuKey] = useState<string | null>(null);
+  const [openClockSettingsKey, setOpenClockSettingsKey] = useState<string | null>(null);
+  const [clockPrefsCache, setClockPrefsCache] = useState<Record<string, ClockModulePrefs>>({});
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -413,6 +423,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   onSwitchToPanelRef.current = onSwitchToPanel;
   const onDragHoverBarPanelRef = useRef(onDragHoverBarPanel);
   onDragHoverBarPanelRef.current = onDragHoverBarPanel;
+  const onClockSettingsOpenChangeRef = useRef(onClockSettingsOpenChange);
+  onClockSettingsOpenChangeRef.current = onClockSettingsOpenChange;
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -421,6 +433,49 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     setIsRenaming(false);
     setMoveMenuKey(null);
   }, [panel.id, panel.title]);
+
+  useEffect(() => {
+    if (editMode) {
+      setOpenClockSettingsKey(null);
+    }
+  }, [editMode]);
+
+  useEffect(() => {
+    if (
+      openClockSettingsKey &&
+      !panel.items.some((m) => getModuleIdentity(m) === openClockSettingsKey)
+    ) {
+      setOpenClockSettingsKey(null);
+    }
+  }, [openClockSettingsKey, panel.items]);
+
+  useEffect(() => {
+    onClockSettingsOpenChangeRef.current?.(Boolean(openClockSettingsKey));
+  }, [openClockSettingsKey]);
+
+  useEffect(() => {
+    return () => {
+      onClockSettingsOpenChangeRef.current?.(false);
+    };
+  }, []);
+
+  const getClockPrefs = useCallback(
+    (modKey: string): ClockModulePrefs =>
+      clockPrefsCache[modKey] ?? loadClockPrefs(modKey),
+    [clockPrefsCache]
+  );
+
+  const updateClockPrefs = useCallback(
+    (modKey: string, patch: Partial<ClockModulePrefs>) => {
+      setClockPrefsCache((prev) => {
+        const base = prev[modKey] ?? loadClockPrefs(modKey);
+        const next: ClockModulePrefs = { ...base, ...patch };
+        saveClockPrefs(modKey, next);
+        return { ...prev, [modKey]: next };
+      });
+    },
+    []
+  );
 
   const flashStatus = useCallback((msg: string, warn = false) => {
     setStatusMsg(msg);
@@ -956,6 +1011,13 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             rowSpan={mod.rowSpan}
             instanceKey={modKey}
             editMode={editMode}
+            prefs={getClockPrefs(modKey)}
+            onOpenSettings={() => {
+              setClockPrefsCache((prev) =>
+                prev[modKey] ? prev : { ...prev, [modKey]: loadClockPrefs(modKey) }
+              );
+              setOpenClockSettingsKey(modKey);
+            }}
           />
         );
       case "weather":
@@ -1025,9 +1087,19 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const canCreateMorePanels =
     layoutsState.panels.filter((p) => p.custom).length < MAX_CUSTOM_PANELS;
 
+  const activeClockSettingsMod = openClockSettingsKey
+    ? panel.items.find((m) => getModuleIdentity(m) === openClockSettingsKey) ?? null
+    : null;
+  const isWideSettingsSheet = gridWidthPx >= 500;
+
   return (
     <div
       onClick={(e) => e.stopPropagation()}
+      style={
+        activeClockSettingsMod
+          ? { minHeight: isWideSettingsSheet ? "290px" : "404px" }
+          : undefined
+      }
       className="group/mod-panel relative flex w-full min-w-0 flex-col items-center"
     >
       {/* Pulsante discreto Modifica (zero ingombro verticale a riposo) */}
@@ -1174,6 +1246,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                       : isPomodoro
                       ? "scale-[0.985] border-dashed border-[#f59e0b]/65 bg-black/4 cursor-grab active:cursor-grabbing dark:bg-white/5"
                       : "scale-[0.985] border-dashed border-[var(--wdi-accent)]/60 bg-black/4 cursor-grab active:cursor-grabbing dark:bg-white/5"
+                    : mod.id === "clock"
+                    ? "border-transparent bg-transparent"
                     : "border-black/10 bg-black/3 dark:border-white/10 dark:bg-white/4"
                 } ${isShaking ? "translate-x-1 ring-2 ring-rose-500/70" : ""}`}
               >
@@ -1617,6 +1691,18 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {/* Impostazioni inline Flip Clock (sempre dentro hit-test Win32 della notch) */}
+      {activeClockSettingsMod && openClockSettingsKey && (
+        <ClockSettingsOverlay
+          prefs={getClockPrefs(openClockSettingsKey)}
+          colSpan={activeClockSettingsMod.colSpan}
+          rowSpan={activeClockSettingsMod.rowSpan}
+          wideMode={isWideSettingsSheet}
+          onUpdatePrefs={(patch) => updateClockPrefs(openClockSettingsKey, patch)}
+          onClose={() => setOpenClockSettingsKey(null)}
+        />
       )}
 
       {/* Ghost fluttuante */}

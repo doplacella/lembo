@@ -234,6 +234,9 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const [dragHoverBarPanelId, setDragHoverBarPanelId] = useState<string | null>(null);
   const focusEditModeRef = useRef<boolean>(false);
   focusEditModeRef.current = focusEditMode;
+  const [clockSettingsOpen, setClockSettingsOpen] = useState<boolean>(false);
+  const clockSettingsOpenRef = useRef<boolean>(false);
+  clockSettingsOpenRef.current = clockSettingsOpen;
   const panelLayouts = usePanelLayoutState();
   const [barBehaviorPrefs, setBarBehaviorPrefs] =
     useState<BarBehaviorPreferences>(() =>
@@ -957,7 +960,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   });
 
   const scheduleCloseExpanded = () => {
-    if (isDragActivated() || focusEditModeRef.current) return;
+    if (isDragActivated() || focusEditModeRef.current || clockSettingsOpenRef.current) return;
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
       setHoveredPlugin(null);
@@ -1245,13 +1248,14 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       return Math.min(820, maxInnerW);
     }
     if (pluginId === "notes") {
-      return computePanelGeometry(focusPanelLayout, {
+      const baseW = computePanelGeometry(focusPanelLayout, {
         gapPx: panelLayouts.layoutsState.gapPx,
         widthMode: panelLayouts.layoutsState.widthMode,
         emptyPolicy: panelLayouts.layoutsState.emptyPolicy,
         editMode: focusEditMode,
         maxInnerWidth: maxInnerW,
       }).widthPx;
+      return clockSettingsOpen ? Math.min(maxInnerW, Math.max(baseW, 326)) : baseW;
     }
     return getPluginTabWidth(pluginId, mediaPrefs, maxInnerW);
   };
@@ -1279,13 +1283,17 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     ? customPanels.find((p) => p.id === activeCustomPanelId) ?? null
     : null;
   const customPanelWidth = activeCustomPanelObj
-    ? computePanelGeometry(activeCustomPanelObj, {
-        gapPx: panelLayouts.layoutsState.gapPx,
-        widthMode: panelLayouts.layoutsState.widthMode,
-        emptyPolicy: panelLayouts.layoutsState.emptyPolicy,
-        editMode: focusEditMode,
-        maxInnerWidth: Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8),
-      }).widthPx
+    ? (() => {
+        const maxInnerW = Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8);
+        const baseW = computePanelGeometry(activeCustomPanelObj, {
+          gapPx: panelLayouts.layoutsState.gapPx,
+          widthMode: panelLayouts.layoutsState.widthMode,
+          emptyPolicy: panelLayouts.layoutsState.emptyPolicy,
+          editMode: focusEditMode,
+          maxInnerWidth: maxInnerW,
+        }).widthPx;
+        return clockSettingsOpen ? Math.min(maxInnerW, Math.max(baseW, 326)) : baseW;
+      })()
     : collapsedWidth;
   const targetWidth = isCollapsingToUltra
     ? safeCollapseW
@@ -1569,7 +1577,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     <div
       className="relative flex h-screen w-screen items-start justify-center pt-0 m-0"
       onClick={() => {
-        if (focusEditModeRef.current) return;
+        if (focusEditModeRef.current || clockSettingsOpenRef.current) return;
         dragOpenedClipboardRef.current = false;
         suppressHoverUntilRef.current = 0;
         if (hoveredPlugin) setHoveredPlugin(null);
@@ -2226,6 +2234,13 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onChangeLayoutsState={panelLayouts.updateLayoutsState}
                 onSwitchToPanel={handleSwitchModularPanel}
                 onDragHoverBarPanel={setDragHoverBarPanelId}
+                onClockSettingsOpenChange={(open) => {
+                  setClockSettingsOpen(open);
+                  if (open) {
+                    clearCloseTimer();
+                    setHoveredPlugin(null);
+                  }
+                }}
                 editMode={focusEditMode}
                 onEditModeChange={(next) => {
                   setFocusEditMode(next);
@@ -2584,6 +2599,15 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onResetFocusLayout: panelLayouts.resetFocusPanelLayout,
                 onSwitchToPanel: handleSwitchModularPanel,
                 onDragHoverBarPanel: setDragHoverBarPanelId,
+                onClockSettingsOpenChange: (open) => {
+                  setClockSettingsOpen(open);
+                  if (open) {
+                    clearCloseTimer();
+                    setHoveredPlugin(null);
+                    setPinnedPlugin("notes");
+                    setActiveCustomPanelId(null);
+                  }
+                },
                 editMode: focusEditMode,
                 onEditModeChange: (next) => {
                   setFocusEditMode(next);
