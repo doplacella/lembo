@@ -777,7 +777,13 @@ export const FocusExpandedCard: React.FC<FocusExpandedCardProps> = ({
         />
       );
     }
-    return <ClockModuleCard shape={mod.shape} instanceKey={`${phId}-clock`} />;
+    return (
+      <ClockModuleCard
+        shape={mod.shape}
+        instanceKey={`${phId}-clock`}
+        editMode={editMode}
+      />
+    );
   };
 
   const gridGap = layoutsState.gapPx;
@@ -935,7 +941,9 @@ export const FocusExpandedCard: React.FC<FocusExpandedCardProps> = ({
                   draggingId === mod.id && draggingSourcePhId === ph.id;
                 const isShaking = shakeKey === `${ph.id}:${mod.id}`;
                 const cardPadding =
-                  mod.shape === "1x1"
+                  mod.id === "clock"
+                    ? "p-0"
+                    : mod.shape === "1x1"
                     ? "p-2"
                     : mod.shape === "1x2"
                     ? "p-2"
