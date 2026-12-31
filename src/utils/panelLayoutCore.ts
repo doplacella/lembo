@@ -153,7 +153,7 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     maxRowSpan: 3,
     defaultColSpan: 1,
     defaultRowSpan: 1,
-    singleton: false,
+    singleton: true,
   },
   {
     id: "weather",
@@ -963,7 +963,7 @@ function migrateV1Panel(
       const row = span.rowSpan === 2 ? 0 : Math.floor(cell / 2);
       if (!isSpanSupportedForModule(modId, span.colSpan, span.rowSpan, registry)) continue;
       if (!canPlaceRectAt(tempPanel, col, row, span.colSpan, span.rowSpan)) continue;
-      const instanceKey = reg.singleton ? undefined : `${phId}-${modId}`;
+      const instanceKey = !reg.singleton || modId === "clock" ? `${phId}-${modId}` : undefined;
       items.push(
         instanceKey
           ? { id: modId, instanceKey, col, row, colSpan: span.colSpan, rowSpan: span.rowSpan }

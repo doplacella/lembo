@@ -43,6 +43,7 @@ pub struct WindowTransform {
 }
 
 pub type SharedHitBox = Arc<Mutex<LogicalRect>>;
+pub type SharedPopoverHitBox = Arc<Mutex<Option<LogicalRect>>>;
 pub type SharedWindowTransform = Arc<Mutex<WindowTransform>>;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -238,6 +239,49 @@ fn evaluate_cursor_hit(
     (inside, sleep_ms)
 }
 
+fn evaluate_cursor_hit_with_popover(
+    rel_x: f64,
+    rel_y: f64,
+    rect: LogicalRect,
+    popover_rect: Option<LogicalRect>,
+    is_left_button_down: bool,
+    drag_started_outside: bool,
+) -> (bool, u64) {
+    let (inside_main, main_sleep_ms) = evaluate_cursor_hit(
+        rel_x,
+        rel_y,
+        rect,
+        is_left_button_down,
+        drag_started_outside,
+    );
+    if inside_main {
+        return (true, 16);
+    }
+
+    // I drag esterni (file OLE) non devono mai agganciare un popover di impostazioni flottante
+    if !rel_x.is_finite() || !rel_y.is_finite() || (is_left_button_down && drag_started_outside) {
+        return (false, main_sleep_ms);
+    }
+
+    let Some(pop) = popover_rect.filter(|r| is_valid_rect(*r)) else {
+        return (false, main_sleep_ms);
+    };
+
+    let (pad_x, pad_y) = if is_left_button_down {
+        (INTERNAL_HOLD_PAD_X, INTERNAL_HOLD_PAD_Y)
+    } else {
+        (HOVER_HIT_PAD_X, HOVER_HIT_PAD_Y)
+    };
+    let inside_popover = is_point_in_rect_with_pad(rel_x, rel_y, pop, pad_x, pad_y, pad_y);
+    let max_bottom = (rect.y + rect.height).max(pop.y + pop.height);
+    let sleep_ms = if inside_popover || rel_y <= (max_bottom + 140.0) || is_left_button_down {
+        16
+    } else {
+        48
+    };
+    (inside_popover, sleep_ms)
+}
+
 unsafe fn inspect_foreground_window(
     own_hwnd_raw: isize,
     origin_x_px: i32,
@@ -344,6 +388,7 @@ fn reassert_window_topmost(window: &WebviewWindow, hwnd_raw: isize) {
 pub fn spawn_cursor_hit_tester(
     window: WebviewWindow,
     hit_box: SharedHitBox,
+    popover_hit_box: SharedPopoverHitBox,
     transform: SharedWindowTransform,
 ) {
     std::thread::spawn(move || {
@@ -430,6 +475,7 @@ pub fn spawn_cursor_hit_tester(
             let rel_y = (cursor.y - origin_y) as f64 / scale;
 
             let rect = *hit_box.lock().unwrap();
+            let popover_rect = *popover_hit_box.lock().unwrap();
             let is_left_button_down =
                 unsafe { (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 };
             if is_left_button_down && !prev_left_button_down {
@@ -439,10 +485,11 @@ pub fn spawn_cursor_hit_tester(
             }
             prev_left_button_down = is_left_button_down;
 
-            let (inside, next_sleep_ms) = evaluate_cursor_hit(
+            let (inside, next_sleep_ms) = evaluate_cursor_hit_with_popover(
                 rel_x,
                 rel_y,
                 rect,
+                popover_rect,
                 is_left_button_down,
                 drag_started_outside,
             );
@@ -783,6 +830,55 @@ mod tests {
         assert_eq!(
             decide_drag_fallback(true, false, false, Some(90), Some(180)),
             DragFallbackAction::Cancel
+        );
+    }
+
+    #[test]
+    fn evaluates_floating_popover_hit_box_without_expanding_external_drag() {
+        let bar = LogicalRect {
+            x: 396.0,
+            y: 0.0,
+            width: 168.0,
+            height: 148.0,
+            ear_width: 0.0,
+        };
+        let popover = Some(LogicalRect {
+            x: 574.0,
+            y: 36.0,
+            width: 276.0,
+            height: 430.0,
+            ear_width: 0.0,
+        });
+
+        // Hover normale dentro al popover flottante -> intercettato
+        assert_eq!(
+            evaluate_cursor_hit_with_popover(700.0, 200.0, bar, popover, false, false),
+            (true, 16)
+        );
+        // Spazio vuoto tra pannello e popover (x = 569) -> click-through verso Windows
+        assert_eq!(
+            evaluate_cursor_hit_with_popover(569.0, 200.0, bar, popover, false, false),
+            (false, 16)
+        );
+        // Slider trascinato dentro il popover (hold iniziato interno) -> piccolo margine
+        assert_eq!(
+            evaluate_cursor_hit_with_popover(854.0, 200.0, bar, popover, true, false),
+            (true, 16)
+        );
+        // Drag file esterno sopra il popover -> ignorato (solo la barra accetta drop OLE)
+        assert_eq!(
+            evaluate_cursor_hit_with_popover(700.0, 200.0, bar, popover, true, true),
+            (false, 16)
+        );
+        // Drag file esterno sopra la barra -> intercettato normalmente
+        assert_eq!(
+            evaluate_cursor_hit_with_popover(480.0, 40.0, bar, popover, true, true),
+            (true, 16)
+        );
+        // Senza popover aperto -> comportamento identico a evaluate_cursor_hit
+        assert_eq!(
+            evaluate_cursor_hit_with_popover(700.0, 200.0, bar, None, false, false),
+            evaluate_cursor_hit(700.0, 200.0, bar, false, false)
         );
     }
 }

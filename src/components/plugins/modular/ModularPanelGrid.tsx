@@ -399,6 +399,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const [titleDraft, setTitleDraft] = useState<string>(panel.title);
   const [moveMenuKey, setMoveMenuKey] = useState<string | null>(null);
   const [openClockSettingsKey, setOpenClockSettingsKey] = useState<string | null>(null);
+  const [clockAnchorRect, setClockAnchorRect] = useState<DOMRect | null>(null);
+  const [clockPanelRect, setClockPanelRect] = useState<DOMRect | null>(null);
   const [clockPrefsCache, setClockPrefsCache] = useState<Record<string, ClockModulePrefs>>({});
 
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -451,7 +453,33 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
 
   useEffect(() => {
     onClockSettingsOpenChangeRef.current?.(Boolean(openClockSettingsKey));
-  }, [openClockSettingsKey]);
+    if (!openClockSettingsKey) {
+      setClockAnchorRect(null);
+      setClockPanelRect(null);
+      return;
+    }
+    const refreshRects = () => {
+      const panelEl =
+        (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
+        gridRef.current;
+      if (panelEl) {
+        setClockPanelRect(panelEl.getBoundingClientRect());
+      }
+      const cardEl = gridRef.current?.querySelector<HTMLElement>(
+        `[data-clock-card-key="${openClockSettingsKey}"]`
+      );
+      if (cardEl) {
+        setClockAnchorRect(cardEl.getBoundingClientRect());
+      }
+    };
+    refreshRects();
+    const rafId = window.requestAnimationFrame(refreshRects);
+    window.addEventListener("resize", refreshRects);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", refreshRects);
+    };
+  }, [openClockSettingsKey, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
 
   useEffect(() => {
     return () => {
@@ -1012,10 +1040,19 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             instanceKey={modKey}
             editMode={editMode}
             prefs={getClockPrefs(modKey)}
-            onOpenSettings={() => {
+            onOpenSettings={(anchorRect) => {
               setClockPrefsCache((prev) =>
                 prev[modKey] ? prev : { ...prev, [modKey]: loadClockPrefs(modKey) }
               );
+              if (openClockSettingsKey === modKey) {
+                setOpenClockSettingsKey(null);
+                return;
+              }
+              const panelEl =
+                (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
+                gridRef.current;
+              setClockAnchorRect(anchorRect);
+              setClockPanelRect(panelEl ? panelEl.getBoundingClientRect() : anchorRect);
               setOpenClockSettingsKey(modKey);
             }}
           />
@@ -1090,16 +1127,10 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const activeClockSettingsMod = openClockSettingsKey
     ? panel.items.find((m) => getModuleIdentity(m) === openClockSettingsKey) ?? null
     : null;
-  const isWideSettingsSheet = gridWidthPx >= 500;
 
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      style={
-        activeClockSettingsMod
-          ? { minHeight: isWideSettingsSheet ? "290px" : "404px" }
-          : undefined
-      }
       className="group/mod-panel relative flex w-full min-w-0 flex-col items-center"
     >
       {/* Pulsante discreto Modifica (zero ingombro verticale a riposo) */}
@@ -1214,6 +1245,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             return (
               <div
                 key={modKey}
+                data-clock-card-key={mod.id === "clock" ? modKey : undefined}
                 style={{
                   gridColumn: `${mappedCol + 1} / span ${mod.colSpan}`,
                   gridRow: `${mappedRow + 1} / span ${mod.rowSpan}`,
@@ -1693,13 +1725,14 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         </div>
       )}
 
-      {/* Impostazioni inline Flip Clock (sempre dentro hit-test Win32 della notch) */}
+      {/* Popover flottante Flip Clock (Opzione A: fuori dalla notch, hit-test dedicato in hit_test.rs) */}
       {activeClockSettingsMod && openClockSettingsKey && (
         <ClockSettingsOverlay
           prefs={getClockPrefs(openClockSettingsKey)}
           colSpan={activeClockSettingsMod.colSpan}
           rowSpan={activeClockSettingsMod.rowSpan}
-          wideMode={isWideSettingsSheet}
+          anchorRect={clockAnchorRect}
+          panelRect={clockPanelRect}
           onUpdatePrefs={(patch) => updateClockPrefs(openClockSettingsKey, patch)}
           onClose={() => setOpenClockSettingsKey(null)}
         />

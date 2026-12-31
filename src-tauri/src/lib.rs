@@ -27,7 +27,7 @@ use drag_session::{
 use energy_saver::{read_energy_saver_threshold_payload, EnergySaverThresholdPayload};
 use hit_test::{
     set_hide_in_fullscreen, spawn_cursor_hit_tester, LogicalRect, SharedHitBox,
-    SharedWindowTransform, WindowTransform,
+    SharedPopoverHitBox, SharedWindowTransform, WindowTransform,
 };
 use hotkeys::{
     get_hotkey_bindings, is_hotkeys_enabled, set_hotkey_bindings, set_hotkeys_enabled,
@@ -309,6 +309,7 @@ pub struct SystemSettingsPayload {
 
 struct AppState {
     hit_box: SharedHitBox,
+    popover_hit_box: SharedPopoverHitBox,
     transform: SharedWindowTransform,
     settings: Mutex<PersistedSettings>,
     settings_path: PathBuf,
@@ -754,6 +755,13 @@ fn update_interactive_bounds(rect: LogicalRect, state: State<'_, AppState>) {
     }
 }
 
+#[tauri::command]
+fn update_popover_interactive_bounds(rect: Option<LogicalRect>, state: State<'_, AppState>) {
+    if let Ok(mut bounds) = state.popover_hit_box.lock() {
+        *bounds = rect;
+    }
+}
+
 pub fn exit_application(app: &AppHandle) {
     unlock_window_position();
     cancel_active_color_picker();
@@ -809,6 +817,8 @@ pub fn run() {
         ear_width: 0.0,
     }));
 
+    let initial_popover_hit_box: SharedPopoverHitBox = Arc::new(Mutex::new(None));
+
     let initial_transform: SharedWindowTransform = Arc::new(Mutex::new(WindowTransform {
         hwnd_raw: 0,
         origin_x_px: 0,
@@ -824,6 +834,7 @@ pub fn run() {
             get_notch_acrylic_status,
             update_notch_backdrop_geometry,
             update_interactive_bounds,
+            update_popover_interactive_bounds,
             start_native_file_drag,
             quit_app,
             get_system_settings,
@@ -1047,6 +1058,7 @@ pub fn run() {
 
             app.manage(AppState {
                 hit_box: initial_hit_box.clone(),
+                popover_hit_box: initial_popover_hit_box.clone(),
                 transform: initial_transform.clone(),
                 settings: Mutex::new(saved_settings),
                 settings_path,
@@ -1132,6 +1144,7 @@ pub fn run() {
             spawn_cursor_hit_tester(
                 window.clone(),
                 initial_hit_box.clone(),
+                initial_popover_hit_box.clone(),
                 initial_transform.clone(),
             );
             spawn_global_hotkeys(app.handle().clone());

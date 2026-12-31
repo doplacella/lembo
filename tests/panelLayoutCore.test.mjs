@@ -50,6 +50,7 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.equal(rectsOverlap({ col: 0, row: 0, colSpan: 2, rowSpan: 2 }, { col: 2, row: 0, colSpan: 2, rowSpan: 2 }), false);
   assert.equal(isSpanSupportedForModule("clock", 3, 1), true);
   assert.equal(isSpanSupportedForModule("clock", 6, 3), true);
+  assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "clock").singleton, true);
   assert.equal(isSpanSupportedForModule("colorpicker", 2, 3), true);
   assert.equal(isSpanSupportedForModule("colorpicker", 2, 2), false);
   assert.equal(isSpanSupportedForModule("notes", 2, 5), true);
@@ -248,7 +249,7 @@ test("sanitizes corrupt JSON, deduplicates singletons, and round-trips v2 safely
           { id: "notes", col: 2, row: 0, colSpan: 2, rowSpan: 2 },
           { id: "colorpicker", col: 2, row: 0, colSpan: 2, rowSpan: 3 },
           { id: "pomodoro", col: 3, row: 0, colSpan: 2, rowSpan: 2 },
-          { id: "clock", col: 4, row: 0, colSpan: 1, rowSpan: 1 },
+          { id: "clock", instanceKey: "focus-ph-2-clock", col: 4, row: 0, colSpan: 1, rowSpan: 1 },
           { id: "clock", col: 5, row: 0, colSpan: 1, rowSpan: 1 },
           { id: "ghost", col: 4, row: 2, colSpan: 1, rowSpan: 1 },
         ],
@@ -259,8 +260,8 @@ test("sanitizes corrupt JSON, deduplicates singletons, and round-trips v2 safely
   const clean = sanitizePanelLayoutsState(dirty);
   assert.equal(clean.gapPx, 14);
   assert.equal(clean.widthMode, "dynamic");
-  assert.equal(clean.panels[0].items.length, 4);
-  assert.ok(clean.panels[0].items[2].instanceKey);
-  assert.notEqual(clean.panels[0].items[2].instanceKey, clean.panels[0].items[3].instanceKey);
+  assert.equal(clean.panels[0].items.length, 3);
+  assert.equal(clean.panels[0].items[2].id, "clock");
+  assert.equal(clean.panels[0].items[2].instanceKey, "focus-ph-2-clock");
   assert.deepEqual(parsePanelLayoutsJson(serializePanelLayoutsState(clean)), clean);
 });

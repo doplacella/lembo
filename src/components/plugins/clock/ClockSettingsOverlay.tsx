@@ -1,4 +1,6 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { invoke } from "@tauri-apps/api/core";
 import { useI18n } from "../../../i18n";
 import {
   CLOCK_FLIP_STYLE_OPTIONS,
@@ -18,17 +20,139 @@ import {
   resolveClockLayoutRule,
 } from "./clockTypes";
 
+const EDGE_PAD = 10;
+const ANCHOR_GAP = 10;
+const NARROW_WIDTH = 276;
+const WIDE_WIDTH = 472;
+const EST_NARROW_HEIGHT = 432;
+const EST_WIDE_HEIGHT = 286;
+
+interface PopoverPlacement {
+  left: number;
+  top: number;
+  width: number;
+  maxHeight: number;
+  wideMode: boolean;
+}
+
+function clampNum(v: number, min: number, max: number): number {
+  if (max < min) return min;
+  return Math.max(min, Math.min(max, v));
+}
+
+function computeFloatingPopoverPlacement(
+  panelRect: DOMRect | null | undefined,
+  anchorRect: DOMRect | null | undefined,
+  vw: number,
+  vh: number
+): PopoverPlacement {
+  const safeVw = Math.max(300, vw);
+  const safeVh = Math.max(240, vh);
+  const basePanel = panelRect ?? anchorRect ?? null;
+  const focusCenterX = anchorRect
+    ? anchorRect.left + anchorRect.width / 2
+    : basePanel
+    ? basePanel.left + basePanel.width / 2
+    : safeVw / 2;
+
+  if (!basePanel) {
+    const wideMode = safeVw >= WIDE_WIDTH + EDGE_PAD * 2;
+    const width = wideMode ? WIDE_WIDTH : Math.min(NARROW_WIDTH, safeVw - EDGE_PAD * 2);
+    return {
+      left: Math.round((safeVw - width) / 2),
+      top: EDGE_PAD + 40,
+      width,
+      maxHeight: safeVh - EDGE_PAD * 2 - 40,
+      wideMode,
+    };
+  }
+
+  const spaceRight = safeVw - basePanel.right - ANCHOR_GAP - EDGE_PAD;
+  const spaceLeft = basePanel.left - ANCHOR_GAP - EDGE_PAD;
+  const spaceBelow = safeVh - basePanel.bottom - ANCHOR_GAP - EDGE_PAD;
+
+  // Pannelli larghi (>= 420 px, es. Focus / Oggi / 3x2): popover 2 colonne sotto il pannello
+  if (basePanel.width >= 420 && spaceBelow >= 230) {
+    const width = Math.min(WIDE_WIDTH, safeVw - EDGE_PAD * 2);
+    const left = Math.round(
+      clampNum(focusCenterX - width / 2, EDGE_PAD, safeVw - width - EDGE_PAD)
+    );
+    const top = Math.round(basePanel.bottom + ANCHOR_GAP);
+    return {
+      left,
+      top,
+      width,
+      maxHeight: Math.max(210, Math.min(340, spaceBelow)),
+      wideMode: width >= 430,
+    };
+  }
+
+  // Pannelli compatti (1x1, 1x2, 2x1, 2x2): popover 1 colonna a destra o sinistra senza coprire l'orologio
+  if (spaceRight >= NARROW_WIDTH) {
+    const top = Math.round(
+      clampNum(basePanel.top, EDGE_PAD, safeVh - EST_NARROW_HEIGHT - EDGE_PAD)
+    );
+    return {
+      left: Math.round(basePanel.right + ANCHOR_GAP),
+      top,
+      width: NARROW_WIDTH,
+      maxHeight: Math.max(220, safeVh - top - EDGE_PAD),
+      wideMode: false,
+    };
+  }
+
+  if (spaceLeft >= NARROW_WIDTH) {
+    const top = Math.round(
+      clampNum(basePanel.top, EDGE_PAD, safeVh - EST_NARROW_HEIGHT - EDGE_PAD)
+    );
+    return {
+      left: Math.round(basePanel.left - ANCHOR_GAP - NARROW_WIDTH),
+      top,
+      width: NARROW_WIDTH,
+      maxHeight: Math.max(220, safeVh - top - EDGE_PAD),
+      wideMode: false,
+    };
+  }
+
+  if (spaceBelow >= 200) {
+    const wideMode = safeVw >= WIDE_WIDTH + EDGE_PAD * 2;
+    const width = wideMode ? WIDE_WIDTH : Math.min(NARROW_WIDTH, safeVw - EDGE_PAD * 2);
+    const left = Math.round(
+      clampNum(focusCenterX - width / 2, EDGE_PAD, safeVw - width - EDGE_PAD)
+    );
+    return {
+      left,
+      top: Math.round(basePanel.bottom + ANCHOR_GAP),
+      width,
+      maxHeight: Math.max(190, spaceBelow),
+      wideMode,
+    };
+  }
+
+  // Fallback per pannelli molto grandi (es. 6x5): card flottante centrata con scroll interno
+  const wideMode = safeVw >= WIDE_WIDTH + EDGE_PAD * 2;
+  const width = wideMode ? WIDE_WIDTH : Math.min(NARROW_WIDTH, safeVw - EDGE_PAD * 2);
+  const estH = wideMode ? EST_WIDE_HEIGHT : EST_NARROW_HEIGHT;
+  return {
+    left: Math.round((safeVw - width) / 2),
+    top: Math.round(clampNum((safeVh - estH) / 2, EDGE_PAD + 36, safeVh - EDGE_PAD - 160)),
+    width,
+    maxHeight: Math.max(200, safeVh - EDGE_PAD * 2 - 40),
+    wideMode,
+  };
+}
+
 const IosToggle: React.FC<{ checked: boolean }> = ({ checked }) => (
   <span
     aria-hidden="true"
     style={checked ? { backgroundColor: "var(--wdi-accent)" } : undefined}
-    className={`relative inline-flex h-[18px] w-[32px] shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 ${
+    className={`relative inline-flex h-[17px] w-[30px] shrink-0 items-center rounded-full p-0.5 transition-colors duration-150 ${
       checked ? "" : "bg-zinc-600/80"
     }`}
   >
     <span
-      className={`h-[14px] w-[14px] rounded-full bg-white shadow-sm transition-transform duration-150 ${
-        checked ? "translate-x-[14px]" : "translate-x-0"
+      className={`h-[13px] w-[13px] rounded-full bg-white shadow-sm transition-transform duration-150 ${
+        checked ? "translate-x-[13px]" : "translate-x-0"
       }`}
     />
   </span>
@@ -37,7 +161,7 @@ const IosToggle: React.FC<{ checked: boolean }> = ({ checked }) => (
 function renderStylePreview(styleId: ClockFlipStyleId) {
   return (
     <div
-      className={`relative flex h-9 w-9 items-center justify-center rounded-lg text-[12px] font-bold tabular-nums text-zinc-100 ${
+      className={`relative flex h-8 w-8 items-center justify-center rounded-lg text-[11px] font-bold tabular-nums text-zinc-100 ${
         styleId === "simple"
           ? "bg-[#111113]"
           : styleId === "standard"
@@ -76,7 +200,8 @@ interface ClockSettingsOverlayProps {
   prefs: ClockModulePrefs;
   colSpan: number;
   rowSpan: number;
-  wideMode: boolean;
+  anchorRect?: DOMRect | null;
+  panelRect?: DOMRect | null;
   onUpdatePrefs: (patch: Partial<ClockModulePrefs>) => void;
   onClose: () => void;
 }
@@ -85,12 +210,29 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
   prefs,
   colSpan,
   rowSpan,
-  wideMode,
+  anchorRect,
+  panelRect,
   onUpdatePrefs,
   onClose,
 }) => {
   const { t } = useI18n();
   const rule = resolveClockLayoutRule(colSpan, rowSpan);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const lastSentRef = useRef<{ x: number; y: number; w: number; h: number } | null>(
+    null
+  );
+  const [viewport, setViewport] = useState<{ w: number; h: number }>(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth : 960,
+    h: typeof window !== "undefined" ? window.innerHeight : 560,
+  }));
+
+  useEffect(() => {
+    const onResize = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -103,6 +245,73 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onClose]);
+
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (popoverRef.current?.contains(target)) return;
+      if (target.closest("[data-clock-settings-trigger='true']")) return;
+      onClose();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [onClose]);
+
+  const placement = useMemo(
+    () =>
+      computeFloatingPopoverPlacement(panelRect, anchorRect, viewport.w, viewport.h),
+    [panelRect, anchorRect, viewport.w, viewport.h]
+  );
+
+  const reportPopoverBounds = useCallback(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    const next = {
+      x: Math.round(r.left),
+      y: Math.round(r.top),
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+    };
+    const prev = lastSentRef.current;
+    if (
+      prev &&
+      Math.abs(prev.x - next.x) < 1 &&
+      Math.abs(prev.y - next.y) < 1 &&
+      Math.abs(prev.w - next.w) < 1 &&
+      Math.abs(prev.h - next.h) < 1
+    ) {
+      return;
+    }
+    lastSentRef.current = next;
+    invoke("update_popover_interactive_bounds", {
+      rect: {
+        x: next.x,
+        y: next.y,
+        width: next.w,
+        height: next.h,
+        earWidth: 0,
+      },
+    }).catch(() => {});
+  }, []);
+
+  useLayoutEffect(() => {
+    reportPopoverBounds();
+    const el = popoverRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(reportPopoverBounds);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [placement, rule.separateSecondsTile, reportPopoverBounds]);
+
+  useEffect(() => {
+    return () => {
+      lastSentRef.current = null;
+      invoke("update_popover_interactive_bounds", { rect: null }).catch(() => {});
+    };
+  }, []);
 
   const lockHintKey =
     rule.ruleKind === "wide-multi-row"
@@ -121,10 +330,10 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
   const effectiveActiveLayout: ClockLayoutPref = rule.lockedOrientation ?? prefs.layout;
 
   const LeftColumn = (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* SELEZIONE TEMA */}
-      <div className="space-y-1.5">
-        <div className="px-0.5 text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+      <div className="space-y-1">
+        <div className="px-0.5 text-[9px] font-bold uppercase tracking-wider text-zinc-400">
           {t("clock.themeSelection")}
         </div>
         <div className="grid grid-cols-4 gap-1.5">
@@ -145,7 +354,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
                       ? "var(--wdi-accent)"
                       : "rgba(255,255,255,0.12)",
                   }}
-                  className={`flex h-12 w-full items-center justify-center rounded-xl border-2 transition ${
+                  className={`flex h-11 w-full items-center justify-center rounded-xl border-2 transition ${
                     active ? "scale-[1.02]" : "opacity-85 hover:opacity-100"
                   }`}
                 >
@@ -154,7 +363,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
                       backgroundColor: th.previewTileBg,
                       color: th.previewText,
                     }}
-                    className="relative flex h-8 w-8 items-center justify-center rounded-md text-[11px] font-extrabold tabular-nums shadow-xs"
+                    className="relative flex h-7 w-7 items-center justify-center rounded-md text-[10.5px] font-extrabold tabular-nums shadow-xs"
                   >
                     12
                     <span
@@ -165,7 +374,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
                   </span>
                 </span>
                 <span
-                  className={`text-[9.5px] font-semibold leading-none ${
+                  className={`text-[9px] font-semibold leading-none ${
                     active ? "text-white" : "text-zinc-400"
                   }`}
                 >
@@ -178,8 +387,8 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
       </div>
 
       {/* STILE FLIP */}
-      <div className="space-y-1.5">
-        <div className="px-0.5 text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+      <div className="space-y-1">
+        <div className="px-0.5 text-[9px] font-bold uppercase tracking-wider text-zinc-400">
           {t("clock.flipStyleSection")}
         </div>
         <div className="grid grid-cols-3 gap-1.5">
@@ -198,14 +407,14 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
                       ? "var(--wdi-accent)"
                       : "rgba(255,255,255,0.12)",
                   }}
-                  className={`flex h-12 w-full items-center justify-center rounded-xl border-2 bg-[#08080a] transition ${
+                  className={`flex h-11 w-full items-center justify-center rounded-xl border-2 bg-[#08080a] transition ${
                     active ? "scale-[1.02]" : "opacity-85 hover:opacity-100"
                   }`}
                 >
                   {renderStylePreview(opt.id)}
                 </span>
                 <span
-                  className={`text-[9.5px] font-semibold leading-none ${
+                  className={`text-[9px] font-semibold leading-none ${
                     active ? "text-white" : "text-zinc-400"
                   }`}
                 >
@@ -217,13 +426,13 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
         </div>
       </div>
 
-      {/* FUSO ORARIO (rimosso il badge LOC sul quadrante, configurabile solo qui) */}
-      <div className="space-y-1.5">
+      {/* FUSO ORARIO (configurabile solo qui, badge LOC rimosso dal quadrante) */}
+      <div className="space-y-1">
         <div className="flex items-center justify-between px-0.5">
-          <span className="text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
             {t("clock.timezoneLabel")}
           </span>
-          <span className="text-[9.5px] font-semibold text-zinc-300">
+          <span className="text-[9px] font-semibold text-zinc-300">
             {t(
               (TIMEZONE_PRESETS.find((z) => z.id === prefs.tzId) ??
                 TIMEZONE_PRESETS[0]
@@ -241,7 +450,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
                 onClick={() => onUpdatePrefs({ tzId: tz.id })}
                 style={active ? { backgroundColor: "var(--wdi-accent)" } : undefined}
                 title={t(tz.labelKey)}
-                className={`rounded-lg py-1 text-[9.5px] font-bold leading-none transition cursor-pointer ${
+                className={`rounded-lg py-1 text-[9px] font-bold leading-none transition cursor-pointer ${
                   active ? "text-white" : "text-zinc-300 hover:bg-white/10"
                 }`}
               >
@@ -255,17 +464,17 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
   );
 
   const RightColumn = (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* VISUALIZZAZIONE */}
-      <div className="space-y-1.5">
-        <div className="px-0.5 text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+      <div className="space-y-1">
+        <div className="px-0.5 text-[9px] font-bold uppercase tracking-wider text-zinc-400">
           {t("clock.displaySection")}
         </div>
         <div className="divide-y divide-white/8 overflow-hidden rounded-xl bg-[#222224]">
           <button
             type="button"
             onClick={() => onUpdatePrefs({ use24h: !prefs.use24h })}
-            className="flex w-full items-center justify-between px-2.5 py-2 text-left text-[11px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
+            className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
           >
             <span>{t("clock.use24hLabel")}</span>
             <IosToggle checked={prefs.use24h} />
@@ -273,7 +482,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
           <button
             type="button"
             onClick={() => onUpdatePrefs({ showSeconds: !prefs.showSeconds })}
-            className="flex w-full items-center justify-between px-2.5 py-2 text-left text-[11px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
+            className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
           >
             <span>{t("clock.showSecondsLabel")}</span>
             <IosToggle checked={prefs.showSeconds} />
@@ -283,7 +492,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
             onClick={() =>
               onUpdatePrefs({ showDateAndDay: !prefs.showDateAndDay })
             }
-            className="flex w-full items-center justify-between px-2.5 py-2 text-left text-[11px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
+            className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
           >
             <span>{t("clock.showDateDayLabel")}</span>
             <IosToggle checked={prefs.showDateAndDay} />
@@ -292,13 +501,13 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
       </div>
 
       {/* STILE OROLOGIO */}
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <span className="text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
             {t("clock.clockStyleSection")}
           </span>
           {lockHintKey && (
-            <span className="rounded bg-white/10 px-1.5 py-px text-[8.5px] font-bold text-zinc-300">
+            <span className="rounded bg-white/10 px-1.5 py-px text-[8px] font-bold text-zinc-300">
               {t(lockHintKey)}
             </span>
           )}
@@ -306,8 +515,8 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
 
         <div className="divide-y divide-white/8 overflow-hidden rounded-xl bg-[#222224]">
           {/* Layout: Auto | Orizzontale | Verticale */}
-          <div className="space-y-1.5 px-2.5 py-2">
-            <div className="text-[11px] font-medium text-zinc-100">
+          <div className="space-y-1 px-2.5 py-1.5">
+            <div className="text-[10.5px] font-medium text-zinc-100">
               {t("clock.layoutLabel")}
             </div>
             <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#141416] p-0.5">
@@ -326,7 +535,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
                     type="button"
                     disabled={disabled}
                     onClick={() => onUpdatePrefs({ layout: opt.id })}
-                    className={`rounded-md py-1 text-[9.5px] font-semibold leading-none transition ${
+                    className={`rounded-md py-1 text-[9px] font-semibold leading-none transition ${
                       disabled
                         ? "cursor-not-allowed text-zinc-500/50"
                         : active
@@ -342,8 +551,8 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
           </div>
 
           {/* Dimensione */}
-          <div className="space-y-1 px-2.5 py-2">
-            <div className="flex items-center justify-between text-[11px]">
+          <div className="space-y-0.5 px-2.5 py-1.5">
+            <div className="flex items-center justify-between text-[10.5px]">
               <span className="font-medium text-zinc-100">
                 {t("clock.sizeLabel")}
               </span>
@@ -366,8 +575,8 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
           </div>
 
           {/* Raggio angoli */}
-          <div className="space-y-1 px-2.5 py-2">
-            <div className="flex items-center justify-between text-[11px]">
+          <div className="space-y-0.5 px-2.5 py-1.5">
+            <div className="flex items-center justify-between text-[10.5px]">
               <span className="font-medium text-zinc-100">
                 {t("clock.radiusLabel")}
               </span>
@@ -393,8 +602,8 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
 
           {/* Scala secondi (3x2) */}
           {rule.separateSecondsTile && (
-            <div className="flex items-center justify-between gap-2 px-2.5 py-2">
-              <span className="text-[11px] font-medium text-zinc-100">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+              <span className="text-[10.5px] font-medium text-zinc-100">
                 {t("clock.secondsScaleLabel")}
               </span>
               <div className="flex items-center gap-0.5 rounded-lg bg-[#141416] p-0.5">
@@ -406,7 +615,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
                       type="button"
                       onClick={() => onUpdatePrefs({ secondsScalePct: sc })}
                       style={active ? { backgroundColor: "var(--wdi-accent)" } : undefined}
-                      className={`rounded-md px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums leading-none transition cursor-pointer ${
+                      className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold tabular-nums leading-none transition cursor-pointer ${
                         active ? "text-white" : "text-zinc-400 hover:text-zinc-100"
                       }`}
                     >
@@ -422,7 +631,7 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
           <button
             type="button"
             onClick={() => onUpdatePrefs({ soundEnabled: !prefs.soundEnabled })}
-            className="flex w-full items-center justify-between px-2.5 py-2 text-left text-[11px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
+            className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 transition hover:bg-white/5 cursor-pointer"
           >
             <span>{t("clock.soundLabel")}</span>
             <IosToggle checked={prefs.soundEnabled} />
@@ -432,46 +641,51 @@ export const ClockSettingsOverlay: React.FC<ClockSettingsOverlayProps> = ({
     </div>
   );
 
-  return (
+  const node = (
     <div
-      onClick={(e) => {
-        e.stopPropagation();
-        onClose();
+      ref={popoverRef}
+      role="dialog"
+      aria-label={t("clock.settingsHeader")}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      style={{
+        left: `${placement.left}px`,
+        top: `${placement.top}px`,
+        width: `${placement.width}px`,
+        maxHeight: `${placement.maxHeight}px`,
       }}
-      className="absolute inset-0 z-40 flex items-center justify-center rounded-2xl bg-black/55 p-1.5 backdrop-blur-sm"
+      className="fixed z-50 flex flex-col overflow-hidden rounded-[18px] border border-white/14 bg-[#141416]/96 text-zinc-100 shadow-[0_18px_48px_rgba(0,0,0,0.62)] backdrop-blur-xl"
     >
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between border-b border-white/8 px-3 py-1.5">
+        <span className="text-[13px] font-bold tracking-tight text-white">
+          {t("clock.settingsHeader")}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("common.close")}
+          title={t("common.close")}
+          className="flex h-5 w-5 items-center justify-center rounded-full bg-white/8 text-[13px] font-medium leading-none text-zinc-300 transition hover:bg-white/16 hover:text-white cursor-pointer"
+        >
+          ×
+        </button>
+      </div>
+
+      {/* Body */}
       <div
-        onClick={(e) => e.stopPropagation()}
-        className={`flex w-full flex-col overflow-hidden rounded-[18px] border border-white/12 bg-[#141416]/98 text-zinc-100 shadow-2xl ${
-          wideMode ? "max-h-[340px] max-w-[568px]" : "max-h-[410px] max-w-[292px]"
+        className={`min-h-0 flex-1 overflow-y-auto px-3 py-2 ${
+          placement.wideMode ? "grid grid-cols-2 gap-3" : "space-y-2.5"
         }`}
       >
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-white/8 px-3.5 py-2">
-          <span className="text-[14px] font-bold tracking-tight text-white">
-            {t("clock.settingsHeader")}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t("common.close")}
-            title={t("common.close")}
-            className="flex h-6 w-6 items-center justify-center rounded-full bg-white/8 text-[14px] font-medium leading-none text-zinc-300 transition hover:bg-white/16 hover:text-white cursor-pointer"
-          >
-            ×
-          </button>
-        </div>
-
-        {/* Body */}
-        <div
-          className={`min-h-0 flex-1 overflow-y-auto px-3 py-2.5 ${
-            wideMode ? "grid grid-cols-2 gap-3.5" : "space-y-3"
-          }`}
-        >
-          {LeftColumn}
-          {RightColumn}
-        </div>
+        {LeftColumn}
+        {RightColumn}
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") {
+    return node;
+  }
+  return createPortal(node, document.body);
 };

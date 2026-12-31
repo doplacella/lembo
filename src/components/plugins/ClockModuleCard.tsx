@@ -297,7 +297,7 @@ export interface ClockModuleCardProps {
   instanceKey: string;
   editMode?: boolean;
   prefs?: ClockModulePrefs;
-  onOpenSettings?: () => void;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
 }
 
 export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
@@ -559,12 +559,14 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
       {!editMode && (
         <button
           type="button"
+          data-clock-settings-trigger="true"
           onClick={(e) => {
             e.stopPropagation();
+            const rect = rootRef.current?.getBoundingClientRect() ?? null;
             if (onOpenSettings) {
-              onOpenSettings();
+              onOpenSettings(rect);
             } else {
-              setFallbackSettingsOpen(true);
+              setFallbackSettingsOpen((v) => !v);
             }
           }}
           title={t("clock.settingsHeader")}
@@ -596,7 +598,8 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
           prefs={prefs}
           colSpan={colSpan}
           rowSpan={rowSpan}
-          wideMode={boxSize.w >= 480}
+          anchorRect={rootRef.current?.getBoundingClientRect() ?? null}
+          panelRect={rootRef.current?.getBoundingClientRect() ?? null}
           onUpdatePrefs={updateLocalPrefs}
           onClose={() => setFallbackSettingsOpen(false)}
         />

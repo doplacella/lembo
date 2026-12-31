@@ -1248,14 +1248,13 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       return Math.min(820, maxInnerW);
     }
     if (pluginId === "notes") {
-      const baseW = computePanelGeometry(focusPanelLayout, {
+      return computePanelGeometry(focusPanelLayout, {
         gapPx: panelLayouts.layoutsState.gapPx,
         widthMode: panelLayouts.layoutsState.widthMode,
         emptyPolicy: panelLayouts.layoutsState.emptyPolicy,
         editMode: focusEditMode,
         maxInnerWidth: maxInnerW,
       }).widthPx;
-      return clockSettingsOpen ? Math.min(maxInnerW, Math.max(baseW, 326)) : baseW;
     }
     return getPluginTabWidth(pluginId, mediaPrefs, maxInnerW);
   };
@@ -1283,17 +1282,13 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     ? customPanels.find((p) => p.id === activeCustomPanelId) ?? null
     : null;
   const customPanelWidth = activeCustomPanelObj
-    ? (() => {
-        const maxInnerW = Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8);
-        const baseW = computePanelGeometry(activeCustomPanelObj, {
-          gapPx: panelLayouts.layoutsState.gapPx,
-          widthMode: panelLayouts.layoutsState.widthMode,
-          emptyPolicy: panelLayouts.layoutsState.emptyPolicy,
-          editMode: focusEditMode,
-          maxInnerWidth: maxInnerW,
-        }).widthPx;
-        return clockSettingsOpen ? Math.min(maxInnerW, Math.max(baseW, 326)) : baseW;
-      })()
+    ? computePanelGeometry(activeCustomPanelObj, {
+        gapPx: panelLayouts.layoutsState.gapPx,
+        widthMode: panelLayouts.layoutsState.widthMode,
+        emptyPolicy: panelLayouts.layoutsState.emptyPolicy,
+        editMode: focusEditMode,
+        maxInnerWidth: Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8),
+      }).widthPx
     : collapsedWidth;
   const targetWidth = isCollapsingToUltra
     ? safeCollapseW
@@ -1589,6 +1584,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     >
       <motion.div
         ref={notchRef}
+        data-wdi-notch-root="true"
         initial={
           morphFromUltra && appearancePrefs.animationsEnabled
             ? { width: morphFromUltra.width, height: morphFromUltra.height }
