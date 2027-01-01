@@ -580,7 +580,8 @@ pub fn init_battery(app: AppHandle) -> BatteryState {
         loop {
             let paused = crate::is_widgets_paused();
             let live_in_ultra = BATTERY_LIVE_IN_ULTRA.load(Ordering::SeqCst);
-            if paused && !live_in_ultra {
+            let inactive = !crate::active_modules::is_module_active("battery");
+            if (paused && !live_in_ultra) || (!paused && inactive) {
                 let mut guard = current_clone.lock().unwrap();
                 if guard.is_some() {
                     *guard = None;

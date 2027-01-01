@@ -124,7 +124,7 @@ export const WidgetGalleryOverlay: React.FC<WidgetGalleryOverlayProps> = ({
       let bottom = er.bottom;
 
       // Durante il drag oltre il gap trasparente unifichiamo il rettangolo pannello + galleria
-      // per evitare click-through con l'hit-tester Win32 attuale (pre-Fase 4B).
+      // per evitare click-through attraversando il gap (slot nativo `SharedGalleryHitBox` 4B).
       if ((isDraggingFromGallery || isDraggingFromGrid) && panelRect) {
         x = Math.min(x, panelRect.left);
         y = Math.min(y, panelRect.top);
@@ -150,7 +150,7 @@ export const WidgetGalleryOverlay: React.FC<WidgetGalleryOverlayProps> = ({
         return;
       }
       lastSentRef.current = next;
-      invoke("update_popover_interactive_bounds", {
+      invoke("update_gallery_interactive_bounds", {
         rect: {
           x: next.x,
           y: next.y,
@@ -165,7 +165,7 @@ export const WidgetGalleryOverlay: React.FC<WidgetGalleryOverlayProps> = ({
 
   useLayoutEffect(() => {
     reportBounds(false);
-    // Ri-afferma dopo un frame nel caso un popover precedente si sia smontato nello stesso commit
+    // Ri-afferma dopo un frame per allineare la geometria dopo il primo paint del portal
     const rafId = window.requestAnimationFrame(() => reportBounds(true));
     const el = galleryRef.current;
     if (!el || typeof ResizeObserver === "undefined") {
@@ -182,7 +182,7 @@ export const WidgetGalleryOverlay: React.FC<WidgetGalleryOverlayProps> = ({
   useEffect(() => {
     return () => {
       lastSentRef.current = null;
-      invoke("update_popover_interactive_bounds", { rect: null }).catch(() => {});
+      invoke("update_gallery_interactive_bounds", { rect: null }).catch(() => {});
     };
   }, []);
 

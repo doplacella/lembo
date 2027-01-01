@@ -280,7 +280,9 @@ pub fn init_meetings(app: AppHandle) -> MeetingsState {
 
         loop {
             let paused = crate::is_widgets_paused();
-            if paused && !MEETINGS_LIVE_IN_ULTRA.load(Ordering::SeqCst) {
+            let live_in_ultra = MEETINGS_LIVE_IN_ULTRA.load(Ordering::SeqCst);
+            let inactive = !crate::active_modules::is_module_active("meetings");
+            if (paused && !live_in_ultra) || (!paused && inactive) {
                 std::thread::sleep(Duration::from_millis(700));
                 continue;
             }

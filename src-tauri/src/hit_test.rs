@@ -44,6 +44,7 @@ pub struct WindowTransform {
 
 pub type SharedHitBox = Arc<Mutex<LogicalRect>>;
 pub type SharedPopoverHitBox = Arc<Mutex<Option<LogicalRect>>>;
+pub type SharedGalleryHitBox = Arc<Mutex<Option<LogicalRect>>>;
 pub type SharedWindowTransform = Arc<Mutex<WindowTransform>>;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -239,11 +240,32 @@ fn evaluate_cursor_hit(
     (inside, sleep_ms)
 }
 
+#[cfg(test)]
 fn evaluate_cursor_hit_with_popover(
     rel_x: f64,
     rel_y: f64,
     rect: LogicalRect,
     popover_rect: Option<LogicalRect>,
+    is_left_button_down: bool,
+    drag_started_outside: bool,
+) -> (bool, u64) {
+    evaluate_cursor_hit_with_overlays(
+        rel_x,
+        rel_y,
+        rect,
+        popover_rect,
+        None,
+        is_left_button_down,
+        drag_started_outside,
+    )
+}
+
+fn evaluate_cursor_hit_with_overlays(
+    rel_x: f64,
+    rel_y: f64,
+    rect: LogicalRect,
+    popover_rect: Option<LogicalRect>,
+    gallery_rect: Option<LogicalRect>,
     is_left_button_down: bool,
     drag_started_outside: bool,
 ) -> (bool, u64) {
@@ -263,23 +285,35 @@ fn evaluate_cursor_hit_with_popover(
         return (false, main_sleep_ms);
     }
 
-    let Some(pop) = popover_rect.filter(|r| is_valid_rect(*r)) else {
-        return (false, main_sleep_ms);
-    };
-
     let (pad_x, pad_y) = if is_left_button_down {
         (INTERNAL_HOLD_PAD_X, INTERNAL_HOLD_PAD_Y)
     } else {
         (HOVER_HIT_PAD_X, HOVER_HIT_PAD_Y)
     };
-    let inside_popover = is_point_in_rect_with_pad(rel_x, rel_y, pop, pad_x, pad_y, pad_y);
-    let max_bottom = (rect.y + rect.height).max(pop.y + pop.height);
-    let sleep_ms = if inside_popover || rel_y <= (max_bottom + 140.0) || is_left_button_down {
+
+    let mut inside_overlay = false;
+    let mut max_bottom = rect.y + rect.height;
+
+    if let Some(pop) = popover_rect.filter(|r| is_valid_rect(*r)) {
+        if is_point_in_rect_with_pad(rel_x, rel_y, pop, pad_x, pad_y, pad_y) {
+            inside_overlay = true;
+        }
+        max_bottom = max_bottom.max(pop.y + pop.height);
+    }
+
+    if let Some(gal) = gallery_rect.filter(|r| is_valid_rect(*r)) {
+        if is_point_in_rect_with_pad(rel_x, rel_y, gal, pad_x, pad_y, pad_y) {
+            inside_overlay = true;
+        }
+        max_bottom = max_bottom.max(gal.y + gal.height);
+    }
+
+    let sleep_ms = if inside_overlay || rel_y <= (max_bottom + 140.0) || is_left_button_down {
         16
     } else {
-        48
+        main_sleep_ms
     };
-    (inside_popover, sleep_ms)
+    (inside_overlay, sleep_ms)
 }
 
 unsafe fn inspect_foreground_window(
@@ -389,6 +423,7 @@ pub fn spawn_cursor_hit_tester(
     window: WebviewWindow,
     hit_box: SharedHitBox,
     popover_hit_box: SharedPopoverHitBox,
+    gallery_hit_box: SharedGalleryHitBox,
     transform: SharedWindowTransform,
 ) {
     std::thread::spawn(move || {
@@ -476,6 +511,7 @@ pub fn spawn_cursor_hit_tester(
 
             let rect = *hit_box.lock().unwrap();
             let popover_rect = *popover_hit_box.lock().unwrap();
+            let gallery_rect = *gallery_hit_box.lock().unwrap();
             let is_left_button_down =
                 unsafe { (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 };
             if is_left_button_down && !prev_left_button_down {
@@ -485,11 +521,12 @@ pub fn spawn_cursor_hit_tester(
             }
             prev_left_button_down = is_left_button_down;
 
-            let (inside, next_sleep_ms) = evaluate_cursor_hit_with_popover(
+            let (inside, next_sleep_ms) = evaluate_cursor_hit_with_overlays(
                 rel_x,
                 rel_y,
                 rect,
                 popover_rect,
+                gallery_rect,
                 is_left_button_down,
                 drag_started_outside,
             );
@@ -879,6 +916,45 @@ mod tests {
         assert_eq!(
             evaluate_cursor_hit_with_popover(700.0, 200.0, bar, None, false, false),
             evaluate_cursor_hit(700.0, 200.0, bar, false, false)
+        );
+    }
+
+    #[test]
+    fn evaluates_detached_gallery_hit_box_and_keeps_external_drag_excluded() {
+        let bar = LogicalRect {
+            x: 280.0,
+            y: 0.0,
+            width: 800.0,
+            height: 258.0,
+            ear_width: 0.0,
+        };
+        let gallery = Some(LogicalRect {
+            x: 120.0,
+            y: 270.0,
+            width: 1120.0,
+            height: 300.0,
+            ear_width: 0.0,
+        });
+
+        // Hover dentro la galleria staccata -> intercettato
+        assert_eq!(
+            evaluate_cursor_hit_with_overlays(680.0, 400.0, bar, None, gallery, false, false),
+            (true, 16)
+        );
+        // Gap trasparente di 12 px (y = 264) tra pannello e galleria -> click-through a riposo
+        assert_eq!(
+            evaluate_cursor_hit_with_overlays(680.0, 264.0, bar, None, gallery, false, false),
+            (false, 16)
+        );
+        // Drag file esterno (OLE) sopra la galleria -> ignorato
+        assert_eq!(
+            evaluate_cursor_hit_with_overlays(680.0, 400.0, bar, None, gallery, true, true),
+            (false, 16)
+        );
+        // Drag interno dal pannello / galleria -> intercettato
+        assert_eq!(
+            evaluate_cursor_hit_with_overlays(680.0, 400.0, bar, None, gallery, true, false),
+            (true, 16)
         );
     }
 }

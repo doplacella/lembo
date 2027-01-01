@@ -425,7 +425,10 @@ pub fn init_google(app: &AppHandle) -> GoogleState {
             let live_mail = GOOGLE_MAIL_LIVE_IN_ULTRA.load(Ordering::SeqCst);
             let live_cal = GOOGLE_CAL_LIVE_IN_ULTRA.load(Ordering::SeqCst);
             let force_drive = DRIVE_FORCE_REFRESH.swap(false, Ordering::SeqCst);
-            if paused && !live_mail && !live_cal && !force_drive {
+            let inactive = !crate::active_modules::is_module_active("google");
+            if (paused && !live_mail && !live_cal && !force_drive)
+                || (!paused && inactive && !force_drive)
+            {
                 tokio::time::sleep(Duration::from_millis(600)).await;
                 continue;
             }

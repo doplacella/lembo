@@ -192,7 +192,9 @@ mod imp {
             };
 
             loop {
-                if crate::is_widgets_paused() && !is_downloads_live_in_ultra() {
+                let paused = crate::is_widgets_paused();
+                let inactive = !crate::active_modules::is_module_active("downloads");
+                if (paused && !is_downloads_live_in_ultra()) || (!paused && inactive) {
                     was_paused = true;
                     std::thread::sleep(Duration::from_millis(800));
                     continue;

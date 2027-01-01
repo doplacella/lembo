@@ -891,7 +891,9 @@ pub fn init_smtc(app: &AppHandle) -> SmtcState {
 
         loop {
             let paused = crate::is_widgets_paused();
-            if paused && !SMTC_LIVE_IN_ULTRA.load(Ordering::SeqCst) {
+            let live_in_ultra = SMTC_LIVE_IN_ULTRA.load(Ordering::SeqCst);
+            let inactive = !crate::active_modules::is_module_active("smtc");
+            if (paused && !live_in_ultra) || (!paused && inactive) {
                 thumb_cache.clear();
                 pending_seek = None;
                 let mut did_clear = false;

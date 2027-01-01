@@ -417,7 +417,8 @@ pub fn init_recent_files(app: AppHandle) -> RecentFilesState {
         loop {
             let detailed = RECENT_FILES_DETAILED_CONSUMERS.load(Ordering::SeqCst) > 0;
             std::thread::sleep(Duration::from_secs(if detailed { 4 } else { 20 }));
-            if crate::is_widgets_paused() {
+            let inactive = !crate::active_modules::is_module_active("recent_files");
+            if crate::is_widgets_paused() || inactive {
                 continue;
             }
             let dir = resolve_windows_recent_dir();

@@ -863,7 +863,7 @@ pub fn init_clipboard(app: &AppHandle) -> ClipboardState {
             let g = data_clone.lock().unwrap();
             (g.items.is_empty(), g.save_images)
         };
-        if startup_empty {
+        if startup_empty && crate::active_modules::is_module_active("clipboard") {
             match unsafe { capture_current_clipboard(startup_save_img) } {
                 ClipboardReadOutcome::Text(text) => {
                     let mut guard = data_clone.lock().unwrap();
@@ -903,9 +903,13 @@ pub fn init_clipboard(app: &AppHandle) -> ClipboardState {
                 let seq = unsafe { GetClipboardSequenceNumber() };
                 if seq != last_seq {
                     last_seq = seq;
+                    let clip_active = crate::active_modules::is_module_active("clipboard");
                     let (tracking, save_images) = {
                         let g = data_clone.lock().unwrap();
-                        (g.tracking_enabled, g.save_images && g.tracking_enabled)
+                        (
+                            g.tracking_enabled && clip_active,
+                            g.save_images && g.tracking_enabled && clip_active,
+                        )
                     };
                     if tracking {
                         let mut outcome = ClipboardReadOutcome::EmptyOrUnsupported;
@@ -970,7 +974,7 @@ pub fn init_clipboard(app: &AppHandle) -> ClipboardState {
                 }
             }
 
-            if need_refresh {
+            if need_refresh && crate::active_modules::is_module_active("clipboard") {
                 let mut guard = data_clone.lock().unwrap();
                 if !guard.items.is_empty() {
                     let before = build_payload(&guard);

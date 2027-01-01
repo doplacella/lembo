@@ -1840,7 +1840,7 @@ export const IT_MESSAGES = {
   "barPopover.activeModulesLabel": "Moduli attivi: {active}/{total}",
   "barPopover.syncFrontendOnly": "Lazy 4A",
   "barPopover.syncRustReady": "Sync attivo",
-  "modGrid.scrollColsHint": "Scorri orizzontalmente (con canvas 1360 px in 4B tutte le 12 colonne staranno senza scroll)",
+  "modGrid.scrollColsHint": "Scorri orizzontalmente sui display più stretti di 1360 px",
   "gallery.addBtnShort": "+ Widget",
   "gallery.catAll": "Tutti",
   "gallery.catMedia": "Media",

@@ -376,7 +376,7 @@ pub fn init_sysmon(app: AppHandle) -> SysMonState {
         loop {
             let detailed = SYSMON_DETAILED_CONSUMERS.load(Ordering::SeqCst) > 0;
             std::thread::sleep(Duration::from_millis(if detailed { 1500 } else { 2500 }));
-            if crate::is_widgets_paused() {
+            if crate::is_widgets_paused() || !crate::active_modules::is_module_active("sysmon") {
                 let mut guard = current_clone.lock().unwrap();
                 if guard.is_some() {
                     *guard = None;

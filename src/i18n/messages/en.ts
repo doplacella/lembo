@@ -1842,7 +1842,7 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "barPopover.activeModulesLabel": "Active modules: {active}/{total}",
   "barPopover.syncFrontendOnly": "Lazy 4A",
   "barPopover.syncRustReady": "Sync active",
-  "modGrid.scrollColsHint": "Scrolls horizontally (with 1360 px canvas in 4B all 12 columns fit without scroll)",
+  "modGrid.scrollColsHint": "Scrolls horizontally on displays narrower than 1360 px",
   "gallery.addBtnShort": "+ Widget",
   "gallery.catAll": "All",
   "gallery.catMedia": "Media",

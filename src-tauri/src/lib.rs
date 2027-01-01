@@ -1,4 +1,5 @@
 mod acrylic;
+mod active_modules;
 mod autostart;
 mod bar_zoom;
 mod drag_out;
@@ -17,6 +18,7 @@ use acrylic::{
     get_notch_acrylic_status, shutdown_notch_backdrop, sync_backdrop_window_transform,
     update_notch_backdrop_geometry,
 };
+use active_modules::sync_active_modules;
 use autostart::{is_autostart_enabled, set_autostart_enabled};
 use bar_zoom::{clamp_bar_zoom, default_bar_zoom, resolve_effective_bar_zoom};
 use drag_out::start_native_file_drag;
@@ -26,8 +28,8 @@ use drag_session::{
 };
 use energy_saver::{read_energy_saver_threshold_payload, EnergySaverThresholdPayload};
 use hit_test::{
-    set_hide_in_fullscreen, spawn_cursor_hit_tester, LogicalRect, SharedHitBox,
-    SharedPopoverHitBox, SharedWindowTransform, WindowTransform,
+    set_hide_in_fullscreen, spawn_cursor_hit_tester, LogicalRect, SharedGalleryHitBox,
+    SharedHitBox, SharedPopoverHitBox, SharedWindowTransform, WindowTransform,
 };
 use hotkeys::{
     get_hotkey_bindings, is_hotkeys_enabled, set_hotkey_bindings, set_hotkeys_enabled,
@@ -176,8 +178,8 @@ pub(crate) use drag_session::{
     has_active_drag_session, trigger_drag_cancel_fallback, trigger_drag_exit_fallback,
 };
 
-const CANVAS_WIDTH_LOGICAL: f64 = 960.0;
-const CANVAS_HEIGHT_LOGICAL: f64 = 560.0;
+const CANVAS_WIDTH_LOGICAL: f64 = 1360.0;
+const CANVAS_HEIGHT_LOGICAL: f64 = 760.0;
 static LAST_APPLIED_BAR_ZOOM_BITS: AtomicU64 = AtomicU64::new(0);
 static WIDGETS_PAUSED: AtomicBool = AtomicBool::new(false);
 
@@ -310,6 +312,7 @@ pub struct SystemSettingsPayload {
 struct AppState {
     hit_box: SharedHitBox,
     popover_hit_box: SharedPopoverHitBox,
+    gallery_hit_box: SharedGalleryHitBox,
     transform: SharedWindowTransform,
     settings: Mutex<PersistedSettings>,
     settings_path: PathBuf,
@@ -762,6 +765,13 @@ fn update_popover_interactive_bounds(rect: Option<LogicalRect>, state: State<'_,
     }
 }
 
+#[tauri::command]
+fn update_gallery_interactive_bounds(rect: Option<LogicalRect>, state: State<'_, AppState>) {
+    if let Ok(mut bounds) = state.gallery_hit_box.lock() {
+        *bounds = rect;
+    }
+}
+
 pub fn exit_application(app: &AppHandle) {
     unlock_window_position();
     cancel_active_color_picker();
@@ -818,6 +828,7 @@ pub fn run() {
     }));
 
     let initial_popover_hit_box: SharedPopoverHitBox = Arc::new(Mutex::new(None));
+    let initial_gallery_hit_box: SharedGalleryHitBox = Arc::new(Mutex::new(None));
 
     let initial_transform: SharedWindowTransform = Arc::new(Mutex::new(WindowTransform {
         hwnd_raw: 0,
@@ -835,6 +846,8 @@ pub fn run() {
             update_notch_backdrop_geometry,
             update_interactive_bounds,
             update_popover_interactive_bounds,
+            update_gallery_interactive_bounds,
+            sync_active_modules,
             start_native_file_drag,
             quit_app,
             get_system_settings,
@@ -1059,6 +1072,7 @@ pub fn run() {
             app.manage(AppState {
                 hit_box: initial_hit_box.clone(),
                 popover_hit_box: initial_popover_hit_box.clone(),
+                gallery_hit_box: initial_gallery_hit_box.clone(),
                 transform: initial_transform.clone(),
                 settings: Mutex::new(saved_settings),
                 settings_path,
@@ -1145,6 +1159,7 @@ pub fn run() {
                 window.clone(),
                 initial_hit_box.clone(),
                 initial_popover_hit_box.clone(),
+                initial_gallery_hit_box.clone(),
                 initial_transform.clone(),
             );
             spawn_global_hotkeys(app.handle().clone());

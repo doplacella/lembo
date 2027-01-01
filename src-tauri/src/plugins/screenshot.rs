@@ -315,7 +315,8 @@ pub fn init_screenshot(app: &AppHandle) -> ScreenshotState {
             };
 
         loop {
-            if crate::is_widgets_paused() {
+            let inactive = !crate::active_modules::is_module_active("screenshot");
+            if crate::is_widgets_paused() || inactive {
                 was_paused = true;
                 std::thread::sleep(Duration::from_millis(800));
                 continue;

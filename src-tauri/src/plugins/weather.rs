@@ -238,8 +238,15 @@ pub fn init_weather(app: AppHandle) -> WeatherState {
     tauri::async_runtime::spawn(async move {
         let client = crate::http_client::shared_http_client().clone();
 
+        // Breve attesa iniziale per consentire al frontend di inviare `sync_active_modules`
+        tokio::select! {
+            _ = tokio::time::sleep(Duration::from_millis(600)) => {}
+            _ = notify_clone.notified() => {}
+        }
+
         loop {
-            if crate::is_widgets_paused() {
+            let inactive = !crate::active_modules::is_module_active("weather");
+            if crate::is_widgets_paused() || inactive {
                 tokio::time::sleep(Duration::from_millis(600)).await;
                 continue;
             }

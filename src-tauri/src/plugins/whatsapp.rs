@@ -539,7 +539,10 @@ pub fn init_whatsapp(app: AppHandle) -> WhatsAppState {
         loop {
             let detailed = WHATSAPP_DETAILED_CONSUMERS.load(Ordering::SeqCst) > 0;
             std::thread::sleep(Duration::from_secs(if detailed { 4 } else { 12 }));
-            if crate::is_widgets_paused() && !WHATSAPP_LIVE_IN_ULTRA.load(Ordering::SeqCst) {
+            let paused = crate::is_widgets_paused();
+            let live_in_ultra = WHATSAPP_LIVE_IN_ULTRA.load(Ordering::SeqCst);
+            let inactive = !crate::active_modules::is_module_active("whatsapp");
+            if (paused && !live_in_ultra) || (!paused && inactive) {
                 continue;
             }
 

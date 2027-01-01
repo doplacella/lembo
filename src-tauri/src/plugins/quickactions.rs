@@ -245,7 +245,7 @@ pub fn init_quickactions(app: AppHandle) -> QuickActionsState {
     std::thread::spawn(move || {
         // Esegue una sola scansione iniziale in background dopo l'avvio
         std::thread::sleep(Duration::from_millis(800));
-        if !crate::is_widgets_paused() {
+        if !crate::is_widgets_paused() && crate::active_modules::is_module_active("quickactions") {
             let mut snap_val = snap_clone.lock().unwrap().clone();
             let initial = read_quick_actions_payload(&snap_val);
             if !initial.airplane_mode_active && snap_val.active {

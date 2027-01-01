@@ -810,7 +810,8 @@ pub fn init_volume(app: AppHandle) -> VolumeState {
         loop {
             let paused = crate::is_widgets_paused();
             let live_in_ultra = VOLUME_LIVE_IN_ULTRA.load(Ordering::SeqCst);
-            if paused && !live_in_ultra {
+            let inactive = !crate::active_modules::is_module_active("volume");
+            if (paused && !live_in_ultra) || (!paused && inactive) {
                 if loopback.is_some() {
                     loopback = None;
                 }
