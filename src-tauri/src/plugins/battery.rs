@@ -383,7 +383,11 @@ fn build_gamma_ramp(percent: u8, reading_mode: bool) -> (u8, [[u16; 256]; 3]) {
     // Mappa 0..100% su una scala sicura [0.38 .. 1.0] così lo schermo resta sempre leggibile
     let scale = 0.38 + (clamped as f64 / 100.0) * 0.62;
     // Modalità lettura calda: riduce la componente blu (~-40%) e attenua leggermente il verde
-    let (r_mul, g_mul, b_mul) = if reading_mode { (1.0, 0.83, 0.60) } else { (1.0, 1.0, 1.0) };
+    let (r_mul, g_mul, b_mul) = if reading_mode {
+        (1.0, 0.83, 0.60)
+    } else {
+        (1.0, 1.0, 1.0)
+    };
     let mut ramp = [[0u16; 256]; 3];
 
     for i in 0..256 {
