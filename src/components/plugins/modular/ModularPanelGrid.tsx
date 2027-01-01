@@ -19,16 +19,17 @@ import {
   computePanelGeometry,
   createCustomPanel,
   createDefaultPanelLayoutsState,
-  createPresetTodayPanel,
   deleteCustomPanel,
   findClosestValidRect,
   findFirstFreeRect,
   generateModuleInstanceKey,
   getModuleIdentity,
   getModuleRegistryEntry,
-  getPlacedSingletonIds,
+  getPlacedSingletonLocations,
+  mergeAndDeleteCustomPanel,
   moveModuleAcrossPanels,
   placeModuleInPanel,
+  pullModuleIntoPanel,
   removeModuleFromPanel,
   renamePanel,
   resizeModuleWithRelocation,
@@ -390,8 +391,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     return map;
   }, [activeGeometry.rowTrackIndices]);
 
-  const placedSingletons = useMemo(
-    () => getPlacedSingletonIds(layoutsState),
+  const placedSingletonLocations = useMemo(
+    () => getPlacedSingletonLocations(layoutsState, DEFAULT_MODULE_REGISTRY),
     [layoutsState]
   );
 
@@ -930,8 +931,39 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     }
     const entry = getModuleRegistryEntry(modId, DEFAULT_MODULE_REGISTRY);
     if (!entry) return;
-    if (entry.singleton && placedSingletons.has(modId)) {
-      flashStatus(t("focusLayout.alreadyPlaced"), true);
+    const singletonLoc = entry.singleton
+      ? placedSingletonLocations.get(modId) ?? null
+      : null;
+    if (singletonLoc) {
+      if (singletonLoc.panelId === panel.id) {
+        flashStatus(t("focusLayout.alreadyPlaced"), true);
+        return;
+      }
+      const label = getModuleDisplayName(modId, t);
+      const pulled = pullModuleIntoPanel(
+        layoutsState,
+        singletonLoc.panelId,
+        singletonLoc.moduleKey,
+        panel.id,
+        DEFAULT_MODULE_REGISTRY
+      );
+      if (!pulled.ok) {
+        flashStatus(t("modGrid.expandGridHint"), true);
+        return;
+      }
+      setLayouts(pulled.state);
+      onPlaySnapTick?.();
+      flashStatus(
+        pulled.usedDefaultSpan
+          ? t("modGrid.pulledResizedToast", {
+              name: label,
+              panel: singletonLoc.panelTitle,
+            })
+          : t("modGrid.pulledFromPanelToast", {
+              name: label,
+              panel: singletonLoc.panelTitle,
+            })
+      );
       return;
     }
     const free = findFirstFreeRect(panel, entry.defaultColSpan, entry.defaultRowSpan);
@@ -985,17 +1017,15 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     }
   };
 
-  const handleCreateCustomPanel = (presetToday = false) => {
-    const res = presetToday
-      ? createPresetTodayPanel(layoutsState)
-      : createCustomPanel(layoutsState, {
-          title: t("modGrid.newPanelDefaultName", {
-            n: layoutsState.panels.filter((p) => p.custom).length + 1,
-          }),
-          icon: "grid",
-          cols: 2,
-          rows: 2,
-        });
+  const handleCreateCustomPanel = () => {
+    const res = createCustomPanel(layoutsState, {
+      title: t("modGrid.newPanelDefaultName", {
+        n: layoutsState.panels.filter((p) => p.custom).length + 1,
+      }),
+      icon: "grid",
+      cols: 2,
+      rows: 2,
+    });
     if (!res.ok || !res.createdPanelId) {
       flashStatus(t("modGrid.maxPanelsReached"), true);
       return;
@@ -1005,13 +1035,28 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     onSwitchToPanel?.(res.createdPanelId);
   };
 
-  const handleDeleteCurrentCustomPanel = () => {
+  const handleMergeCurrentCustomPanel = (targetPanelId: string) => {
+    if (!panel.custom) return;
+    const res = mergeAndDeleteCustomPanel(
+      layoutsState,
+      panel.id,
+      targetPanelId,
+      DEFAULT_MODULE_REGISTRY
+    );
+    if (!res.ok) return;
+    setLayouts(res.state);
+    setEditMode(false);
+    onPlaySnapTick?.();
+    onSwitchToPanel?.(targetPanelId);
+  };
+
+  const handleDeleteCurrentCustomPanel = (fallbackPanelId: string) => {
     if (!panel.custom) return;
     const res = deleteCustomPanel(layoutsState, panel.id, { allowNonEmpty: true });
     if (!res.ok) return;
     setLayouts(res.state);
     setEditMode(false);
-    onSwitchToPanel?.("focus");
+    onSwitchToPanel?.(fallbackPanelId);
   };
 
   const firstActiveTodo =
@@ -1143,6 +1188,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     visibleCols > 0 ? visibleCols * CELL_WIDTH_PX + gap * (visibleCols - 1) : CELL_WIDTH_PX;
   const gridHeightPx = activeGeometry.heightPx;
   const otherPanels = layoutsState.panels.filter((p) => p.id !== panel.id);
+  const mergeTargetPanel =
+    otherPanels.find((p) => !p.custom) ?? otherPanels[0] ?? null;
   const canCreateMorePanels =
     layoutsState.panels.filter((p) => p.custom).length < MAX_CUSTOM_PANELS;
 
@@ -1436,7 +1483,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
           {/* Toolbar principale griglia libera + pannelli custom */}
           <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-black/10 bg-black/4 px-2 py-1 text-[10px] dark:border-white/10 dark:bg-white/4">
             <div className="flex flex-wrap items-center gap-1">
-              {/* Controlli colonne (1..6) e righe (1..5) */}
+              {/* Controlli colonne (1..7) e righe (1..4) */}
               <div className="flex items-center gap-0.5 rounded-lg bg-black/6 px-1 py-0.5 font-bold tabular-nums dark:bg-white/10">
                 <button
                   type="button"
@@ -1566,27 +1613,15 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
               <button
                 type="button"
                 disabled={!canCreateMorePanels}
-                onClick={() => handleCreateCustomPanel(false)}
+                onClick={handleCreateCustomPanel}
                 title={t("modGrid.newPanelTitle")}
                 className="rounded-lg bg-black/6 px-2 py-0.5 font-bold hover:bg-black/12 disabled:opacity-40 dark:bg-white/10 cursor-pointer"
               >
                 {t("modGrid.newPanelBtn")}
               </button>
-
-              {!layoutsState.panels.some((p) => p.title === "Oggi") && (
-                <button
-                  type="button"
-                  disabled={!canCreateMorePanels}
-                  onClick={() => handleCreateCustomPanel(true)}
-                  title={t("modGrid.presetTodayTitle")}
-                  className="rounded-lg bg-black/6 px-2 py-0.5 font-semibold hover:bg-black/12 disabled:opacity-40 dark:bg-white/10 cursor-pointer"
-                >
-                  {t("modGrid.presetTodayBtn")}
-                </button>
-              )}
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {panel.custom && (
                 <>
                   {isRenaming ? (
@@ -1637,10 +1672,37 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                       >
                         <ModularPanelIcon id={panel.icon} className="h-3 w-3" />
                       </button>
+                      {panel.items.length > 0 && mergeTargetPanel && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleMergeCurrentCustomPanel(mergeTargetPanel.id)
+                          }
+                          title={t("modGrid.mergeIntoPanelTitle", {
+                            name: mergeTargetPanel.title,
+                            count: panel.items.length,
+                          })}
+                          className="rounded-lg bg-[var(--wdi-accent)]/15 px-1.5 py-0.5 font-bold text-[var(--wdi-accent)] transition hover:bg-[var(--wdi-accent)] hover:text-white cursor-pointer"
+                        >
+                          {t("modGrid.mergeIntoPanelBtn", {
+                            name: mergeTargetPanel.title,
+                          })}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={handleDeleteCurrentCustomPanel}
-                        title={t("modGrid.deletePanelTitle")}
+                        onClick={() =>
+                          handleDeleteCurrentCustomPanel(
+                            mergeTargetPanel?.id ?? "focus"
+                          )
+                        }
+                        title={
+                          panel.items.length > 0
+                            ? t("modGrid.dissolvePanelTitle", {
+                                count: panel.items.length,
+                              })
+                            : t("modGrid.deleteEmptyPanelTitle")
+                        }
                         className="rounded-lg bg-rose-500/15 px-1.5 py-0.5 font-bold text-rose-600 hover:bg-rose-500 hover:text-white dark:text-rose-300 cursor-pointer"
                       >
                         ×
@@ -1692,17 +1754,24 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
               </span>
             ) : (
               DEFAULT_MODULE_REGISTRY.map((entry) => {
-                const isPlacedSingleton =
-                  entry.singleton && placedSingletons.has(entry.id);
+                const singletonLoc = entry.singleton
+                  ? placedSingletonLocations.get(entry.id) ?? null
+                  : null;
+                const isInCurrentPanel = Boolean(
+                  singletonLoc && singletonLoc.panelId === panel.id
+                );
+                const isInOtherPanel = Boolean(
+                  singletonLoc && singletonLoc.panelId !== panel.id
+                );
                 const label = getModuleDisplayName(entry.id, t);
 
                 return (
                   <button
                     key={entry.id}
                     type="button"
-                    disabled={isPlacedSingleton}
+                    disabled={isInCurrentPanel}
                     onPointerDown={(e) => {
-                      if (e.button !== 0 || isPlacedSingleton) return;
+                      if (e.button !== 0 || singletonLoc) return;
                       e.stopPropagation();
                       dragSessionRef.current = {
                         source: "dock",
@@ -1722,23 +1791,46 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                     }}
                     onClick={() => handleQuickAddFromDock(entry.id)}
                     title={
-                      isPlacedSingleton
+                      isInCurrentPanel
                         ? t("focusLayout.alreadyPlaced")
+                        : isInOtherPanel && singletonLoc
+                        ? t("modGrid.pullFromPanelTitle", {
+                            name: label,
+                            panel: singletonLoc.panelTitle,
+                          })
                         : t("focusLayout.dockItemTitle", { name: label })
                     }
                     className={`flex touch-none select-none items-center gap-1 rounded-xl border px-2 py-1 text-[10px] font-semibold transition ${
-                      isPlacedSingleton
+                      isInCurrentPanel
                         ? "border-black/6 bg-black/3 opacity-45 cursor-not-allowed dark:border-white/6 dark:bg-white/3"
+                        : isInOtherPanel
+                        ? "border-dashed border-[var(--wdi-accent)]/55 bg-[var(--wdi-accent)]/8 hover:border-[var(--wdi-accent)] hover:bg-[var(--wdi-accent)]/16 cursor-pointer dark:bg-[var(--wdi-accent)]/12"
                         : "border-black/12 bg-white/70 hover:border-[var(--wdi-accent)] hover:bg-white cursor-grab active:cursor-grabbing dark:border-white/12 dark:bg-white/6 dark:hover:bg-white/12"
                     }`}
                   >
                     <ModularPanelIcon id={entry.id} className="h-3 w-3 shrink-0" />
                     <span>{label}</span>
-                    <span className="rounded bg-black/6 px-1 py-px text-[8px] font-bold opacity-65 tabular-nums dark:bg-white/10">
-                      {isPlacedSingleton
-                        ? t("focusLayout.inPanelTag")
-                        : `${entry.defaultColSpan}×${entry.defaultRowSpan}`}
-                    </span>
+                    {isInOtherPanel && singletonLoc ? (
+                      <>
+                        <span className="max-w-20 truncate rounded bg-[var(--wdi-accent)]/15 px-1 py-px text-[8px] font-bold text-[var(--wdi-accent)]">
+                          {t("modGrid.onPanelBadge", {
+                            name: singletonLoc.panelTitle,
+                          })}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="text-[9px] font-bold leading-none text-[var(--wdi-accent)]"
+                        >
+                          ↙
+                        </span>
+                      </>
+                    ) : (
+                      <span className="rounded bg-black/6 px-1 py-px text-[8px] font-bold opacity-65 tabular-nums dark:bg-white/10">
+                        {isInCurrentPanel
+                          ? t("modGrid.inCurrentPanelTag")
+                          : `${entry.defaultColSpan}×${entry.defaultRowSpan}`}
+                      </span>
+                    )}
                   </button>
                 );
               })

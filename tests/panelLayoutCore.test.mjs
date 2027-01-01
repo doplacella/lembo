@@ -20,16 +20,18 @@ const {
   computePanelGeometry,
   createCustomPanel,
   createDefaultPanelLayoutsState,
-  createPresetTodayPanel,
   deleteCustomPanel,
   findClosestValidRect,
   findFirstFreeRect,
   findModuleLocation,
   getModuleIdentity,
+  getPlacedSingletonLocations,
   isSpanSupportedForModule,
+  mergeAndDeleteCustomPanel,
   moveModuleAcrossPanels,
   parsePanelLayoutsJson,
   placeModuleInPanel,
+  pullModuleIntoPanel,
   rectsOverlap,
   removeModuleFromPanel,
   renamePanel,
@@ -173,27 +175,113 @@ test("resizes grid cols/rows safely without clipping placed items", () => {
   assert.equal(clamped.state.panels[0].rows, 4);
 });
 
-test("supports custom panels, presets, rename, delete, and cross-panel moves", () => {
+test("supports neutral custom panels, singleton locations, dock pull, and merge/dissolve", () => {
   const s0 = createDefaultPanelLayoutsState();
-  const s1 = createPresetTodayPanel(s0);
+  const s1 = createCustomPanel(s0, {
+    title: "Extra",
+    icon: "clock",
+    cols: 4,
+    rows: 2,
+    seedItems: [
+      { id: "clock", instanceKey: "extra-clock", col: 0, row: 0, colSpan: 2, rowSpan: 1 },
+      { id: "weather", col: 2, row: 0, colSpan: 1, rowSpan: 1 },
+      { id: "battery", col: 3, row: 0, colSpan: 1, rowSpan: 1 },
+    ],
+  });
   assert.equal(s1.ok, true);
-  const todayId = s1.createdPanelId;
-  assert.ok(todayId);
+  const extraId = s1.createdPanelId;
+  assert.ok(extraId);
   assert.equal(s1.state.panels[1].custom, true);
 
-  const expanded = resizePanelGrid(s1.state, todayId, 6, 2);
-  const moved = moveModuleAcrossPanels(expanded.state, "focus", "pomodoro", todayId, 4, 0);
+  const locs = getPlacedSingletonLocations(s1.state);
+  assert.equal(locs.get("weather").panelId, extraId);
+  assert.equal(locs.get("weather").panelTitle, "Extra");
+  assert.equal(locs.get("clock").moduleKey, "extra-clock");
+  assert.equal(locs.get("pomodoro").panelId, "focus");
+
+  const expanded = resizePanelGrid(s1.state, extraId, 6, 2);
+  const moved = moveModuleAcrossPanels(expanded.state, "focus", "pomodoro", extraId, 4, 0);
   assert.equal(moved.ok, true);
-  assert.equal(findModuleLocation(moved.state, "pomodoro").panelId, todayId);
+  assert.equal(findModuleLocation(moved.state, "pomodoro").panelId, extraId);
   assert.equal(moved.state.panels[0].items.length, 1);
 
-  const renamed = renamePanel(moved.state, todayId, "  Dashboard   Mini  ", "bolt");
+  // Pull diretto dal cassetto: conserva span e instanceKey quando c'è spazio
+  const pulled = pullModuleIntoPanel(moved.state, extraId, "extra-clock", "focus");
+  assert.equal(pulled.ok, true);
+  assert.equal(pulled.usedDefaultSpan, false);
+  const clockLoc = findModuleLocation(pulled.state, "extra-clock");
+  assert.equal(clockLoc.panelId, "focus");
+  assert.equal(clockLoc.item.colSpan, 2);
+  assert.equal(clockLoc.item.instanceKey, "extra-clock");
+
+  // Pull con fallback alla taglia default (1x1) se manca spazio per 2x1
+  const tight = createCustomPanel(s0, {
+    title: "Stretto",
+    icon: "grid",
+    cols: 1,
+    rows: 1,
+  });
+  const tightWithWideClock = createCustomPanel(tight.state, {
+    title: "Orologi",
+    icon: "clock",
+    cols: 2,
+    rows: 1,
+    seedItems: [{ id: "clock", instanceKey: "c-wide", col: 0, row: 0, colSpan: 2, rowSpan: 1 }],
+  });
+  const pulledFallback = pullModuleIntoPanel(
+    tightWithWideClock.state,
+    tightWithWideClock.createdPanelId,
+    "c-wide",
+    tight.createdPanelId
+  );
+  assert.equal(pulledFallback.ok, true);
+  assert.equal(pulledFallback.usedDefaultSpan, true);
+  assert.equal(findModuleLocation(pulledFallback.state, "c-wide").item.colSpan, 1);
+
+  // Pull bloccato senza perdita dati se il pannello di destinazione è pieno
+  const fullPull = pullModuleIntoPanel(pulledFallback.state, "focus", "pomodoro", tight.createdPanelId);
+  assert.equal(fullPull.ok, false);
+  assert.equal(fullPull.reason, "no-space");
+
+  const renamed = renamePanel(moved.state, extraId, "  Dashboard   Mini  ", "bolt");
   assert.equal(renamed.state.panels[1].title, "Dashboard Mini");
   assert.equal(renamed.state.panels[1].icon, "bolt");
 
   assert.equal(deleteCustomPanel(renamed.state, "focus").reason, "protected");
-  assert.equal(deleteCustomPanel(renamed.state, todayId).reason, "not-empty");
-  assert.equal(deleteCustomPanel(renamed.state, todayId, { allowNonEmpty: true }).ok, true);
+  assert.equal(deleteCustomPanel(renamed.state, extraId).reason, "not-empty");
+
+  // Merge/scioglimento di un pannello extra dentro Focus (espande al minimo se serve)
+  assert.equal(mergeAndDeleteCustomPanel(renamed.state, "focus", extraId).reason, "protected");
+  const merged = mergeAndDeleteCustomPanel(renamed.state, extraId, "focus");
+  assert.equal(merged.ok, true);
+  assert.equal(merged.movedCount, 4);
+  assert.equal(merged.parkedCount, 0);
+  assert.equal(merged.expandedTarget, true);
+  assert.equal(merged.state.panels.length, 1);
+  assert.equal(findModuleLocation(merged.state, "extra-clock").panelId, "focus");
+  assert.equal(findModuleLocation(merged.state, "weather").panelId, "focus");
+  assert.equal(deleteCustomPanel(renamed.state, extraId, { allowNonEmpty: true }).ok, true);
+
+  // Merge con destinazione completamente piena (7x4): eccedenze tornano nel cassetto senza overlap
+  const fullFocus = {
+    ...s1.state,
+    panels: [
+      {
+        id: "focus",
+        title: "Focus",
+        icon: "layers",
+        cols: 7,
+        rows: 4,
+        items: [{ id: "notes", col: 0, row: 0, colSpan: 7, rowSpan: 4 }],
+      },
+      s1.state.panels[1],
+    ],
+  };
+  const mergedFull = mergeAndDeleteCustomPanel(fullFocus, extraId, "focus");
+  assert.equal(mergedFull.ok, true);
+  assert.equal(mergedFull.movedCount, 0);
+  assert.equal(mergedFull.parkedCount, 3);
+  assert.equal(mergedFull.state.panels.length, 1);
 
   const blank = createCustomPanel(s0, { title: "Palette", icon: "sparkles", cols: 2, rows: 3 });
   assert.equal(blank.ok, true);

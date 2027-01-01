@@ -91,6 +91,24 @@ export interface StateMutationResult {
   createdPanelId?: string;
 }
 
+export interface PlacedSingletonLocation {
+  panelId: string;
+  panelTitle: string;
+  moduleKey: string;
+  colSpan: number;
+  rowSpan: number;
+}
+
+export interface PullModuleResult extends StateMutationResult {
+  usedDefaultSpan?: boolean;
+}
+
+export interface MergePanelResult extends StateMutationResult {
+  movedCount: number;
+  parkedCount: number;
+  expandedTarget?: boolean;
+}
+
 export const PANEL_LAYOUTS_STORAGE_KEY = "wdi_panel_layouts_v1";
 export const PANEL_LAYOUT_VERSION = 2 as const;
 export const MAX_GRID_COLS = 7;
@@ -527,23 +545,6 @@ export function createDefaultPanelLayoutsState(): PanelLayoutsState {
   };
 }
 
-export function createPresetTodayPanel(state: PanelLayoutsState): StateMutationResult {
-  return createCustomPanel(state, {
-    title: "Oggi",
-    icon: "clock",
-    cols: 4,
-    rows: 2,
-    seedItems: [
-      { id: "clock", instanceKey: generateModuleInstanceKey(state, "clock"), col: 0, row: 0, colSpan: 2, rowSpan: 1 },
-      { id: "weather", col: 2, row: 0, colSpan: 1, rowSpan: 1 },
-      { id: "battery", col: 3, row: 0, colSpan: 1, rowSpan: 1 },
-      { id: "quicktoggles", col: 0, row: 1, colSpan: 2, rowSpan: 1 },
-      { id: "sysmon", col: 2, row: 1, colSpan: 1, rowSpan: 1 },
-      { id: "volume", col: 3, row: 1, colSpan: 1, rowSpan: 1 },
-    ],
-  });
-}
-
 export function findModuleLocation(
   state: PanelLayoutsState,
   moduleIdOrKey: string
@@ -565,17 +566,32 @@ export function findModuleLocation(
   return null;
 }
 
-export function getPlacedSingletonIds(state: PanelLayoutsState): Set<string> {
-  const placed = new Set<string>();
+export function getPlacedSingletonLocations(
+  state: PanelLayoutsState,
+  registry: readonly ModuleRegistryEntry[] = DEFAULT_MODULE_REGISTRY
+): Map<string, PlacedSingletonLocation> {
+  const locations = new Map<string, PlacedSingletonLocation>();
   for (const panel of state.panels) {
     for (const item of panel.items) {
-      const entry = getModuleRegistryEntry(item.id);
+      const entry = getModuleRegistryEntry(item.id, registry);
       if (!entry || entry.singleton) {
-        placed.add(item.id);
+        if (!locations.has(item.id)) {
+          locations.set(item.id, {
+            panelId: panel.id,
+            panelTitle: panel.title,
+            moduleKey: getModuleIdentity(item),
+            colSpan: item.colSpan,
+            rowSpan: item.rowSpan,
+          });
+        }
       }
     }
   }
-  return placed;
+  return locations;
+}
+
+export function getPlacedSingletonIds(state: PanelLayoutsState): Set<string> {
+  return new Set(getPlacedSingletonLocations(state).keys());
 }
 
 export function placeModuleInPanel(
@@ -795,6 +811,182 @@ export function moveModuleAcrossPanels(
   srcPanel.items.splice(srcIdx, 1);
   dstPanel.items.push({ ...moving, col: targetCol, row: targetRow });
   return { ok: true, state: next };
+}
+
+export function pullModuleIntoPanel(
+  state: PanelLayoutsState,
+  fromPanelId: string,
+  moduleKey: string,
+  toPanelId: string,
+  registry: readonly ModuleRegistryEntry[] = DEFAULT_MODULE_REGISTRY
+): PullModuleResult {
+  if (fromPanelId === toPanelId) {
+    return { ok: false, reason: "invalid-position", state };
+  }
+  const srcPanel = state.panels.find((p) => p.id === fromPanelId);
+  const dstPanel = state.panels.find((p) => p.id === toPanelId);
+  if (!srcPanel || !dstPanel) {
+    return { ok: false, reason: "not-found", state };
+  }
+  const moving = srcPanel.items.find((i) => getModuleIdentity(i) === moduleKey);
+  if (!moving) {
+    return { ok: false, reason: "not-found", state };
+  }
+
+  // 1) Prova a mantenere la taglia attuale del widget
+  const sameSpanSlot = findFirstFreeRect(dstPanel, moving.colSpan, moving.rowSpan);
+  if (sameSpanSlot) {
+    const moved = moveModuleAcrossPanels(
+      state,
+      fromPanelId,
+      moduleKey,
+      toPanelId,
+      sameSpanSlot.col,
+      sameSpanSlot.row
+    );
+    return moved.ok ? { ...moved, usedDefaultSpan: false } : moved;
+  }
+
+  // 2) Fallback: se entra solo la taglia default del widget, ridimensionalo al volo
+  const reg = getModuleRegistryEntry(moving.id, registry);
+  if (
+    reg &&
+    (reg.defaultColSpan !== moving.colSpan || reg.defaultRowSpan !== moving.rowSpan)
+  ) {
+    const defSlot = findFirstFreeRect(dstPanel, reg.defaultColSpan, reg.defaultRowSpan);
+    if (defSlot) {
+      const next = clonePanelLayoutsState(state);
+      const nSrc = next.panels.find((p) => p.id === fromPanelId);
+      const nDst = next.panels.find((p) => p.id === toPanelId);
+      if (!nSrc || !nDst) return { ok: false, reason: "not-found", state };
+      const idx = nSrc.items.findIndex((i) => getModuleIdentity(i) === moduleKey);
+      if (idx === -1) return { ok: false, reason: "not-found", state };
+      const [item] = nSrc.items.splice(idx, 1);
+      nDst.items.push({
+        ...item,
+        col: defSlot.col,
+        row: defSlot.row,
+        colSpan: reg.defaultColSpan,
+        rowSpan: reg.defaultRowSpan,
+      });
+      return { ok: true, state: next, usedDefaultSpan: true };
+    }
+  }
+
+  return { ok: false, reason: "no-space", state };
+}
+
+function tryPlaceWithMinimalGrowth(
+  dstPanel: PanelLayout,
+  colSpan: number,
+  rowSpan: number
+): { col: number; row: number; expanded: boolean } | null {
+  const existing = findFirstFreeRect(dstPanel, colSpan, rowSpan);
+  if (existing) {
+    return { col: existing.col, row: existing.row, expanded: false };
+  }
+
+  const candidates: Array<{ cols: number; rows: number; added: number }> = [];
+  for (let c = Math.max(dstPanel.cols, colSpan); c <= MAX_GRID_COLS; c++) {
+    for (let r = Math.max(dstPanel.rows, rowSpan); r <= MAX_GRID_ROWS; r++) {
+      if (c === dstPanel.cols && r === dstPanel.rows) continue;
+      candidates.push({
+        cols: c,
+        rows: r,
+        added: c * r - dstPanel.cols * dstPanel.rows,
+      });
+    }
+  }
+  candidates.sort((a, b) => a.added - b.added || a.cols - b.cols || a.rows - b.rows);
+
+  for (const cand of candidates) {
+    const trial: PanelLayout = { ...dstPanel, cols: cand.cols, rows: cand.rows };
+    const slot = findFirstFreeRect(trial, colSpan, rowSpan);
+    if (slot) {
+      dstPanel.cols = cand.cols;
+      dstPanel.rows = cand.rows;
+      return { col: slot.col, row: slot.row, expanded: true };
+    }
+  }
+  return null;
+}
+
+/**
+ * Unisce un pannello personalizzato dentro un pannello di destinazione (es. "focus")
+ * espandendolo al minimo necessario entro 7x4 per non perdere widget; eventuali moduli
+ * che non entrano nemmeno a griglia piena rientrano pulitamente nel cassetto.
+ */
+export function mergeAndDeleteCustomPanel(
+  state: PanelLayoutsState,
+  sourcePanelId: string,
+  targetPanelId = "focus",
+  registry: readonly ModuleRegistryEntry[] = DEFAULT_MODULE_REGISTRY
+): MergePanelResult {
+  if (sourcePanelId === targetPanelId) {
+    return { ok: false, reason: "invalid-position", state, movedCount: 0, parkedCount: 0 };
+  }
+  const next = clonePanelLayoutsState(state);
+  const srcIdx = next.panels.findIndex((p) => p.id === sourcePanelId);
+  if (srcIdx === -1) {
+    return { ok: false, reason: "not-found", state, movedCount: 0, parkedCount: 0 };
+  }
+  const srcPanel = next.panels[srcIdx];
+  if (!srcPanel.custom) {
+    return { ok: false, reason: "protected", state, movedCount: 0, parkedCount: 0 };
+  }
+  const dstPanel = next.panels.find((p) => p.id === targetPanelId);
+  if (!dstPanel) {
+    return { ok: false, reason: "not-found", state, movedCount: 0, parkedCount: 0 };
+  }
+
+  let movedCount = 0;
+  let parkedCount = 0;
+  let expandedTarget = false;
+
+  for (const item of srcPanel.items) {
+    const exact = tryPlaceWithMinimalGrowth(dstPanel, item.colSpan, item.rowSpan);
+    if (exact) {
+      if (exact.expanded) expandedTarget = true;
+      dstPanel.items.push({ ...item, col: exact.col, row: exact.row });
+      movedCount += 1;
+      continue;
+    }
+
+    const reg = getModuleRegistryEntry(item.id, registry);
+    if (
+      reg &&
+      (reg.defaultColSpan !== item.colSpan || reg.defaultRowSpan !== item.rowSpan)
+    ) {
+      const defFit = tryPlaceWithMinimalGrowth(
+        dstPanel,
+        reg.defaultColSpan,
+        reg.defaultRowSpan
+      );
+      if (defFit) {
+        if (defFit.expanded) expandedTarget = true;
+        dstPanel.items.push({
+          ...item,
+          col: defFit.col,
+          row: defFit.row,
+          colSpan: reg.defaultColSpan,
+          rowSpan: reg.defaultRowSpan,
+        });
+        movedCount += 1;
+        continue;
+      }
+    }
+
+    parkedCount += 1;
+  }
+
+  next.panels.splice(srcIdx, 1);
+  return {
+    ok: true,
+    state: next,
+    movedCount,
+    parkedCount,
+    expandedTarget,
+  };
 }
 
 function sanitizePanelTitle(raw: unknown, fallback = "Pannello"): string {
