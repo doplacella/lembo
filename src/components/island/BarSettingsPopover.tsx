@@ -93,6 +93,9 @@ export interface BarSettingsPopoverProps {
   onUpdateAppearance: (patch: Partial<AppearancePreferences>) => void;
   onUpdateBarBehavior: (patch: Partial<BarBehaviorPreferences>) => void;
   onEnterUltraCompact: () => void;
+  activeModulesCount?: number;
+  totalModulesCount?: number;
+  backendSyncActive?: boolean;
   onOpenFullSettings: (section?: string) => void;
   onClose: () => void;
 }
@@ -100,6 +103,9 @@ export interface BarSettingsPopoverProps {
 export const BarSettingsPopover: React.FC<BarSettingsPopoverProps> = ({
   appearancePrefs,
   barBehaviorPrefs,
+  activeModulesCount,
+  totalModulesCount,
+  backendSyncActive = false,
   anchorRect,
   panelRect,
   onUpdateAppearance,
@@ -601,6 +607,29 @@ export const BarSettingsPopover: React.FC<BarSettingsPopoverProps> = ({
                 />
               </button>
             </div>
+
+            {typeof activeModulesCount === "number" &&
+              typeof totalModulesCount === "number" && (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-[#222224] px-2.5 py-1.5 text-[9.5px]">
+                  <span className="font-medium text-zinc-200 tabular-nums">
+                    {t("barPopover.activeModulesLabel", {
+                      active: activeModulesCount,
+                      total: totalModulesCount,
+                    })}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 text-[8px] font-bold leading-none ${
+                      backendSyncActive
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-sky-500/18 text-sky-300"
+                    }`}
+                  >
+                    {backendSyncActive
+                      ? t("barPopover.syncRustReady")
+                      : t("barPopover.syncFrontendOnly")}
+                  </span>
+                </div>
+              )}
 
             <div className="space-y-1.5">
               <button

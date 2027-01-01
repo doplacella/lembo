@@ -122,6 +122,7 @@ import { useTranslator } from "../../hooks/useTranslator";
 import { useNews } from "../../hooks/useNews";
 import { useBarDragReorder } from "../../hooks/useBarDragReorder";
 import { usePanelLayoutState } from "../../hooks/usePanelLayoutState";
+import { useActiveModulesSync } from "../../hooks/useActiveModulesSync";
 import {
   ModularPanelGrid,
   ModularPanelIcon,
@@ -1102,7 +1103,20 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     }
   };
 
-  const enabledPlugins = plugins.filter((p) => p.enabled);
+  const enabledPlugins = useMemo(() => plugins.filter((p) => p.enabled), [plugins]);
+  const enabledBarPluginIds = useMemo(
+    () => enabledPlugins.map((p) => p.id),
+    [enabledPlugins]
+  );
+  const activeModulesSync = useActiveModulesSync({
+    panels: panelLayouts.layoutsState.panels,
+    enabledBarPluginIds,
+    activePluginId: activePlugin,
+    activeCustomPanelId,
+    isLocalMediaPlaying: Boolean(localMedia.isPlaying),
+    isRadioPlaying: Boolean(webRadio.isPlaying || webRadio.isBuffering),
+    isSmtcPlaying: Boolean(media?.isPlaying),
+  });
   const visibleEnabledPlugins = enabledPlugins.filter((p) => {
     if (
       p.id === "meetings" &&
@@ -2958,6 +2972,9 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               return next;
             });
           }}
+          activeModulesCount={activeModulesSync.activeCount}
+          totalModulesCount={activeModulesSync.totalCount}
+          backendSyncActive={activeModulesSync.backendSyncActive}
           onEnterUltraCompact={() => beginSmoothCollapseToUltra()}
           onOpenFullSettings={(sec) => openSettings(sec ?? "bar")}
           onClose={() => setBarSettingsOpen(false)}

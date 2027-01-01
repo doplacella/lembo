@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const core = require("../.tmp-tests/src/utils/panelLayoutCore.js");
 
 const {
+  ALL_RUNTIME_CAPABILITY_IDS,
   CELL_HEIGHT_PX,
   CELL_WIDTH_PX,
   DEFAULT_MODULE_GAP_PX,
@@ -13,10 +14,12 @@ const {
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
   MIN_PANEL_WIDTH_PX,
+  SOFT_MAX_GRID_COLS,
   PANEL_LAYOUTS_STORAGE_KEY,
   PANEL_LAYOUT_VERSION,
   canPlaceRectAt,
   clampGapPx,
+  computeActiveCapabilityIds,
   computePanelGeometry,
   createCustomPanel,
   createDefaultPanelLayoutsState,
@@ -26,6 +29,7 @@ const {
   findModuleLocation,
   getModuleIdentity,
   getPlacedSingletonLocations,
+  isCapabilityActive,
   isSpanSupportedForModule,
   mergeAndDeleteCustomPanel,
   moveModuleAcrossPanels,
@@ -38,6 +42,7 @@ const {
   resizeModuleWithRelocation,
   resizePanelGrid,
   sanitizePanelLayoutsState,
+  serializeActiveModulesKey,
   serializePanelLayoutsState,
 } = core;
 
@@ -48,13 +53,14 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.equal(CELL_HEIGHT_PX, 96);
   assert.equal(CELL_WIDTH_PX, CELL_HEIGHT_PX);
   assert.equal(DEFAULT_MODULE_GAP_PX, 6);
-  assert.equal(MAX_GRID_COLS, 8);
+  assert.equal(SOFT_MAX_GRID_COLS, 8);
+  assert.equal(MAX_GRID_COLS, 12);
   assert.equal(MAX_GRID_ROWS, 4);
 
   assert.equal(rectsOverlap({ col: 0, row: 0, colSpan: 2, rowSpan: 2 }, { col: 1, row: 1, colSpan: 2, rowSpan: 1 }), true);
   assert.equal(rectsOverlap({ col: 0, row: 0, colSpan: 2, rowSpan: 2 }, { col: 2, row: 0, colSpan: 2, rowSpan: 2 }), false);
   assert.equal(isSpanSupportedForModule("clock", 3, 1), true);
-  assert.equal(isSpanSupportedForModule("clock", 8, 3), true);
+  assert.equal(isSpanSupportedForModule("clock", 12, 3), true);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "clock").singleton, true);
   assert.equal(isSpanSupportedForModule("pomodoro", 1, 1), true);
   assert.equal(isSpanSupportedForModule("pomodoro", 2, 2), true);
@@ -102,6 +108,23 @@ test("computes dynamic vs fixed geometry for square 96x96 grids up to 8x4", () =
   assert.equal(gBig.widthPx, 838);
   assert.equal(gBig.heightPx, 402);
   assert.equal(gBig.clampedToMax, false);
+
+  // 12x4 clamps cleanly on current 960px canvas (scroll) and expands natively on wide canvas (1360px)
+  const ultraWide = {
+    id: "wide",
+    title: "Wide",
+    icon: "grid",
+    cols: 12,
+    rows: 4,
+    items: [{ id: "notes", col: 0, row: 0, colSpan: 12, rowSpan: 4 }],
+  };
+  const gWideClamped = computePanelGeometry(ultraWide, { gapPx: 6, maxInnerWidth: 920 });
+  assert.equal(gWideClamped.innerWidthPx, 1246);
+  assert.equal(gWideClamped.widthPx, 920);
+  assert.equal(gWideClamped.clampedToMax, true);
+  const gWideNative = computePanelGeometry(ultraWide, { gapPx: 6, maxInnerWidth: 1320 });
+  assert.equal(gWideNative.widthPx, 1246);
+  assert.equal(gWideNative.clampedToMax, false);
 
   const gEmpty = computePanelGeometry({ id: "e", title: "E", icon: "grid", cols: 2, rows: 2, items: [] });
   assert.equal(gEmpty.widthPx, MIN_PANEL_WIDTH_PX);
@@ -180,7 +203,7 @@ test("resizes grid cols/rows safely without clipping placed items", () => {
   assert.equal(grown.state.panels[0].cols, 5);
   assert.equal(grown.state.panels[0].rows, 3);
   const clamped = resizePanelGrid(grown.state, "focus", 99, 99);
-  assert.equal(clamped.state.panels[0].cols, 8);
+  assert.equal(clamped.state.panels[0].cols, 12);
   assert.equal(clamped.state.panels[0].rows, 4);
 });
 
@@ -271,7 +294,7 @@ test("supports neutral custom panels, singleton locations, dock pull, and merge/
   assert.equal(findModuleLocation(merged.state, "weather").panelId, "focus");
   assert.equal(deleteCustomPanel(renamed.state, extraId, { allowNonEmpty: true }).ok, true);
 
-  // Merge con destinazione completamente piena (8x4): eccedenze tornano nel cassetto senza overlap
+  // Merge con destinazione completamente piena (12x4): eccedenze tornano nel cassetto senza overlap
   const fullFocus = {
     ...s1.state,
     panels: [
@@ -279,9 +302,9 @@ test("supports neutral custom panels, singleton locations, dock pull, and merge/
         id: "focus",
         title: "Focus",
         icon: "layers",
-        cols: 8,
+        cols: 12,
         rows: 4,
-        items: [{ id: "notes", col: 0, row: 0, colSpan: 8, rowSpan: 4 }],
+        items: [{ id: "notes", col: 0, row: 0, colSpan: 12, rowSpan: 4 }],
       },
       s1.state.panels[1],
     ],
@@ -389,4 +412,34 @@ test("sanitizes corrupt JSON, deduplicates singletons, and round-trips v2 safely
   assert.equal(recovered.panels[0].custom, undefined);
   assert.equal(recovered.panels[1].custom, true);
   assert.equal(recovered.panels[1].items[0].id, "weather");
+});
+
+test("computes deduplicated active capability IDs for Phase 4 on-demand sync", () => {
+  const def = createDefaultPanelLayoutsState();
+  const minCaps = computeActiveCapabilityIds({ panels: def.panels });
+  assert.deepEqual(minCaps, ["notes", "pomodoro"]);
+  assert.equal(serializeActiveModulesKey(minCaps), "notes,pomodoro");
+  assert.equal(isCapabilityActive(minCaps, "notes"), true);
+  assert.equal(isCapabilityActive(minCaps, "weather"), false);
+  assert.ok(ALL_RUNTIME_CAPABILITY_IDS.length >= 25);
+
+  const mixedCaps = computeActiveCapabilityIds({
+    panels: [
+      {
+        id: "focus",
+        title: "Focus",
+        icon: "layers",
+        cols: 6,
+        rows: 2,
+        items: [
+          { id: "clock", instanceKey: "c1", col: 0, row: 0, colSpan: 1, rowSpan: 1 },
+          { id: "weather", col: 1, row: 0, colSpan: 1, rowSpan: 1 },
+          { id: "media", col: 2, row: 0, colSpan: 2, rowSpan: 1 },
+        ],
+      },
+    ],
+    enabledBarPluginIds: ["weather"],
+    isRadioPlaying: true,
+  });
+  assert.deepEqual(mixedCaps, ["clock", "local_media", "smtc", "weather", "webradio"]);
 });

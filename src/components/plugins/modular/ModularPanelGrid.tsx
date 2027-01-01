@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../../i18n";
 import {
   CELL_HEIGHT_PX,
@@ -62,36 +62,27 @@ import type {
   WeatherPreferences,
 } from "../../../types/plugins";
 import type { LocalMediaController } from "../../../hooks/useLocalMedia";
-import { NotesExpandedCard } from "../NotesWidget";
-import { PomodoroExpandedCard } from "../PomodoroWidget";
-import { ClockModuleCard } from "../ClockModuleCard";
 import {
   type ClockModulePrefs,
   loadClockPrefs,
   saveClockPrefs,
 } from "../clock/clockTypes";
-import { ClockSettingsOverlay } from "../clock/ClockSettingsOverlay";
 import {
   type WeatherCardStyleOverride,
   loadWeatherCardIconOverride,
   saveWeatherCardIconOverride,
 } from "../weather/weatherCardTypes";
-import { WeatherSettingsPopover } from "../weather/WeatherSettingsPopover";
 import {
   type MediaCardPrefs,
   loadMediaCardPrefs,
   saveMediaCardPrefs,
 } from "../media/mediaCardTypes";
-import { MediaModuleCard } from "../media/MediaModuleCard";
-import { MediaSettingsPopover } from "../media/MediaSettingsPopover";
 import {
   type WebRadioCardPrefs,
   type WebRadioController,
   loadWebRadioCardPrefs,
   saveWebRadioCardPrefs,
 } from "../radio/webRadioCardTypes";
-import { WebRadioModuleCard } from "../radio/WebRadioModuleCard";
-import { WebRadioSettingsPopover } from "../radio/WebRadioSettingsPopover";
 import {
   COLOR_PICKER_FORMAT_KEY,
   type ColorCopyFormat,
@@ -120,23 +111,75 @@ import {
   saveSysMonCardPrefs,
   saveVolumeCardPrefs,
 } from "../utility/utilityCardTypes";
-import {
-  BatterySettingsPopover,
-  ColorPickerSettingsPopover,
-  NotesSettingsPopover,
-  PomodoroSettingsPopover,
-  QuickTogglesSettingsPopover,
-  SysMonSettingsPopover,
-  VolumeSettingsPopover,
-} from "../utility/UtilitySettingsPopovers";
-import { ColorPickerPanel } from "../ColorPickerPanel";
-import {
-  BatteryModuleCard,
-  QuickTogglesModuleCard,
-  SysMonModuleCard,
-  VolumeModuleCard,
-  WeatherModuleCard,
-} from "./ModularUtilityCards";
+
+// Fase 4A — Lazy-loading di tutte le 11 card e di tutti gli 11 popover flottanti
+const NotesExpandedCard = lazy(() =>
+  import("../NotesWidget").then((m) => ({ default: m.NotesExpandedCard }))
+);
+const PomodoroExpandedCard = lazy(() =>
+  import("../PomodoroWidget").then((m) => ({ default: m.PomodoroExpandedCard }))
+);
+const ClockModuleCard = lazy(() =>
+  import("../ClockModuleCard").then((m) => ({ default: m.ClockModuleCard }))
+);
+const WeatherModuleCard = lazy(() =>
+  import("./ModularUtilityCards").then((m) => ({ default: m.WeatherModuleCard }))
+);
+const BatteryModuleCard = lazy(() =>
+  import("./ModularUtilityCards").then((m) => ({ default: m.BatteryModuleCard }))
+);
+const SysMonModuleCard = lazy(() =>
+  import("./ModularUtilityCards").then((m) => ({ default: m.SysMonModuleCard }))
+);
+const VolumeModuleCard = lazy(() =>
+  import("./ModularUtilityCards").then((m) => ({ default: m.VolumeModuleCard }))
+);
+const QuickTogglesModuleCard = lazy(() =>
+  import("./ModularUtilityCards").then((m) => ({ default: m.QuickTogglesModuleCard }))
+);
+const MediaModuleCard = lazy(() =>
+  import("../media/MediaModuleCard").then((m) => ({ default: m.MediaModuleCard }))
+);
+const WebRadioModuleCard = lazy(() =>
+  import("../radio/WebRadioModuleCard").then((m) => ({ default: m.WebRadioModuleCard }))
+);
+const ColorPickerPanel = lazy(() =>
+  import("../ColorPickerPanel").then((m) => ({ default: m.ColorPickerPanel }))
+);
+
+const ClockSettingsOverlay = lazy(() =>
+  import("../clock/ClockSettingsOverlay").then((m) => ({ default: m.ClockSettingsOverlay }))
+);
+const WeatherSettingsPopover = lazy(() =>
+  import("../weather/WeatherSettingsPopover").then((m) => ({ default: m.WeatherSettingsPopover }))
+);
+const MediaSettingsPopover = lazy(() =>
+  import("../media/MediaSettingsPopover").then((m) => ({ default: m.MediaSettingsPopover }))
+);
+const WebRadioSettingsPopover = lazy(() =>
+  import("../radio/WebRadioSettingsPopover").then((m) => ({ default: m.WebRadioSettingsPopover }))
+);
+const BatterySettingsPopover = lazy(() =>
+  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.BatterySettingsPopover }))
+);
+const SysMonSettingsPopover = lazy(() =>
+  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.SysMonSettingsPopover }))
+);
+const VolumeSettingsPopover = lazy(() =>
+  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.VolumeSettingsPopover }))
+);
+const QuickTogglesSettingsPopover = lazy(() =>
+  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.QuickTogglesSettingsPopover }))
+);
+const NotesSettingsPopover = lazy(() =>
+  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.NotesSettingsPopover }))
+);
+const PomodoroSettingsPopover = lazy(() =>
+  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.PomodoroSettingsPopover }))
+);
+const ColorPickerSettingsPopover = lazy(() =>
+  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.ColorPickerSettingsPopover }))
+);
 
 const MAGNET_PAD_PX = 40;
 const DOCK_PAD_PX = 10;
@@ -1597,7 +1640,13 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                     editMode ? "pointer-events-none select-none opacity-65" : ""
                   }`}
                 >
-                  {renderModuleBody(mod)}
+                  <Suspense
+                    fallback={
+                      <div className="h-full w-full animate-pulse rounded-2xl bg-black/5 dark:bg-white/5" />
+                    }
+                  >
+                    {renderModuleBody(mod)}
+                  </Suspense>
                 </div>
 
                 {/* Controlli inline: 2 righe compatte su 1C (96 px), 1 riga su 2C+ */}
@@ -1752,7 +1801,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
           {/* Toolbar principale griglia libera + pannelli custom */}
           <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-black/10 bg-black/4 px-2 py-1 text-[10px] dark:border-white/10 dark:bg-white/4">
             <div className="flex flex-wrap items-center gap-1">
-              {/* Controlli colonne (1..8) e righe (1..4) */}
+              {/* Controlli colonne (1..12) e righe (1..4) */}
               <div className="flex items-center gap-0.5 rounded-lg bg-black/6 px-1 py-0.5 font-bold tabular-nums dark:bg-white/10">
                 <button
                   type="button"
@@ -1981,8 +2030,21 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                 </>
               )}
 
-              <span className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tabular-nums opacity-75 dark:bg-white/8">
-                {restGeometry.widthPx}×{restGeometry.heightPx}
+              <span
+                title={
+                  restGeometry.clampedToMax
+                    ? t("modGrid.scrollColsHint")
+                    : undefined
+                }
+                className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold tabular-nums ${
+                  restGeometry.clampedToMax
+                    ? "bg-amber-500/18 text-amber-700 dark:text-amber-300"
+                    : "bg-black/5 opacity-75 dark:bg-white/8"
+                }`}
+              >
+                {restGeometry.clampedToMax
+                  ? `${restGeometry.innerWidthPx}⇄×${restGeometry.heightPx}`
+                  : `${restGeometry.widthPx}×${restGeometry.heightPx}`}
               </span>
 
               {!panel.custom && onResetCurrentPanel && (
@@ -2109,6 +2171,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       )}
 
       {/* Popover flottante impostazioni widget (slot unico condiviso via FloatingWidgetPopover) */}
+      <Suspense fallback={null}>
       {activeSettingsMod &&
         openSettingsKey &&
         activeSettingsMod.id === "clock" && (
@@ -2406,6 +2469,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             onClose={() => setOpenSettingsKey(null)}
           />
         )}
+      </Suspense>
 
       {/* Ghost fluttuante */}
       {editMode && draggingKey && ghostPos && (

@@ -111,7 +111,8 @@ export interface MergePanelResult extends StateMutationResult {
 
 export const PANEL_LAYOUTS_STORAGE_KEY = "wdi_panel_layouts_v1";
 export const PANEL_LAYOUT_VERSION = 2 as const;
-export const MAX_GRID_COLS = 8;
+export const MAX_GRID_COLS = 12;
+export const SOFT_MAX_GRID_COLS = 8;
 export const MAX_GRID_ROWS = 4;
 export const MIN_GRID_COLS = 1;
 export const MIN_GRID_ROWS = 1;
@@ -144,7 +145,7 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     id: "notes",
     label: "Note Rapide",
     minColSpan: 1,
-    maxColSpan: 8,
+    maxColSpan: 12,
     minRowSpan: 2,
     maxRowSpan: 4,
     defaultColSpan: 2,
@@ -166,7 +167,7 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     id: "clock",
     label: "Orologio",
     minColSpan: 1,
-    maxColSpan: 8,
+    maxColSpan: 12,
     minRowSpan: 1,
     maxRowSpan: 3,
     defaultColSpan: 1,
@@ -221,7 +222,7 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     id: "quicktoggles",
     label: "Toggle Rapidi",
     minColSpan: 2,
-    maxColSpan: 8,
+    maxColSpan: 12,
     minRowSpan: 1,
     maxRowSpan: 2,
     defaultColSpan: 2,
@@ -243,7 +244,7 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     id: "media",
     label: "Media Player",
     minColSpan: 1,
-    maxColSpan: 8,
+    maxColSpan: 12,
     minRowSpan: 1,
     maxRowSpan: 4,
     defaultColSpan: 2,
@@ -254,7 +255,7 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     id: "webradio",
     label: "Web Radio",
     minColSpan: 1,
-    maxColSpan: 8,
+    maxColSpan: 12,
     minRowSpan: 1,
     maxRowSpan: 4,
     defaultColSpan: 2,
@@ -919,7 +920,12 @@ function tryPlaceWithMinimalGrowth(
       });
     }
   }
-  candidates.sort((a, b) => a.added - b.added || a.cols - b.cols || a.rows - b.rows);
+  candidates.sort((a, b) => {
+    const aWide = a.cols > SOFT_MAX_GRID_COLS ? 1 : 0;
+    const bWide = b.cols > SOFT_MAX_GRID_COLS ? 1 : 0;
+    if (aWide !== bWide) return aWide - bWide;
+    return a.added - b.added || a.cols - b.cols || a.rows - b.rows;
+  });
 
   for (const cand of candidates) {
     const trial: PanelLayout = { ...dstPanel, cols: cand.cols, rows: cand.rows };
@@ -935,7 +941,7 @@ function tryPlaceWithMinimalGrowth(
 
 /**
  * Unisce un pannello personalizzato dentro un pannello di destinazione (es. "focus")
- * espandendolo al minimo necessario entro 8x4 per non perdere widget; eventuali moduli
+ * espandendolo al minimo necessario (prima entro 8x4, poi fino a 12x4) per non perdere widget; eventuali moduli
  * che non entrano nemmeno a griglia piena rientrano pulitamente nel cassetto.
  */
 export function mergeAndDeleteCustomPanel(
@@ -1342,4 +1348,146 @@ export function parsePanelLayoutsJson(
 
 export function serializePanelLayoutsState(state: PanelLayoutsState): string {
   return JSON.stringify(state);
+}
+
+
+// ==============================================================================
+// Fase 4A — Registro capability runtime per attivazione/sospensione on-demand
+// ==============================================================================
+
+export const MODULAR_TO_CAPABILITY_IDS: Record<string, readonly string[]> = {
+  clock: ["clock"],
+  weather: ["weather"],
+  media: ["smtc", "local_media"],
+  webradio: ["webradio"],
+  pomodoro: ["pomodoro"],
+  notes: ["notes"],
+  battery: ["battery", "bt_battery"],
+  sysmon: ["sysmon", "network"],
+  volume: ["volume"],
+  quicktoggles: ["quickactions", "bt_manager", "wifi_manager"],
+  colorpicker: ["colorpicker"],
+};
+
+export const BAR_PLUGIN_TO_CAPABILITY_IDS: Record<string, readonly string[]> = {
+  dashboard: ["notes", "pomodoro", "whatsapp", "google", "quickactions"],
+  spotlight: ["clipboard", "notes", "recent_files", "dropshelf", "google"],
+  translator: ["translator"],
+  news: ["news", "webradio"],
+  media: ["smtc", "local_media", "webradio"],
+  volume: ["volume"],
+  meetings: ["meetings", "google"],
+  calendar: ["google"],
+  drive: ["google", "recent_files", "downloads"],
+  clipboard: ["clipboard", "dropshelf", "lan_share"],
+  filetools: ["filetools"],
+  whatsapp: ["whatsapp", "google"],
+  screenshot: ["screenshot", "colorpicker"],
+  notes: ["notes", "pomodoro"],
+  weather: ["weather"],
+  quickactions: ["quickactions", "bt_manager", "wifi_manager", "bt_battery"],
+  sysmon: ["sysmon", "network", "battery", "bt_battery"],
+  support: ["support"],
+};
+
+export const ALL_RUNTIME_CAPABILITY_IDS: readonly string[] = [
+  "battery",
+  "bt_battery",
+  "bt_manager",
+  "clipboard",
+  "clock",
+  "colorpicker",
+  "downloads",
+  "dropshelf",
+  "filetools",
+  "google",
+  "lan_share",
+  "local_media",
+  "meetings",
+  "network",
+  "news",
+  "notes",
+  "pomodoro",
+  "quickactions",
+  "recent_files",
+  "screenshot",
+  "smtc",
+  "support",
+  "sysmon",
+  "translator",
+  "volume",
+  "weather",
+  "webradio",
+  "whatsapp",
+  "wifi_manager",
+];
+
+export interface ActiveModulesInput {
+  panels: readonly PanelLayout[];
+  enabledBarPluginIds?: readonly string[];
+  activePluginId?: string | null;
+  activeCustomPanelId?: string | null;
+  isLocalMediaPlaying?: boolean;
+  isRadioPlaying?: boolean;
+  isSmtcPlaying?: boolean;
+}
+
+export function computeActiveCapabilityIds(input: ActiveModulesInput): string[] {
+  const active = new Set<string>();
+
+  for (const panel of input.panels) {
+    for (const item of panel.items) {
+      const caps = MODULAR_TO_CAPABILITY_IDS[item.id];
+      if (caps) {
+        for (const c of caps) active.add(c);
+      } else {
+        active.add(item.id);
+      }
+    }
+  }
+
+  if (Array.isArray(input.enabledBarPluginIds)) {
+    for (const pid of input.enabledBarPluginIds) {
+      const caps = BAR_PLUGIN_TO_CAPABILITY_IDS[pid];
+      if (caps) {
+        for (const c of caps) active.add(c);
+      }
+    }
+  }
+
+  if (input.activePluginId) {
+    const caps = BAR_PLUGIN_TO_CAPABILITY_IDS[input.activePluginId];
+    if (caps) {
+      for (const c of caps) active.add(c);
+    }
+  }
+
+  if (input.activeCustomPanelId) {
+    const target = input.panels.find((p) => p.id === input.activeCustomPanelId);
+    if (target) {
+      for (const item of target.items) {
+        const caps = MODULAR_TO_CAPABILITY_IDS[item.id];
+        if (caps) {
+          for (const c of caps) active.add(c);
+        }
+      }
+    }
+  }
+
+  if (input.isLocalMediaPlaying) active.add("local_media");
+  if (input.isRadioPlaying) active.add("webradio");
+  if (input.isSmtcPlaying) active.add("smtc");
+
+  return Array.from(active).sort();
+}
+
+export function serializeActiveModulesKey(ids: readonly string[]): string {
+  return ids.join(",");
+}
+
+export function isCapabilityActive(
+  activeIds: readonly string[],
+  capabilityId: string
+): boolean {
+  return activeIds.includes(capabilityId);
 }

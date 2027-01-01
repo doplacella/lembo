@@ -56,8 +56,12 @@ import { runMseMp3Pipeline } from "./radio/mp3MsePipeline";
 import { useRadioMediaSession } from "./radio/useRadioMediaSession";
 
 
-export function useWebRadio(options?: { enableAudio?: boolean }) {
-  const enableAudio = options?.enableAudio ?? true;
+export function useWebRadio(options?: {
+  enableAudio?: boolean;
+  enabled?: boolean;
+}) {
+  const enabled = options?.enabled ?? true;
+  const enableAudio = (options?.enableAudio ?? true) && enabled;
 
   const [prefs, setPrefs] = useState<WebRadioPreferences>(loadWebRadioPrefs);
   const [iconsCache, setIconsCache] = useState<TvItaliaIconsCache | null>(null);
@@ -308,6 +312,7 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
 
   // Sincronizza preferenze tra finestra principale e Impostazioni
   useEffect(() => {
+    if (!enabled) return;
     const reload = () => {
       const fresh = loadWebRadioPrefs();
       prefsRef.current = fresh;
@@ -332,10 +337,11 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
       if (unlisten) unlisten();
       window.removeEventListener("storage", reload);
     };
-  }, []);
+  }, [enabled]);
 
   // Carica SOLO la cache locale delle icone (nessuna chiamata di rete automatica all'avvio)
   useEffect(() => {
+    if (!enabled) return;
     invoke<TvItaliaIconsCache>("get_tvitalia_icons_cache")
       .then((cache) => {
         setIconsCache(cache);
@@ -351,14 +357,15 @@ export function useWebRadio(options?: { enableAudio?: boolean }) {
         }
       })
       .catch(() => {});
-  }, [commitPrefs]);
+  }, [commitPrefs, enabled]);
 
   // Carica SOLO i metadati della cache locale Radio-Browser (nessuna chiamata di rete)
   useEffect(() => {
+    if (!enabled) return;
     invoke<RadioBrowserCatalogCacheInfo>("get_radiobrowser_catalog_cache")
       .then(setCatalogCache)
       .catch(() => {});
-  }, []);
+  }, [enabled]);
 
   // Pre-caricamento silenzioso in background (una sola volta, differito di 4s)
   // Compila SOLO gli URL vuoti senza sovrascrivere stazioni già configurate né URL manuali

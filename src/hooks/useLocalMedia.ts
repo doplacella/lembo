@@ -26,7 +26,9 @@ import { useLocalMediaLyrics } from "./media/useLocalMediaLyrics";
 
 export function useLocalMedia(options?: {
   onBeforeStartPlayback?: () => void;
+  enabled?: boolean;
 }) {
+  const enabled = options?.enabled ?? true;
   const onBeforeStartRef = useRef(options?.onBeforeStartPlayback);
   onBeforeStartRef.current = options?.onBeforeStartPlayback;
 
@@ -253,8 +255,12 @@ export function useLocalMedia(options?: {
   const playNextRef = useRef(playNextInternal);
   playNextRef.current = playNextInternal;
 
-  // Inizializzazione singolo elemento <audio> dedicato
+  // Inizializzazione singolo elemento <audio> dedicato (solo se modulo abilitato)
   useEffect(() => {
+    if (!enabled) {
+      setIsPlaying(false);
+      return;
+    }
     const audio = new Audio();
     audio.preload = "metadata";
     audio.volume = 1;
@@ -377,10 +383,11 @@ export function useLocalMedia(options?: {
       audio.load();
       audioRef.current = null;
     };
-  }, [persistPrefs]);
+  }, [enabled, persistPrefs]);
 
-  // Ripristino silenzioso della playlist persistita + listener eventi backend
+  // Ripristino silenzioso della playlist persistita + listener eventi backend (solo se modulo abilitato)
   useEffect(() => {
+    if (!enabled) return;
     let unlistenUpdate: (() => void) | undefined;
     let unlistenDrag: (() => void) | undefined;
     let unlistenDropped: (() => void) | undefined;
@@ -447,7 +454,7 @@ export function useLocalMedia(options?: {
       if (unlistenDrag) unlistenDrag();
       if (unlistenDropped) unlistenDropped();
     };
-  }, [ensureStreamInfo, handleAddResult]);
+  }, [enabled, ensureStreamInfo, handleAddResult]);
 
   // Campionamento fluido della barra solo quando pannello Media e' aperto e riproduzione attiva
   useEffect(() => {

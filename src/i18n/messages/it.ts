@@ -1683,7 +1683,7 @@ export const IT_MESSAGES = {
   "focusLayout.widthDynamic": "Dinamica",
   "focusLayout.widthFixed": "Fissa",
   "focusLayout.widthModeTitle": "Larghezza barra a riposo (Dinamica / Fissa)",
-  "modGrid.addCol": "Aggiungi colonna (max 8)",
+  "modGrid.addCol": "Aggiungi colonna (max 12)",
   "modGrid.addRow": "Aggiungi riga (max 4)",
   "modGrid.airplaneShort": "Aereo",
   "modGrid.batteryShort": "Batteria",
@@ -1837,6 +1837,10 @@ export const IT_MESSAGES = {
   "volumePopover.showDeviceName": "Nome dispositivo",
   "volumePopover.title": "Impostazioni Volume",
   "volumePopover.wheelStepSection": "Passo rotellina",
+  "barPopover.activeModulesLabel": "Moduli attivi: {active}/{total}",
+  "barPopover.syncFrontendOnly": "Lazy 4A",
+  "barPopover.syncRustReady": "Sync attivo",
+  "modGrid.scrollColsHint": "Oltre 8 colonne attiva lo scorrimento orizzontale sul canvas 960 px (estendibile in 4B)",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

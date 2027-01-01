@@ -1685,7 +1685,7 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "focusLayout.widthDynamic": "Dynamic",
   "focusLayout.widthFixed": "Fixed",
   "focusLayout.widthModeTitle": "Bar width at rest (Dynamic / Fixed)",
-  "modGrid.addCol": "Add column (max 8)",
+  "modGrid.addCol": "Add column (max 12)",
   "modGrid.addRow": "Add row (max 4)",
   "modGrid.airplaneShort": "Flight",
   "modGrid.batteryShort": "Battery",
@@ -1839,4 +1839,8 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "volumePopover.showDeviceName": "Device name",
   "volumePopover.title": "Volume Settings",
   "volumePopover.wheelStepSection": "Wheel step",
+  "barPopover.activeModulesLabel": "Active modules: {active}/{total}",
+  "barPopover.syncFrontendOnly": "Lazy 4A",
+  "barPopover.syncRustReady": "Sync active",
+  "modGrid.scrollColsHint": "Over 8 columns scrolls horizontally on the 960 px canvas (expandable in 4B)",
 };
