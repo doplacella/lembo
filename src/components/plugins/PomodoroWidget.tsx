@@ -13,6 +13,11 @@ import type {
   PomodoroPreferences,
   PomodoroState,
 } from "../../types/plugins";
+import {
+  CardGearButton,
+  DEFAULT_POMODORO_CARD_PREFS,
+  type PomodoroCardPrefs,
+} from "./utility/utilityCardTypes";
 
 function formatClock(totalSec: number): string {
   const safe = Math.max(0, Math.floor(totalSec));
@@ -113,6 +118,11 @@ interface PomodoroExpandedCardProps {
   onSwitchPhase: (phase: PomodoroPhase) => void;
   onSetCustomMinutes?: (minutes: number) => void;
   onToggleSound?: () => void;
+  colSpan?: number;
+  rowSpan?: number;
+  cardPrefs?: PomodoroCardPrefs;
+  editMode?: boolean;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
 }
 
 export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
@@ -123,8 +133,14 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
   onSwitchPhase,
   onSetCustomMinutes,
   onToggleSound,
+  colSpan = 2,
+  rowSpan = 2,
+  cardPrefs = DEFAULT_POMODORO_CARD_PREFS,
+  editMode = false,
+  onOpenSettings,
 }) => {
   const { t } = useI18n();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const dialRef = useRef<HTMLDivElement | null>(null);
   const wheelAccumRef = useRef<number>(0);
   const inertiaRafRef = useRef<number | null>(null);
@@ -407,22 +423,151 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           mins: prefs.shortBreakMinutes,
         });
 
+  const gear = !editMode && onOpenSettings && (
+    <CardGearButton
+      title={t("pomodoroPopover.title")}
+      hoverGroupClass="group-hover/pomodoro:opacity-100"
+      onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+    />
+  );
+
+  // Vista compatta 1x1 (120x120 px)
+  if (colSpan === 1 && rowSpan === 1) {
+    const progressPct =
+      pomodoro.totalSeconds > 0
+        ? Math.max(
+            0,
+            Math.min(
+              100,
+              ((pomodoro.totalSeconds - pomodoro.secondsLeft) /
+                pomodoro.totalSeconds) *
+                100
+            )
+          )
+        : 0;
+    return (
+      <div
+        ref={rootRef}
+        onClick={(e) => e.stopPropagation()}
+        className="group/pomodoro relative flex h-full min-h-0 w-full min-w-0 flex-col items-center justify-between gap-1 p-2"
+      >
+        {gear}
+        {cardPrefs.showPhaseButtons && (
+          <div
+            role="group"
+            aria-label={t("pomodoro.phasesAria")}
+            className={`grid w-full grid-cols-2 gap-1 ${onOpenSettings ? "pr-4" : ""}`}
+          >
+            <button
+              type="button"
+              onClick={() => onSwitchPhase("focus")}
+              className={`rounded-full py-0.5 text-[8.5px] font-bold leading-tight transition cursor-pointer ${
+                isFocusPhase
+                  ? "bg-[#b45309] text-white"
+                  : "bg-black/8 text-zinc-700 dark:bg-white/12 dark:text-zinc-200"
+              }`}
+            >
+              Focus
+            </button>
+            <button
+              type="button"
+              onClick={() => onSwitchPhase("shortBreak")}
+              title={breakTooltip}
+              className={`truncate rounded-full px-1 py-0.5 text-[8.5px] font-bold leading-tight transition cursor-pointer ${
+                !isFocusPhase
+                  ? "bg-[#b45309] text-white"
+                  : "bg-black/8 text-zinc-700 dark:bg-white/12 dark:text-zinc-200"
+              }`}
+            >
+              {t("pomodoro.break")}
+            </button>
+          </div>
+        )}
+
+        <span className="text-[24px] font-extrabold leading-none tracking-tight tabular-nums text-[#b45309] dark:text-[#f59e0b]">
+          {displayClockText}
+        </span>
+
+        {cardPrefs.showProgressOn1x1 && (
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
+            <div
+              style={{ width: `${progressPct.toFixed(1)}%` }}
+              className="h-full rounded-full bg-[#f59e0b] transition-[width] duration-300"
+            />
+          </div>
+        )}
+
+        <div className="flex w-full items-center justify-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleRunning}
+            aria-label={
+              pomodoro.isRunning ? t("pomodoro.pauseAria") : t("pomodoro.startAria")
+            }
+            className="flex h-6 flex-1 items-center justify-center rounded-full bg-[#b45309] text-white shadow-xs transition hover:bg-[#c85e0a] active:scale-95 cursor-pointer"
+          >
+            {pomodoro.isRunning ? (
+              <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+            ) : (
+              <svg
+                className="h-3 w-3 translate-x-px"
+                fill="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              stopInertia();
+              setDragMin(null);
+              onReset();
+            }}
+            aria-label={t("pomodoro.resetAria")}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/10 text-zinc-800 transition hover:bg-black/16 dark:bg-white/14 dark:text-white cursor-pointer"
+          >
+            <svg
+              className="h-3 w-3"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M4 4v5h5M5.64 18.36A9 9 0 1 0 9 5.3L4 9"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
+      ref={rootRef}
       onClick={(e) => e.stopPropagation()}
-      className="flex h-full min-h-0 w-full min-w-0 flex-col justify-between gap-2"
+      className="group/pomodoro relative flex h-full min-h-0 w-full min-w-0 flex-col justify-between gap-2 p-2.5"
     >
+      {gear}
       {/* Top bar: Focus | Preset 5 · 10 · 25 | Break */}
       <div
         role="group"
         aria-label={t("pomodoro.phasesAria")}
-        className="flex items-center justify-between gap-2"
+        className={`flex items-center justify-between gap-1 ${onOpenSettings ? "pr-5" : ""}`}
       >
         <button
           type="button"
           onClick={() => onSwitchPhase("focus")}
           title={t("pomodoro.resetFocusPreset", { mins: prefs.focusMinutes })}
-          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold tracking-tight transition active:scale-96 cursor-pointer ${
+          className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-tight transition active:scale-96 cursor-pointer ${
             isFocusPhase
               ? "bg-[#b45309] text-white shadow-sm"
               : "bg-black/8 text-zinc-700 hover:bg-black/14 dark:bg-white/14 dark:text-zinc-200 dark:hover:bg-white/20"
@@ -431,6 +576,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           Focus
         </button>
 
+        {cardPrefs.showPresets && (
         <div className="flex items-center gap-1">
           {PRESET_MINUTES.map((mins) => {
             const isSelected = !pomodoro.isRunning && totalPresetMin === mins && dragMin === null;
@@ -449,7 +595,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
                   }
                 }}
                 title={t("pomodoro.presetMinTitle", { mins })}
-                className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer ${
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer ${
                   isSelected
                     ? "bg-[#f59e0b]/22 text-[#92400e] ring-1 ring-inset ring-[#f59e0b]/50 dark:bg-[#f59e0b]/22 dark:text-[#fbbf24]"
                     : "bg-black/6 text-zinc-600 hover:bg-black/12 hover:text-zinc-900 dark:bg-white/8 dark:text-zinc-300 dark:hover:bg-white/15 dark:hover:text-white"
@@ -460,12 +606,13 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
             );
           })}
         </div>
+        )}
 
         <button
           type="button"
           onClick={() => onSwitchPhase("shortBreak")}
           title={breakTooltip}
-          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold tracking-tight transition active:scale-96 cursor-pointer ${
+          className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-tight transition active:scale-96 cursor-pointer ${
             !isFocusPhase
               ? "bg-[#b45309] text-white shadow-sm"
               : "bg-black/8 text-zinc-700 hover:bg-black/14 dark:bg-white/14 dark:text-zinc-200 dark:hover:bg-white/20"
@@ -566,8 +713,8 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
       </div>
 
       {/* Bottom row: Play/Pause · Audio · Reset  |  Countdown 25:00 */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onToggleRunning}
@@ -581,7 +728,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
                 ? t("pomodoro.pausePhaseTitle", { phase: phaseTitle })
                 : t("pomodoro.startPhaseTitle", { phase: phaseTitle })
             }
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#b45309] text-white shadow-sm transition hover:bg-[#c85e0a] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] cursor-pointer"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#b45309] text-white shadow-sm transition hover:bg-[#c85e0a] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] cursor-pointer"
           >
             {pomodoro.isRunning ? (
               <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
@@ -610,7 +757,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
                 ? t("pomodoro.soundOnTitle")
                 : t("pomodoro.soundOffTitle")
             }
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] cursor-pointer ${
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] cursor-pointer ${
               prefs.soundEnabled
                 ? "bg-[#b45309] text-white shadow-sm hover:bg-[#c85e0a]"
                 : "bg-black/10 text-zinc-700 hover:bg-black/16 dark:bg-white/14 dark:text-zinc-200 dark:hover:bg-white/20"
@@ -656,7 +803,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
             }}
             aria-label={t("pomodoro.resetAria")}
             title={t("pomodoro.resetToMinTitle", { mins: totalPresetMin })}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/10 text-zinc-800 transition hover:bg-black/16 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] dark:bg-white/14 dark:text-white dark:hover:bg-white/22 cursor-pointer"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/10 text-zinc-800 transition hover:bg-black/16 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] dark:bg-white/14 dark:text-white dark:hover:bg-white/22 cursor-pointer"
           >
             <svg
               className="h-[18px] w-[18px]"
@@ -676,7 +823,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           </button>
         </div>
 
-        <span className="text-[26px] font-extrabold leading-none tracking-tight tabular-nums text-[#b45309] dark:text-[#f59e0b]">
+        <span className="text-[24px] font-extrabold leading-none tracking-tight tabular-nums text-[#b45309] dark:text-[#f59e0b]">
           {displayClockText}
         </span>
       </div>

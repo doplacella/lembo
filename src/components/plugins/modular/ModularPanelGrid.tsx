@@ -37,8 +37,12 @@ import {
 } from "../../../utils/panelLayoutCore";
 import type {
   BatteryPayload,
+  BatteryPreferences,
   BluetoothBatteryDevice,
   CalendarEventItem,
+  LyricsPayload,
+  MediaPayload,
+  MediaPreferences,
   NoteTag,
   NotesPreferences,
   NotesStatePayload,
@@ -46,12 +50,13 @@ import type {
   PomodoroPhase,
   PomodoroPreferences,
   PomodoroState,
+  PowerProfileId,
   QuickActionsPayload,
+  QuickActionsPreferences,
   SysMonPayload,
+  SysMonPreferences,
   VolumePayload,
-  LyricsPayload,
-  MediaPayload,
-  MediaPreferences,
+  VolumePreferences,
   WeatherIconStyle,
   WeatherPayload,
   WeatherPreferences,
@@ -87,6 +92,43 @@ import {
 } from "../radio/webRadioCardTypes";
 import { WebRadioModuleCard } from "../radio/WebRadioModuleCard";
 import { WebRadioSettingsPopover } from "../radio/WebRadioSettingsPopover";
+import {
+  COLOR_PICKER_FORMAT_KEY,
+  type ColorCopyFormat,
+  normalizeColorCopyFormat,
+} from "../../../utils/colorPickerCore";
+import {
+  type BatteryCardPrefs,
+  type ColorPickerCardPrefs,
+  type NotesCardPrefs,
+  type PomodoroCardPrefs,
+  type QuickTogglesCardPrefs,
+  type SysMonCardPrefs,
+  type VolumeCardPrefs,
+  loadBatteryCardPrefs,
+  loadColorPickerCardPrefs,
+  loadNotesCardPrefs,
+  loadPomodoroCardPrefs,
+  loadQuickTogglesCardPrefs,
+  loadSysMonCardPrefs,
+  loadVolumeCardPrefs,
+  saveBatteryCardPrefs,
+  saveColorPickerCardPrefs,
+  saveNotesCardPrefs,
+  savePomodoroCardPrefs,
+  saveQuickTogglesCardPrefs,
+  saveSysMonCardPrefs,
+  saveVolumeCardPrefs,
+} from "../utility/utilityCardTypes";
+import {
+  BatterySettingsPopover,
+  ColorPickerSettingsPopover,
+  NotesSettingsPopover,
+  PomodoroSettingsPopover,
+  QuickTogglesSettingsPopover,
+  SysMonSettingsPopover,
+  VolumeSettingsPopover,
+} from "../utility/UtilitySettingsPopovers";
 import { ColorPickerPanel } from "../ColorPickerPanel";
 import {
   BatteryModuleCard,
@@ -163,6 +205,26 @@ export interface ModularWidgetsBundle {
   webRadio?: WebRadioController;
   onPauseForRadio?: () => void;
   onOpenRadioSettings?: () => void;
+  batteryPrefs?: BatteryPreferences;
+  isRefreshingBt?: boolean;
+  onUpdateBatteryPrefs?: (patch: Partial<BatteryPreferences>) => void;
+  onSelectPowerProfile?: (profile: PowerProfileId) => void;
+  onSetBrightness?: (percent: number) => void;
+  onRefreshBt?: () => void;
+  sysMonPrefs?: SysMonPreferences;
+  onUpdateSysMonPrefs?: (patch: Partial<SysMonPreferences>) => void;
+  volumePrefs?: VolumePreferences;
+  onUpdateVolumePrefs?: (patch: Partial<VolumePreferences>) => void;
+  onSelectOutputDevice?: (deviceId: string) => void;
+  onSetAppVolumePercent?: (pid: number, pct: number) => void;
+  onToggleAppMute?: (pid: number) => void;
+  quickActionsPrefs?: QuickActionsPreferences;
+  onUpdateQuickActionsPrefs?: (patch: Partial<QuickActionsPreferences>) => void;
+  onRefreshQuickActions?: () => void;
+  onEmptyRecycleBin?: () => void;
+  onUpdateNotesPrefs?: (patch: Partial<NotesPreferences>) => void;
+  onUpdatePomodoroPrefs?: (patch: Partial<PomodoroPreferences>) => void;
+  onOpenSectionSettings?: (section: string) => void;
 }
 
 interface DragSession {
@@ -356,6 +418,7 @@ interface ModularPanelGridProps {
   onSwitchToPanel?: (panelId: string) => void;
   onDragHoverBarPanel?: (panelId: string | null) => void;
   onWidgetSettingsOpenChange?: (open: boolean) => void;
+  forceClosePopoverSeq?: number;
   editMode?: boolean;
   onEditModeChange?: (next: boolean) => void;
   snapSoundEnabled?: boolean;
@@ -372,6 +435,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   onSwitchToPanel,
   onDragHoverBarPanel,
   onWidgetSettingsOpenChange,
+  forceClosePopoverSeq = 0,
   editMode: externalEditMode,
   onEditModeChange,
   snapSoundEnabled = true,
@@ -473,6 +537,21 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const [weatherIconOverride, setWeatherIconOverride] = useState<WeatherCardStyleOverride>(loadWeatherCardIconOverride);
   const [mediaCardPrefs, setMediaCardPrefs] = useState<MediaCardPrefs>(loadMediaCardPrefs);
   const [radioCardPrefs, setRadioCardPrefs] = useState<WebRadioCardPrefs>(loadWebRadioCardPrefs);
+  const [batteryCardPrefs, setBatteryCardPrefs] = useState<BatteryCardPrefs>(loadBatteryCardPrefs);
+  const [sysMonCardPrefs, setSysMonCardPrefs] = useState<SysMonCardPrefs>(loadSysMonCardPrefs);
+  const [volumeCardPrefs, setVolumeCardPrefs] = useState<VolumeCardPrefs>(loadVolumeCardPrefs);
+  const [quickTogglesCardPrefs, setQuickTogglesCardPrefs] = useState<QuickTogglesCardPrefs>(loadQuickTogglesCardPrefs);
+  const [notesCardPrefs, setNotesCardPrefs] = useState<NotesCardPrefs>(loadNotesCardPrefs);
+  const [pomodoroCardPrefs, setPomodoroCardPrefs] = useState<PomodoroCardPrefs>(loadPomodoroCardPrefs);
+  const [colorPickerCardPrefs, setColorPickerCardPrefs] = useState<ColorPickerCardPrefs>(loadColorPickerCardPrefs);
+  const [colorPickerDefaultFmt, setColorPickerDefaultFmt] = useState<ColorCopyFormat>(() => {
+    try {
+      return normalizeColorCopyFormat(localStorage.getItem(COLOR_PICKER_FORMAT_KEY));
+    } catch {
+      return "hex";
+    }
+  });
+  const [colorPickerClearSeq, setColorPickerClearSeq] = useState<number>(0);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -512,6 +591,12 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       setOpenSettingsKey(null);
     }
   }, [editMode]);
+
+  useEffect(() => {
+    if (forceClosePopoverSeq > 0) {
+      setOpenSettingsKey(null);
+    }
+  }, [forceClosePopoverSeq]);
 
   useEffect(() => {
     if (
@@ -1131,12 +1216,17 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             notes={widgets.notes}
             prefs={widgets.notesPrefs}
             compact={mod.colSpan === 1}
+            cardPrefs={notesCardPrefs}
+            editMode={editMode}
             onAddItem={widgets.onAddNote}
             onToggleDone={widgets.onToggleNoteDone}
             onTogglePin={widgets.onToggleNotePin}
             onSetItemTag={widgets.onSetNoteTag}
             onDeleteItem={widgets.onDeleteNote}
             onClearCompleted={widgets.onClearCompletedNotes}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
           />
         );
       case "pomodoro":
@@ -1161,6 +1251,13 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             onSwitchPhase={widgets.onPomodoroSwitchPhase}
             onSetCustomMinutes={widgets.onPomodoroSetCustomMinutes}
             onToggleSound={widgets.onPomodoroToggleSound}
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            cardPrefs={pomodoroCardPrefs}
+            editMode={editMode}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
           />
         );
       case "clock":
@@ -1202,6 +1299,12 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             rowSpan={mod.rowSpan}
             battery={widgets.battery ?? null}
             btDevices={widgets.btDevices ?? []}
+            batteryPrefs={widgets.batteryPrefs}
+            cardPrefs={batteryCardPrefs}
+            editMode={editMode}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
           />
         );
       case "sysmon":
@@ -1210,6 +1313,12 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             colSpan={mod.colSpan}
             rowSpan={mod.rowSpan}
             sysmon={widgets.sysmon ?? null}
+            sysMonPrefs={widgets.sysMonPrefs}
+            cardPrefs={sysMonCardPrefs}
+            editMode={editMode}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
           />
         );
       case "volume":
@@ -1218,8 +1327,16 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             colSpan={mod.colSpan}
             rowSpan={mod.rowSpan}
             volume={widgets.volume ?? null}
+            volumePrefs={widgets.volumePrefs}
+            cardPrefs={volumeCardPrefs}
+            editMode={editMode}
             onSetVolumePercent={(pct) => widgets.onSetVolumePercent?.(pct)}
             onToggleMute={() => widgets.onToggleMute?.()}
+            onSetAppVolumePercent={widgets.onSetAppVolumePercent}
+            onToggleAppMute={widgets.onToggleAppMute}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
           />
         );
       case "quicktoggles":
@@ -1228,14 +1345,31 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             colSpan={mod.colSpan}
             rowSpan={mod.rowSpan}
             quickActions={widgets.quickActions ?? null}
+            quickActionsPrefs={widgets.quickActionsPrefs}
+            cardPrefs={quickTogglesCardPrefs}
+            editMode={editMode}
             onToggleWifi={() => widgets.onToggleWifi?.()}
             onToggleBluetooth={() => widgets.onToggleBluetooth?.()}
             onToggleAirplaneMode={() => widgets.onToggleAirplaneMode?.()}
+            onEmptyRecycleBin={widgets.onEmptyRecycleBin}
             onRunSystemAction={(act) => widgets.onRunSystemAction?.(act)}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
           />
         );
       case "colorpicker":
-        return <ColorPickerPanel />;
+        return (
+          <ColorPickerPanel
+            defaultFormat={colorPickerDefaultFmt}
+            clearHistorySeq={colorPickerClearSeq}
+            cardPrefs={colorPickerCardPrefs}
+            editMode={editMode}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
+          />
+        );
       case "media":
         return (
           <MediaModuleCard
@@ -1408,12 +1542,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             const isPomodoro = mod.id === "pomodoro";
             const isDraggedSelf = draggingKey === modKey;
             const isShaking = shakeKey === modKey;
-            const cardPadding =
-              mod.id === "clock" || mod.id === "weather" || mod.id === "media" || mod.id === "webradio"
-                ? "p-0"
-                : mod.colSpan === 1 || mod.rowSpan === 1
-                ? "p-2"
-                : "p-2.5";
+            const cardPadding = "p-0";
 
             const canShrinkW = Boolean(entry && mod.colSpan > entry.minColSpan);
             const canGrowW = Boolean(entry && mod.colSpan < Math.min(entry.maxColSpan, panel.cols));
@@ -2030,6 +2159,219 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             }}
             onPauseForRadio={widgets.onPauseForRadio}
             onOpenFullSettings={widgets.onOpenRadioSettings}
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "battery" && (
+          <BatterySettingsPopover
+            battery={widgets.battery ?? null}
+            prefs={
+              widgets.batteryPrefs ?? {
+                lowBatteryThreshold: 20,
+                autoSwitchProfiles: false,
+                preferredAcProfile: "balanced",
+                preferredBatteryProfile: "power-saver",
+              }
+            }
+            cardPrefs={batteryCardPrefs}
+            isRefreshingBt={widgets.isRefreshingBt}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onUpdatePrefs={(patch) => widgets.onUpdateBatteryPrefs?.(patch)}
+            onChangeCardPrefs={(patch) => {
+              setBatteryCardPrefs((prev) => {
+                const next: BatteryCardPrefs = { ...prev, ...patch };
+                saveBatteryCardPrefs(next);
+                return next;
+              });
+            }}
+            onSelectPowerProfile={widgets.onSelectPowerProfile}
+            onSetBrightness={widgets.onSetBrightness}
+            onRefreshBt={widgets.onRefreshBt}
+            onOpenFullSettings={
+              widgets.onOpenSectionSettings
+                ? () => widgets.onOpenSectionSettings?.("sysmon")
+                : undefined
+            }
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "sysmon" && (
+          <SysMonSettingsPopover
+            prefs={
+              widgets.sysMonPrefs ?? {
+                showCpuCompact: true,
+                showRamCompact: true,
+                showDiskSection: true,
+                showTopProcesses: true,
+              }
+            }
+            cardPrefs={sysMonCardPrefs}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onUpdatePrefs={(patch) => widgets.onUpdateSysMonPrefs?.(patch)}
+            onChangeCardPrefs={(patch) => {
+              setSysMonCardPrefs((prev) => {
+                const next: SysMonCardPrefs = { ...prev, ...patch };
+                saveSysMonCardPrefs(next);
+                return next;
+              });
+            }}
+            onOpenFullSettings={
+              widgets.onOpenSectionSettings
+                ? () => widgets.onOpenSectionSettings?.("sysmon")
+                : undefined
+            }
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "volume" && (
+          <VolumeSettingsPopover
+            volume={widgets.volume ?? null}
+            prefs={widgets.volumePrefs ?? { wheelStep: 5 }}
+            cardPrefs={volumeCardPrefs}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onUpdatePrefs={(patch) => widgets.onUpdateVolumePrefs?.(patch)}
+            onChangeCardPrefs={(patch) => {
+              setVolumeCardPrefs((prev) => {
+                const next: VolumeCardPrefs = { ...prev, ...patch };
+                saveVolumeCardPrefs(next);
+                return next;
+              });
+            }}
+            onSelectOutputDevice={widgets.onSelectOutputDevice}
+            onToggleMute={widgets.onToggleMute}
+            onOpenFullSettings={
+              widgets.onOpenSectionSettings
+                ? () => widgets.onOpenSectionSettings?.("volume")
+                : undefined
+            }
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "quicktoggles" && (
+          <QuickTogglesSettingsPopover
+            quickActions={widgets.quickActions ?? null}
+            prefs={
+              widgets.quickActionsPrefs ?? {
+                enabledActions: [
+                  "bluetooth",
+                  "wifi",
+                  "airplane",
+                  "display_off",
+                  "lock",
+                  "recycle",
+                  "sleep",
+                  "restart",
+                ],
+              }
+            }
+            cardPrefs={quickTogglesCardPrefs}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onUpdatePrefs={(patch) => widgets.onUpdateQuickActionsPrefs?.(patch)}
+            onChangeCardPrefs={(patch) => {
+              setQuickTogglesCardPrefs((prev) => {
+                const next: QuickTogglesCardPrefs = { ...prev, ...patch };
+                saveQuickTogglesCardPrefs(next);
+                return next;
+              });
+            }}
+            onRefreshQuickActions={widgets.onRefreshQuickActions}
+            onEmptyRecycleBin={widgets.onEmptyRecycleBin}
+            onOpenFullSettings={
+              widgets.onOpenSectionSettings
+                ? () => widgets.onOpenSectionSettings?.("quickactions")
+                : undefined
+            }
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "notes" && (
+          <NotesSettingsPopover
+            prefs={widgets.notesPrefs}
+            cardPrefs={notesCardPrefs}
+            completedCount={widgets.notes.items.filter((i) => i.done).length}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onUpdatePrefs={(patch) => widgets.onUpdateNotesPrefs?.(patch)}
+            onChangeCardPrefs={(patch) => {
+              setNotesCardPrefs((prev) => {
+                const next: NotesCardPrefs = { ...prev, ...patch };
+                saveNotesCardPrefs(next);
+                return next;
+              });
+            }}
+            onClearCompleted={widgets.onClearCompletedNotes}
+            onOpenFullSettings={
+              widgets.onOpenSectionSettings
+                ? () => widgets.onOpenSectionSettings?.("notes")
+                : undefined
+            }
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "pomodoro" && (
+          <PomodoroSettingsPopover
+            prefs={widgets.pomodoroPrefs}
+            cardPrefs={pomodoroCardPrefs}
+            eyeBreakEnabled={widgets.eyeBreakEnabled}
+            onToggleEyeBreak={widgets.onToggleEyeBreak}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onUpdatePrefs={(patch) => widgets.onUpdatePomodoroPrefs?.(patch)}
+            onChangeCardPrefs={(patch) => {
+              setPomodoroCardPrefs((prev) => {
+                const next: PomodoroCardPrefs = { ...prev, ...patch };
+                savePomodoroCardPrefs(next);
+                return next;
+              });
+            }}
+            onOpenFullSettings={
+              widgets.onOpenSectionSettings
+                ? () => widgets.onOpenSectionSettings?.("notes")
+                : undefined
+            }
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "colorpicker" && (
+          <ColorPickerSettingsPopover
+            defaultFormat={colorPickerDefaultFmt}
+            cardPrefs={colorPickerCardPrefs}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onChangeDefaultFormat={(fmt) => {
+              setColorPickerDefaultFmt(fmt);
+              try {
+                localStorage.setItem(COLOR_PICKER_FORMAT_KEY, fmt);
+              } catch {
+                // Ignore
+              }
+            }}
+            onChangeCardPrefs={(patch) => {
+              setColorPickerCardPrefs((prev) => {
+                const next: ColorPickerCardPrefs = { ...prev, ...patch };
+                saveColorPickerCardPrefs(next);
+                return next;
+              });
+            }}
+            onClearHistory={() => setColorPickerClearSeq((s) => s + 1)}
             onClose={() => setOpenSettingsKey(null)}
           />
         )}

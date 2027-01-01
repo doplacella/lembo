@@ -3,6 +3,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { useI18n } from "../../i18n";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import {
+  CardGearButton,
+  DEFAULT_COLORPICKER_CARD_PREFS,
+  type ColorPickerCardPrefs,
+} from "./utility/utilityCardTypes";
+import {
   COLOR_PICKER_FORMAT_KEY,
   COLOR_PICKER_HISTORY_KEY,
   COLOR_PICKER_LAST_KEY,
@@ -74,8 +79,21 @@ function loadLastFormat(): ColorCopyFormat {
 
 export const ColorPickerPanel: React.FC<{
   onPickingChange?: (picking: boolean) => void;
-}> = ({ onPickingChange }) => {
+  defaultFormat?: ColorCopyFormat;
+  clearHistorySeq?: number;
+  cardPrefs?: ColorPickerCardPrefs;
+  editMode?: boolean;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
+}> = ({
+  onPickingChange,
+  defaultFormat,
+  clearHistorySeq = 0,
+  cardPrefs = DEFAULT_COLORPICKER_CARD_PREFS,
+  editMode = false,
+  onOpenSettings,
+}) => {
   const { t } = useI18n();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [activeHex, setActiveHex] = useState<string>(loadLastColor);
   const [hexDraft, setHexDraft] = useState<string>(() => activeHex);
   const [hsv, setHsv] = useState<HsvColor>(() => {
@@ -100,6 +118,28 @@ export const ColorPickerPanel: React.FC<{
   historyRef.current = history;
   const onPickingChangeRef = useRef(onPickingChange);
   onPickingChangeRef.current = onPickingChange;
+
+  useEffect(() => {
+    if (defaultFormat) {
+      setLastFormat(defaultFormat);
+      try {
+        localStorage.setItem(COLOR_PICKER_FORMAT_KEY, defaultFormat);
+      } catch {
+        // Ignore
+      }
+    }
+  }, [defaultFormat]);
+
+  useEffect(() => {
+    if (clearHistorySeq > 0) {
+      setHistory([]);
+      try {
+        localStorage.setItem(COLOR_PICKER_HISTORY_KEY, JSON.stringify([]));
+      } catch {
+        // Ignore
+      }
+    }
+  }, [clearHistorySeq]);
 
   useEffect(() => {
     return () => {
@@ -306,9 +346,21 @@ export const ColorPickerPanel: React.FC<{
   const pureHueColor = `hsl(${Math.round(hsv.h)}, 100%, 50%)`;
 
   return (
-    <div className="flex min-w-0 flex-col justify-between gap-1.5">
+    <div
+      ref={rootRef}
+      className={`group/colorpicker relative flex min-w-0 flex-col justify-between gap-1.5 ${
+        onOpenSettings ? "p-2.5" : ""
+      }`}
+    >
+      {!editMode && onOpenSettings && (
+        <CardGearButton
+          title={t("colorPickerPopover.title")}
+          hoverGroupClass="group-hover/colorpicker:opacity-100"
+          onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+        />
+      )}
       {/* Intestazione compatta: Swatch + HEX/WCAG + Contagocce */}
-      <div className="flex items-center gap-1.5">
+      <div className={`flex items-center gap-1.5 ${onOpenSettings ? "pr-5" : ""}`}>
         <button
           type="button"
           onClick={() => void copyFormatted(activeHex, "hex")}
@@ -350,6 +402,7 @@ export const ColorPickerPanel: React.FC<{
             }}
             className="w-full min-w-0 rounded-lg border border-black/10 bg-black/4 px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wide outline-none focus:border-[var(--wdi-accent)] dark:border-white/12 dark:bg-white/6"
           />
+          {cardPrefs.showWcagBadge && (
           <div
             title={t("colorPicker.wcagTitle", {
               white: wcag.onWhite.toFixed(1),
@@ -372,6 +425,7 @@ export const ColorPickerPanel: React.FC<{
               {badgeText}
             </span>
           </div>
+          )}
         </div>
 
         <button
@@ -584,6 +638,8 @@ export const ColorPickerPanel: React.FC<{
         {statusMsg ?? formatColorValue(activeHex, lastFormat)}
       </div>
 
+      {cardPrefs.showRecentRow && (
+      <>
       <EtchedDivider />
 
       {/* Colori recenti (1 riga compatta da 12 swatch) */}
@@ -641,6 +697,8 @@ export const ColorPickerPanel: React.FC<{
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 };

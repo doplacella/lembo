@@ -3,14 +3,30 @@ import { useI18n } from "../../../i18n";
 import { WeatherConditionGraphic } from "../../WeatherConditionGraphic";
 import type {
   BatteryPayload,
+  BatteryPreferences,
   BluetoothBatteryDevice,
+  QuickActionTileId,
   QuickActionsPayload,
+  QuickActionsPreferences,
   SysMonPayload,
+  SysMonPreferences,
   VolumePayload,
+  VolumePreferences,
   WeatherIconStyle,
   WeatherPayload,
   WeatherPreferences,
 } from "../../../types/plugins";
+import {
+  CardGearButton,
+  DEFAULT_BATTERY_CARD_PREFS,
+  DEFAULT_QUICKTOGGLES_CARD_PREFS,
+  DEFAULT_SYSMON_CARD_PREFS,
+  DEFAULT_VOLUME_CARD_PREFS,
+  type BatteryCardPrefs,
+  type QuickTogglesCardPrefs,
+  type SysMonCardPrefs,
+  type VolumeCardPrefs,
+} from "../utility/utilityCardTypes";
 import {
   type WeatherCardStyleOverride,
   formatWeatherTemp,
@@ -418,19 +434,47 @@ export const BatteryModuleCard: React.FC<{
   rowSpan: number;
   battery: BatteryPayload | null;
   btDevices: BluetoothBatteryDevice[];
-}> = ({ colSpan, rowSpan, battery, btDevices }) => {
+  batteryPrefs?: BatteryPreferences;
+  cardPrefs?: BatteryCardPrefs;
+  editMode?: boolean;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
+}> = ({
+  colSpan,
+  rowSpan,
+  battery,
+  btDevices,
+  batteryPrefs,
+  cardPrefs = DEFAULT_BATTERY_CARD_PREFS,
+  editMode = false,
+  onOpenSettings,
+}) => {
   const { t } = useI18n();
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const padCls = colSpan === 1 || rowSpan === 1 ? "p-2" : "p-2.5";
+  const gear = !editMode && onOpenSettings && (
+    <CardGearButton
+      title={t("batteryPopover.title")}
+      hoverGroupClass="group-hover/battery:opacity-100"
+      onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+    />
+  );
+
   if (!battery) {
     return (
-      <div className="flex h-full w-full items-center justify-center text-[11px] font-semibold opacity-55">
+      <div
+        ref={rootRef}
+        className={`group/battery relative flex h-full w-full items-center justify-center ${padCls} text-[11px] font-semibold opacity-55`}
+      >
+        {gear}
         --%
       </div>
     );
   }
 
+  const lowThresh = batteryPrefs?.lowBatteryThreshold ?? 20;
   const pct = Math.max(0, Math.min(100, Math.round(battery.percent)));
   const fillColor =
-    pct <= 20
+    pct <= lowThresh
       ? "bg-rose-500"
       : battery.isCharging || battery.isPluggedIn
       ? "bg-emerald-500"
@@ -447,45 +491,72 @@ export const BatteryModuleCard: React.FC<{
 
   if (colSpan === 1 && rowSpan === 1) {
     return (
-      <div className="flex h-full min-h-0 w-full flex-col justify-between">
-        <div className="flex items-center justify-between gap-1 text-[9.5px] font-bold uppercase tracking-wider opacity-60">
+      <div
+        ref={rootRef}
+        className={`group/battery relative flex h-full min-h-0 w-full flex-col justify-between ${padCls}`}
+      >
+        {gear}
+        <div className="flex items-center justify-between gap-1 pr-4 text-[9.5px] font-bold uppercase tracking-wider opacity-60">
           <span className="truncate">{t("modGrid.batteryShort")}</span>
           {battery.isCharging && <span className="text-emerald-500">⚡</span>}
         </div>
         <div className="text-center text-[25px] font-extrabold leading-none tabular-nums">
           {battery.hasBattery ? `${pct}%` : "CA"}
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-          <div style={{ width: `${battery.hasBattery ? pct : 100}%` }} className={`h-full rounded-full ${fillColor}`} />
+        <div className="space-y-1">
+          {cardPrefs.showRemaining && battery.hasBattery && battery.remainingMinutes !== null && (
+            <div className="truncate text-center text-[8px] font-semibold opacity-55 tabular-nums">
+              {formatRemaining(battery.remainingMinutes)}
+            </div>
+          )}
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
+            <div
+              style={{ width: `${battery.hasBattery ? pct : 100}%` }}
+              className={`h-full rounded-full ${fillColor}`}
+            />
+          </div>
         </div>
       </div>
     );
   }
 
-  const topBt = btDevices.slice(0, rowSpan >= 2 ? 3 : 2);
+  const topBt = cardPrefs.showBtDevices
+    ? btDevices.slice(0, rowSpan >= 2 ? 3 : 2)
+    : [];
   return (
-    <div className="flex h-full min-h-0 w-full flex-col justify-between gap-1.5">
-      <div className="flex items-center justify-between gap-2">
+    <div
+      ref={rootRef}
+      className={`group/battery relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 ${padCls}`}
+    >
+      {gear}
+      <div className="flex items-center justify-between gap-2 pr-4">
         <div className="min-w-0">
           <div className="truncate text-[10px] font-bold opacity-65">{statusLabel}</div>
           <div className="flex items-baseline gap-1.5 tabular-nums">
             <span className="text-[24px] font-extrabold leading-none">
               {battery.hasBattery ? `${pct}%` : "CA"}
             </span>
-            {battery.hasBattery && battery.remainingMinutes !== null && (
-              <span className="text-[10px] font-semibold opacity-60">
-                {formatRemaining(battery.remainingMinutes)}
-              </span>
-            )}
+            {cardPrefs.showRemaining &&
+              battery.hasBattery &&
+              battery.remainingMinutes !== null && (
+                <span className="text-[10px] font-semibold opacity-60">
+                  {formatRemaining(battery.remainingMinutes)}
+                </span>
+              )}
           </div>
         </div>
-        <span className="shrink-0 rounded-full bg-black/6 px-2 py-0.5 text-[9px] font-bold opacity-75 dark:bg-white/10">
-          {battery.powerProfileLabel}
-        </span>
+        {cardPrefs.showProfileBadge && (
+          <span className="shrink-0 rounded-full bg-black/6 px-2 py-0.5 text-[9px] font-bold opacity-75 dark:bg-white/10">
+            {battery.powerProfileLabel}
+          </span>
+        )}
       </div>
 
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-        <div style={{ width: `${battery.hasBattery ? pct : 100}%` }} className={`h-full rounded-full ${fillColor}`} />
+        <div
+          style={{ width: `${battery.hasBattery ? pct : 100}%` }}
+          className={`h-full rounded-full ${fillColor}`}
+        />
       </div>
 
       {topBt.length > 0 && rowSpan >= 2 && (
@@ -509,50 +580,111 @@ export const SysMonModuleCard: React.FC<{
   colSpan: number;
   rowSpan: number;
   sysmon: SysMonPayload | null;
-}> = ({ colSpan, rowSpan, sysmon }) => {
+  sysMonPrefs?: SysMonPreferences;
+  cardPrefs?: SysMonCardPrefs;
+  editMode?: boolean;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
+}> = ({
+  colSpan,
+  rowSpan,
+  sysmon,
+  sysMonPrefs,
+  cardPrefs = DEFAULT_SYSMON_CARD_PREFS,
+  editMode = false,
+  onOpenSettings,
+}) => {
   const { t } = useI18n();
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const padCls = colSpan === 1 || rowSpan === 1 ? "p-2" : "p-2.5";
+  const gear = !editMode && onOpenSettings && (
+    <CardGearButton
+      title={t("sysmonPopover.title")}
+      hoverGroupClass="group-hover/sysmon:opacity-100"
+      onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+    />
+  );
+
   if (!sysmon) {
     return (
-      <div className="flex h-full w-full items-center justify-center text-[11px] font-semibold opacity-55">
+      <div
+        ref={rootRef}
+        className={`group/sysmon relative flex h-full w-full items-center justify-center ${padCls} text-[11px] font-semibold opacity-55`}
+      >
+        {gear}
         CPU --%
       </div>
     );
   }
 
+  const showCpu = sysMonPrefs?.showCpuCompact ?? true;
+  const showRam = sysMonPrefs?.showRamCompact ?? true;
+  const showDisk = sysMonPrefs?.showDiskSection ?? true;
+  const warnAt = cardPrefs.warnThresholdPct;
   const cpu = Math.round(sysmon.cpuPercent);
   const ram = Math.round(sysmon.ramPercent);
   const primaryDisk = sysmon.disks[0] ?? null;
 
   if (colSpan === 1 && rowSpan === 1) {
+    const heroVal = showCpu ? cpu : ram;
+    const heroLabel = showCpu ? "CPU" : "RAM";
     return (
-      <div className="flex h-full min-h-0 w-full flex-col justify-between">
-        <div className="flex items-center justify-between text-[9.5px] font-bold uppercase tracking-wider opacity-60">
-          <span>CPU</span>
-          <span className="tabular-nums opacity-85">RAM {ram}%</span>
+      <div
+        ref={rootRef}
+        className={`group/sysmon relative flex h-full min-h-0 w-full flex-col justify-between ${padCls}`}
+      >
+        {gear}
+        <div className="flex items-center justify-between pr-4 text-[9.5px] font-bold uppercase tracking-wider opacity-60">
+          <span>{heroLabel}</span>
+          {showCpu && showRam && (
+            <span className="tabular-nums opacity-85">RAM {ram}%</span>
+          )}
         </div>
         <div className="text-center text-[25px] font-extrabold leading-none tabular-nums">
-          {cpu}%
+          {heroVal}%
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-          <div style={{ width: `${Math.min(100, cpu)}%` }} className="h-full rounded-full wdi-accent-bg" />
+          <div
+            style={{ width: `${Math.min(100, heroVal)}%` }}
+            className={`h-full rounded-full ${heroVal >= warnAt ? "bg-rose-500" : "wdi-accent-bg"}`}
+          />
         </div>
       </div>
     );
   }
 
   const bars = [
-    { label: "CPU", value: cpu, detail: `${cpu}%` },
-    { label: "RAM", value: ram, detail: `${sysmon.ramUsedGb.toFixed(1)}/${sysmon.ramTotalGb.toFixed(0)} GB` },
-    ...(primaryDisk && rowSpan >= 2
-      ? [{ label: primaryDisk.drive, value: Math.round(primaryDisk.percent), detail: `${Math.round(primaryDisk.freeGb)} GB` }]
+    ...(showCpu ? [{ label: "CPU", value: cpu, detail: `${cpu}%` }] : []),
+    ...(showRam
+      ? [
+          {
+            label: "RAM",
+            value: ram,
+            detail: `${sysmon.ramUsedGb.toFixed(1)}/${sysmon.ramTotalGb.toFixed(0)} GB`,
+          },
+        ]
+      : []),
+    ...(showDisk && primaryDisk && rowSpan >= 2
+      ? [
+          {
+            label: primaryDisk.drive,
+            value: Math.round(primaryDisk.percent),
+            detail: `${Math.round(primaryDisk.freeGb)} GB`,
+          },
+        ]
       : []),
   ];
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col justify-between gap-1.5">
-      <div className="flex items-center justify-between text-[9.5px] font-bold uppercase tracking-wider opacity-60">
+    <div
+      ref={rootRef}
+      className={`group/sysmon relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 ${padCls}`}
+    >
+      {gear}
+      <div className="flex items-center justify-between pr-4 text-[9.5px] font-bold uppercase tracking-wider opacity-60">
         <span>{t("modGrid.sysmonTitle")}</span>
-        <span className="tabular-nums">{cpu}% · {ram}%</span>
+        <span className="tabular-nums">
+          {cpu}% · {ram}%
+        </span>
       </div>
 
       <div className="space-y-1.5">
@@ -565,7 +697,9 @@ export const SysMonModuleCard: React.FC<{
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
               <div
                 style={{ width: `${Math.max(2, Math.min(100, b.value))}%` }}
-                className={`h-full rounded-full ${b.value >= 85 ? "bg-rose-500" : "wdi-accent-bg"}`}
+                className={`h-full rounded-full ${
+                  b.value >= warnAt ? "bg-rose-500" : "wdi-accent-bg"
+                }`}
               />
             </div>
           </div>
@@ -579,24 +713,71 @@ export const VolumeModuleCard: React.FC<{
   colSpan: number;
   rowSpan: number;
   volume: VolumePayload | null;
+  volumePrefs?: VolumePreferences;
+  cardPrefs?: VolumeCardPrefs;
+  editMode?: boolean;
   onSetVolumePercent: (pct: number) => void;
   onToggleMute: () => void;
-}> = ({ colSpan, rowSpan, volume, onSetVolumePercent, onToggleMute }) => {
+  onSetAppVolumePercent?: (pid: number, pct: number) => void;
+  onToggleAppMute?: (pid: number) => void;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
+}> = ({
+  colSpan,
+  rowSpan,
+  volume,
+  volumePrefs,
+  cardPrefs = DEFAULT_VOLUME_CARD_PREFS,
+  editMode = false,
+  onSetVolumePercent,
+  onToggleMute,
+  onSetAppVolumePercent,
+  onToggleAppMute,
+  onOpenSettings,
+}) => {
   const { t } = useI18n();
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const padCls = colSpan === 1 || rowSpan === 1 ? "p-2" : "p-2.5";
+  const wheelStep = volumePrefs?.wheelStep ?? 5;
+  const gear = !editMode && onOpenSettings && (
+    <CardGearButton
+      title={t("volumePopover.title")}
+      hoverGroupClass="group-hover/volume:opacity-100"
+      onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+    />
+  );
+
   if (!volume) {
     return (
-      <div className="flex h-full w-full items-center justify-center text-[11px] font-semibold opacity-55">
+      <div
+        ref={rootRef}
+        className={`group/volume relative flex h-full w-full items-center justify-center ${padCls} text-[11px] font-semibold opacity-55`}
+      >
+        {gear}
         --%
       </div>
     );
   }
 
-  const pct = volume.isMuted ? 0 : Math.max(0, Math.min(100, Math.round(volume.volumePercent)));
+  const pct = volume.isMuted
+    ? 0
+    : Math.max(0, Math.min(100, Math.round(volume.volumePercent)));
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (editMode) return;
+    e.stopPropagation();
+    const delta = e.deltaY < 0 ? wheelStep : -wheelStep;
+    onSetVolumePercent(Math.max(0, Math.min(100, Math.round(volume.volumePercent + delta))));
+  };
 
   if (colSpan === 1 && rowSpan >= 2) {
     return (
-      <div className="flex h-full min-h-0 w-full flex-col items-center justify-between gap-2 py-0.5">
-        <span className="text-[11px] font-extrabold tabular-nums">
+      <div
+        ref={rootRef}
+        onWheel={handleWheel}
+        className={`group/volume relative flex h-full min-h-0 w-full flex-col items-center justify-between gap-2 ${padCls}`}
+      >
+        {gear}
+        <span className="pr-2 text-[11px] font-extrabold tabular-nums">
           {volume.isMuted ? "MUTE" : `${pct}%`}
         </span>
         <div className="flex min-h-0 w-full flex-1 items-center justify-center">
@@ -614,9 +795,7 @@ export const VolumeModuleCard: React.FC<{
           type="button"
           onClick={onToggleMute}
           className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold transition cursor-pointer ${
-            volume.isMuted
-              ? "bg-rose-500 text-white"
-              : "wdi-accent-solid shadow-xs"
+            volume.isMuted ? "bg-rose-500 text-white" : "wdi-accent-solid shadow-xs"
           }`}
           title={t("volume.muteTitle")}
           aria-label={t("volume.muteTitle")}
@@ -627,11 +806,22 @@ export const VolumeModuleCard: React.FC<{
     );
   }
 
+  const showMixer =
+    cardPrefs.showAppMixer && colSpan >= 2 && rowSpan >= 2 && volume.appSessions.length > 0;
+  const shownApps = showMixer ? volume.appSessions.slice(0, colSpan >= 3 ? 4 : 3) : [];
+
   return (
-    <div className="flex h-full min-h-0 w-full flex-col justify-between gap-1.5">
-      <div className="flex items-center justify-between gap-1.5">
+    <div
+      ref={rootRef}
+      onWheel={handleWheel}
+      className={`group/volume relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 ${padCls}`}
+    >
+      {gear}
+      <div className="flex items-center justify-between gap-1.5 pr-5">
         <span className="truncate text-[9.5px] font-bold uppercase tracking-wider opacity-60">
-          {colSpan >= 2 ? volume.activeDeviceName || t("plugins.volume") : t("plugins.volume")}
+          {colSpan >= 2 && cardPrefs.showDeviceName
+            ? volume.activeDeviceName || t("plugins.volume")
+            : t("plugins.volume")}
         </span>
         <button
           type="button"
@@ -639,9 +829,7 @@ export const VolumeModuleCard: React.FC<{
           title={t("volume.muteTitle")}
           aria-label={t("volume.muteTitle")}
           className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none transition cursor-pointer ${
-            volume.isMuted
-              ? "bg-rose-500 text-white"
-              : "wdi-accent-chip hover:opacity-90"
+            volume.isMuted ? "bg-rose-500 text-white" : "wdi-accent-chip hover:opacity-90"
           }`}
         >
           {volume.isMuted ? "MUTE" : `${pct}%`}
@@ -660,9 +848,52 @@ export const VolumeModuleCard: React.FC<{
         />
       </div>
 
-      <div className="truncate text-[9px] font-medium opacity-50">
-        {volume.activeDeviceName || "--"}
-      </div>
+      {shownApps.length > 0 && (
+        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto border-t border-black/8 pt-1.5 dark:border-white/8">
+          {shownApps.map((sess) => {
+            const appPct = sess.isMuted
+              ? 0
+              : Math.max(0, Math.min(100, Math.round(sess.volumePercent)));
+            return (
+              <div key={sess.pid} className="space-y-0.5">
+                <div className="flex items-center justify-between gap-1 text-[8.5px]">
+                  <span className="truncate font-semibold opacity-80">{sess.name}</span>
+                  {onToggleAppMute && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleAppMute(sess.pid)}
+                      className={`shrink-0 rounded px-1 font-bold leading-tight cursor-pointer ${
+                        sess.isMuted ? "bg-rose-500/20 text-rose-400" : "opacity-60 hover:opacity-100"
+                      }`}
+                    >
+                      {sess.isMuted ? "M" : `${appPct}%`}
+                    </button>
+                  )}
+                </div>
+                {onSetAppVolumePercent && (
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={appPct}
+                    aria-label={sess.name}
+                    onChange={(e) =>
+                      onSetAppVolumePercent(sess.pid, Number(e.target.value))
+                    }
+                    className="h-1 w-full accent-[var(--wdi-accent)] cursor-pointer"
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!showMixer && cardPrefs.showDeviceName && (
+        <div className="truncate text-[9px] font-medium opacity-50">
+          {volume.activeDeviceName || "--"}
+        </div>
+      )}
     </div>
   );
 };
@@ -671,58 +902,185 @@ export const QuickTogglesModuleCard: React.FC<{
   colSpan: number;
   rowSpan: number;
   quickActions: QuickActionsPayload | null;
+  quickActionsPrefs?: QuickActionsPreferences;
+  cardPrefs?: QuickTogglesCardPrefs;
+  editMode?: boolean;
   onToggleWifi: () => void;
   onToggleBluetooth: () => void;
   onToggleAirplaneMode: () => void;
+  onEmptyRecycleBin?: () => void;
   onRunSystemAction: (action: string) => void;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
 }> = ({
+  colSpan,
   rowSpan,
   quickActions,
+  quickActionsPrefs,
+  cardPrefs = DEFAULT_QUICKTOGGLES_CARD_PREFS,
+  editMode = false,
   onToggleWifi,
   onToggleBluetooth,
   onToggleAirplaneMode,
+  onEmptyRecycleBin,
   onRunSystemAction,
+  onOpenSettings,
 }) => {
   const { t } = useI18n();
-  const tiles = [
-    {
-      id: "wifi",
-      label: "Wi-Fi",
-      active: Boolean(quickActions?.wifiEnabled),
-      onClick: onToggleWifi,
-      disabled: quickActions?.wifiAvailable === false,
-    },
-    {
-      id: "bt",
-      label: "BT",
-      active: Boolean(quickActions?.bluetoothEnabled),
-      onClick: onToggleBluetooth,
-      disabled: quickActions?.bluetoothAvailable === false,
-    },
-    {
-      id: "airplane",
-      label: t("modGrid.airplaneShort"),
-      active: Boolean(quickActions?.airplaneModeActive),
-      onClick: onToggleAirplaneMode,
-      disabled: false,
-    },
-    {
-      id: "terminal",
-      label: t("modGrid.terminalShort"),
-      active: false,
-      onClick: () => onRunSystemAction("terminal"),
-      disabled: false,
-    },
-  ];
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const [confirmBin, setConfirmBin] = React.useState<boolean>(false);
+  const padCls = colSpan === 1 || rowSpan === 1 ? "p-2" : "p-2.5";
+  const compact = cardPrefs.compactLabels;
 
-  const cols = rowSpan >= 2 ? 2 : 4;
+  const gear = !editMode && onOpenSettings && (
+    <CardGearButton
+      title={t("quickTogglesPopover.title")}
+      hoverGroupClass="group-hover/qtoggles:opacity-100"
+      onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+    />
+  );
+
+  const enabledIds: readonly QuickActionTileId[] =
+    quickActionsPrefs?.enabledActions ?? ["wifi", "bluetooth", "airplane"];
+
+  const buildTile = (id: QuickActionTileId): {
+    id: string;
+    label: string;
+    active: boolean;
+    disabled: boolean;
+    onClick: () => void;
+  } => {
+    switch (id) {
+      case "wifi":
+        return {
+          id,
+          label: compact ? "WF" : "Wi-Fi",
+          active: Boolean(quickActions?.wifiEnabled),
+          disabled: quickActions?.wifiAvailable === false,
+          onClick: onToggleWifi,
+        };
+      case "bluetooth":
+        return {
+          id,
+          label: compact ? "BT" : "BT",
+          active: Boolean(quickActions?.bluetoothEnabled),
+          disabled: quickActions?.bluetoothAvailable === false,
+          onClick: onToggleBluetooth,
+        };
+      case "airplane":
+        return {
+          id,
+          label: compact ? "✈" : t("modGrid.airplaneShort"),
+          active: Boolean(quickActions?.airplaneModeActive),
+          disabled: false,
+          onClick: onToggleAirplaneMode,
+        };
+      case "display_off":
+        return {
+          id,
+          label: compact ? "☾" : t("quickTogglesPopover.tileDisplayOff"),
+          active: false,
+          disabled: false,
+          onClick: () => onRunSystemAction("display_off"),
+        };
+      case "lock":
+        return {
+          id,
+          label: compact ? "🔒" : t("quickTogglesPopover.tileLock"),
+          active: false,
+          disabled: false,
+          onClick: () => onRunSystemAction("lock"),
+        };
+      case "recycle":
+        return {
+          id,
+          label: confirmBin
+            ? t("quickactions.confirmBtn")
+            : compact
+            ? `🗑${quickActions?.recycleBinItems ?? 0}`
+            : `${t("quickTogglesPopover.tileRecycle")}`,
+          active: confirmBin,
+          disabled: !onEmptyRecycleBin || (quickActions?.recycleBinItems ?? 0) === 0,
+          onClick: () => {
+            if (!confirmBin) {
+              setConfirmBin(true);
+              return;
+            }
+            setConfirmBin(false);
+            onEmptyRecycleBin?.();
+          },
+        };
+      case "sleep":
+        return {
+          id,
+          label: compact ? "Zzz" : t("quickTogglesPopover.tileSleep"),
+          active: false,
+          disabled: false,
+          onClick: () => onRunSystemAction("sleep"),
+        };
+      case "restart":
+        return {
+          id,
+          label: compact ? "↻" : t("quickTogglesPopover.tileRestart"),
+          active: false,
+          disabled: false,
+          onClick: () => onRunSystemAction("restart"),
+        };
+      case "settings_sound":
+        return {
+          id,
+          label: compact ? "♪" : t("quickTogglesPopover.tileSound"),
+          active: false,
+          disabled: false,
+          onClick: () => onRunSystemAction("settings_sound"),
+        };
+      case "settings_focus":
+        return {
+          id,
+          label: compact ? "DND" : t("quickTogglesPopover.tileFocus"),
+          active: false,
+          disabled: false,
+          onClick: () => onRunSystemAction("settings_focus"),
+        };
+      case "terminal":
+        return {
+          id,
+          label: compact ? ">_" : t("modGrid.terminalShort"),
+          active: false,
+          disabled: false,
+          onClick: () => onRunSystemAction("terminal"),
+        };
+    }
+  };
+
+  const maxTiles = rowSpan >= 2 ? (colSpan >= 4 ? 10 : colSpan >= 3 ? 8 : 6) : Math.max(4, colSpan * 2);
+  const tiles = [
+    ...enabledIds.map(buildTile),
+    ...(cardPrefs.showTerminalShortcut && !enabledIds.includes("terminal")
+      ? [
+          {
+            id: "terminal",
+            label: compact ? ">_" : t("modGrid.terminalShort"),
+            active: false,
+            disabled: false,
+            onClick: () => onRunSystemAction("terminal"),
+          },
+        ]
+      : []),
+  ].slice(0, maxTiles);
+
+  const cols = rowSpan >= 2 ? (colSpan >= 3 ? 3 : 2) : Math.min(tiles.length || 1, colSpan >= 3 ? 6 : 4);
+
   return (
-    <div className="flex h-full min-h-0 w-full flex-col justify-between gap-1.5">
-      <div className="text-[9.5px] font-bold uppercase tracking-wider opacity-60">
+    <div
+      ref={rootRef}
+      className={`group/qtoggles relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 ${padCls}`}
+    >
+      {gear}
+      <div className="pr-5 text-[9.5px] font-bold uppercase tracking-wider opacity-60">
         {t("modGrid.quickTogglesTitle")}
       </div>
       <div
-        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }}
         className="grid flex-1 gap-1.5"
       >
         {tiles.map((tile) => (
@@ -731,13 +1089,13 @@ export const QuickTogglesModuleCard: React.FC<{
             type="button"
             disabled={tile.disabled}
             onClick={tile.onClick}
-            className={`flex flex-col items-center justify-center rounded-xl px-1 py-1 text-[10px] font-bold transition disabled:opacity-40 cursor-pointer ${
+            className={`flex flex-col items-center justify-center rounded-xl px-1 py-1 text-[9.5px] font-bold transition disabled:opacity-40 cursor-pointer ${
               tile.active
                 ? "wdi-accent-solid shadow-xs"
                 : "bg-black/6 text-zinc-700 hover:bg-black/12 dark:bg-white/8 dark:text-zinc-200 dark:hover:bg-white/14"
             }`}
           >
-            <span className="truncate">{tile.label}</span>
+            <span className="max-w-full truncate">{tile.label}</span>
           </button>
         ))}
       </div>

@@ -56,6 +56,7 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.equal(isSpanSupportedForModule("clock", 3, 1), true);
   assert.equal(isSpanSupportedForModule("clock", 7, 3), true);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "clock").singleton, true);
+  assert.equal(isSpanSupportedForModule("pomodoro", 1, 1), true);
   assert.equal(isSpanSupportedForModule("pomodoro", 2, 2), true);
   assert.equal(isSpanSupportedForModule("colorpicker", 2, 3), true);
   assert.equal(isSpanSupportedForModule("colorpicker", 2, 2), false);

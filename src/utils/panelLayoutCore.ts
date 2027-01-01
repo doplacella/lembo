@@ -154,9 +154,9 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
   {
     id: "pomodoro",
     label: "Timer Pomodoro",
-    minColSpan: 2,
+    minColSpan: 1,
     maxColSpan: 4,
-    minRowSpan: 2,
+    minRowSpan: 1,
     maxRowSpan: 3,
     defaultColSpan: 2,
     defaultRowSpan: 2,

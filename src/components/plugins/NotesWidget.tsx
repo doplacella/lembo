@@ -1,6 +1,11 @@
 import React, { useState } from "react";
 import { type TranslationKey, useI18n } from "../../i18n";
 import { NoteTag, NotesPreferences, NotesStatePayload } from "../../types/plugins";
+import {
+  CardGearButton,
+  DEFAULT_NOTES_CARD_PREFS,
+  type NotesCardPrefs,
+} from "./utility/utilityCardTypes";
 
 const TAG_LABEL_KEYS: Record<Exclude<NoteTag, "none">, TranslationKey> = {
   lavoro: "notes.tag.work",
@@ -39,6 +44,9 @@ interface NotesExpandedCardProps {
   onDeleteItem: (id: string) => void;
   onClearCompleted: () => void;
   compact?: boolean;
+  cardPrefs?: NotesCardPrefs;
+  editMode?: boolean;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
 }
 
 export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
@@ -51,11 +59,23 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
   onDeleteItem,
   onClearCompleted,
   compact = false,
+  cardPrefs = DEFAULT_NOTES_CARD_PREFS,
+  editMode = false,
+  onOpenSettings,
 }) => {
   const { t } = useI18n();
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [draft, setDraft] = useState("");
   const [isTodo, setIsTodo] = useState<boolean>(prefs.defaultIsTodo);
-  const [newTag, setNewTag] = useState<NoteTag>("none");
+  const [newTag, setNewTag] = useState<NoteTag>(cardPrefs.defaultTag);
+
+  React.useEffect(() => {
+    setNewTag(cardPrefs.defaultTag);
+  }, [cardPrefs.defaultTag]);
+
+  React.useEffect(() => {
+    setIsTodo(prefs.defaultIsTodo);
+  }, [prefs.defaultIsTodo]);
   const [tagFilter, setTagFilter] = useState<"all" | NoteTag>("all");
   const [copiedList, setCopiedList] = useState(false);
 
@@ -99,11 +119,19 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
 
   return (
     <div
+      ref={rootRef}
       onClick={(e) => e.stopPropagation()}
-      className="flex h-full min-h-0 min-w-0 flex-col"
+      className={`group/notes relative flex h-full min-h-0 min-w-0 flex-col ${compact ? "p-2" : "p-2.5"}`}
     >
+      {!editMode && onOpenSettings && (
+        <CardGearButton
+          title={t("notesPopover.title")}
+          hoverGroupClass="group-hover/notes:opacity-100"
+          onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+        />
+      )}
       {(pendingTodosCount > 0 || visibleItems.length > 0 || completedCount > 0) && (
-        <div className="flex items-center justify-between gap-1.5">
+        <div className={`flex items-center justify-between gap-1.5 ${onOpenSettings ? "pr-5" : ""}`}>
           <div className="flex items-center gap-1.5 min-w-0">
             {pendingTodosCount > 0 && (
               <span
@@ -155,7 +183,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
               ? t("notes.modeTodoTitle")
               : t("notes.modeNoteTitle")
           }
-          className="wdi-accent-chip wdi-accent-chip-hover flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold transition cursor-pointer"
+          className={`wdi-accent-chip wdi-accent-chip-hover flex shrink-0 items-center justify-center rounded-lg text-[10px] font-bold transition cursor-pointer ${compact ? "h-5 w-5" : "h-6 w-6"}`}
         >
           {isTodo ? "☑" : "✎"}
         </button>
@@ -174,18 +202,18 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={isTodo ? t("notes.newTodoPlaceholder") : t("notes.newNotePlaceholder")}
-          className="w-full min-w-0 rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 px-2 py-1 text-[11px] outline-none placeholder:opacity-80 dark:bg-white/8"
+          className={`w-full min-w-0 rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 outline-none placeholder:opacity-80 dark:bg-white/8 ${compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-[11px]"}`}
         />
         <button
           type="submit"
           disabled={!draft.trim()}
-          className="shrink-0 rounded-lg wdi-accent-solid px-2 py-1 text-[11px] font-bold shadow-sm transition disabled:opacity-35 cursor-pointer"
+          className={`shrink-0 rounded-lg wdi-accent-solid font-bold shadow-sm transition disabled:opacity-35 cursor-pointer ${compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-[11px]"}`}
         >
           +
         </button>
       </form>
 
-      {!compact && notes.items.some((i) => i.tag && i.tag !== "none") && (
+      {!compact && cardPrefs.showTagFilter && notes.items.some((i) => i.tag && i.tag !== "none") && (
         <div className="mt-1 flex flex-wrap items-center gap-1">
           {(["all", "lavoro", "personale", "urgente"] as const).map((tf) => {
             const active = tagFilter === tf;
@@ -271,7 +299,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
                             {t(TAG_LABEL_KEYS[itemTag])}
                           </span>
                         )}
-                        <span>{item.timeLabel}</span>
+                        {cardPrefs.showTimestamps && <span>{item.timeLabel}</span>}
                       </div>
                     )}
                   </div>

@@ -27,6 +27,7 @@ import {
   WhatsAppPreferences,
 } from "../../types/plugins";
 import {
+  APPEARANCE_PREFS_KEY,
   BAR_BEHAVIOR_PREFS_KEY,
   DEFAULT_BAR_BEHAVIOR_PREFS,
   BATTERY_PREFS_KEY,
@@ -148,6 +149,7 @@ import {
   type NotchBackdropDomHandle,
 } from "./NotchBackdropSvg";
 import { IslandOverflowDrawer } from "./IslandOverflowDrawer";
+import { BarSettingsPopover } from "./BarSettingsPopover";
 import { IslandExpandedPanel } from "./IslandExpandedPanel";
 import { SystemHudStrip } from "./SystemHudStrip";
 import { NotchBottomProgress } from "./NotchBottomProgress";
@@ -237,6 +239,12 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const [widgetSettingsOpen, setWidgetSettingsOpen] = useState<boolean>(false);
   const widgetSettingsOpenRef = useRef<boolean>(false);
   widgetSettingsOpenRef.current = widgetSettingsOpen;
+  const [barSettingsOpen, setBarSettingsOpen] = useState<boolean>(false);
+  const barSettingsOpenRef = useRef<boolean>(false);
+  barSettingsOpenRef.current = barSettingsOpen;
+  const [barAnchorRect, setBarAnchorRect] = useState<DOMRect | null>(null);
+  const [barPanelRect, setBarPanelRect] = useState<DOMRect | null>(null);
+  const [forceClosePopoverSeq, setForceClosePopoverSeq] = useState<number>(0);
   const panelLayouts = usePanelLayoutState();
   const [barBehaviorPrefs, setBarBehaviorPrefs] =
     useState<BarBehaviorPreferences>(() =>
@@ -976,7 +984,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   });
 
   const scheduleCloseExpanded = () => {
-    if (isDragActivated() || focusEditModeRef.current || widgetSettingsOpenRef.current) return;
+    if (isDragActivated() || focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) return;
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
       setHoveredPlugin(null);
@@ -1640,13 +1648,68 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     webRadio,
     onPauseForRadio,
     onOpenRadioSettings: () => openSettings("radio"),
+    batteryPrefs,
+    isRefreshingBt,
+    onUpdateBatteryPrefs: (patch) => {
+      setBatteryPrefs((prev) => {
+        const next = { ...prev, ...patch };
+        savePrefJson(BATTERY_PREFS_KEY, next);
+        return next;
+      });
+    },
+    onSelectPowerProfile: selectPowerProfile,
+    onSetBrightness: setBrightnessPercent,
+    onRefreshBt: refreshBt,
+    sysMonPrefs,
+    onUpdateSysMonPrefs: (patch) => {
+      setSysMonPrefs((prev) => {
+        const next = { ...prev, ...patch };
+        savePrefJson(SYSMON_PREFS_KEY, next);
+        return next;
+      });
+    },
+    volumePrefs,
+    onUpdateVolumePrefs: (patch) => {
+      setVolumePrefs((prev) => {
+        const next = { ...prev, ...patch };
+        savePrefJson(VOLUME_PREFS_KEY, next);
+        return next;
+      });
+    },
+    onSelectOutputDevice: selectOutputDevice,
+    onSetAppVolumePercent: setAppVolumePercent,
+    onToggleAppMute: toggleAppMute,
+    quickActionsPrefs,
+    onUpdateQuickActionsPrefs: (patch) => {
+      setQuickActionsPrefs((prev) => {
+        const next = { ...prev, ...patch };
+        savePrefJson(QUICKACTIONS_PREFS_KEY, next);
+        return next;
+      });
+    },
+    onRefreshQuickActions: refreshQuickActions,
+    onEmptyRecycleBin: emptyRecycleBin,
+    onUpdateNotesPrefs: (patch) => {
+      setNotesPrefs((prev) => {
+        const next = { ...prev, ...patch };
+        savePrefJson(NOTES_PREFS_KEY, next);
+        return next;
+      });
+    },
+    onUpdatePomodoroPrefs: (patch) => {
+      savePrefJson(POMODORO_PREFS_KEY, {
+        ...pomodoroPrefs,
+        ...patch,
+      });
+    },
+    onOpenSectionSettings: (sec) => openSettings(sec),
   };
 
   return (
     <div
       className="relative flex h-screen w-screen items-start justify-center pt-0 m-0"
       onClick={() => {
-        if (focusEditModeRef.current || widgetSettingsOpenRef.current) return;
+        if (focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) return;
         dragOpenedClipboardRef.current = false;
         suppressHoverUntilRef.current = 0;
         if (hoveredPlugin) setHoveredPlugin(null);
@@ -2143,18 +2206,33 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             </span>
           </button>
 
-          {/* Icona ingranaggio Impostazioni */}
+          {/* Icona ingranaggio Impostazioni (clic: BarSettingsPopover · Shift+clic: finestra legacy) */}
           <button
             type="button"
-            title={t("settings.subtitle")}
-            aria-label={t("settings.subtitle")}
+            data-bar-settings-trigger="true"
+            title={t("barPopover.gearTitle")}
+            aria-label={t("barPopover.title")}
             onMouseEnter={() => {
               clearCloseTimer();
               setHoveredPlugin(null);
             }}
             onClick={(e) => {
               e.stopPropagation();
-              openSettings("bar");
+              if (e.shiftKey) {
+                setBarSettingsOpen(false);
+                openSettings("bar");
+                return;
+              }
+              if (barSettingsOpen) {
+                setBarSettingsOpen(false);
+                return;
+              }
+              clearCloseTimer();
+              setHoveredPlugin(null);
+              setForceClosePopoverSeq((s) => s + 1);
+              setBarAnchorRect(e.currentTarget.getBoundingClientRect());
+              setBarPanelRect(notchRef.current?.getBoundingClientRect() ?? null);
+              setBarSettingsOpen(true);
             }}
             className="wdi-icon-chip group flex h-7 w-7 items-center justify-center rounded-full text-zinc-900 transition-all cursor-pointer hover:bg-black/10 dark:text-white dark:hover:bg-white/15"
           >
@@ -2304,9 +2382,11 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onChangeLayoutsState={panelLayouts.updateLayoutsState}
                 onSwitchToPanel={handleSwitchModularPanel}
                 onDragHoverBarPanel={setDragHoverBarPanelId}
+                forceClosePopoverSeq={forceClosePopoverSeq}
                 onWidgetSettingsOpenChange={(open) => {
                   setWidgetSettingsOpen(open);
                   if (open) {
+                    setBarSettingsOpen(false);
                     clearCloseTimer();
                     setHoveredPlugin(null);
                   }
@@ -2669,9 +2749,11 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onResetFocusLayout: panelLayouts.resetFocusPanelLayout,
                 onSwitchToPanel: handleSwitchModularPanel,
                 onDragHoverBarPanel: setDragHoverBarPanelId,
+                forceClosePopoverSeq,
                 onWidgetSettingsOpenChange: (open) => {
                   setWidgetSettingsOpen(open);
                   if (open) {
+                    setBarSettingsOpen(false);
                     clearCloseTimer();
                     setHoveredPlugin(null);
                     setPinnedPlugin("notes");
@@ -2856,6 +2938,31 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           />
         )}
       </motion.div>
+
+      {barSettingsOpen && (
+        <BarSettingsPopover
+          appearancePrefs={appearancePrefs}
+          barBehaviorPrefs={barBehaviorPrefs}
+          anchorRect={barAnchorRect}
+          panelRect={barPanelRect}
+          onUpdateAppearance={(patch) => {
+            savePrefJson(APPEARANCE_PREFS_KEY, {
+              ...appearancePrefs,
+              ...patch,
+            });
+          }}
+          onUpdateBarBehavior={(patch) => {
+            setBarBehaviorPrefs((prev) => {
+              const next = { ...prev, ...patch };
+              savePrefJson(BAR_BEHAVIOR_PREFS_KEY, next);
+              return next;
+            });
+          }}
+          onEnterUltraCompact={() => beginSmoothCollapseToUltra()}
+          onOpenFullSettings={(sec) => openSettings(sec ?? "bar")}
+          onClose={() => setBarSettingsOpen(false)}
+        />
+      )}
     </div>
   );
 };
