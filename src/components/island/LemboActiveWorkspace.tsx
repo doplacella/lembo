@@ -2386,7 +2386,13 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               initial={panelSwitchMotion.initial}
               animate={panelSwitchMotion.animate}
               transition={panelSwitchMotion.transition}
-              className="w-full px-3.5 pb-3.5 pt-0.5"
+              className={`w-full px-3.5 pt-0.5 ${
+                !focusEditMode &&
+                activeCustomPanelObj.items.length === 0 &&
+                panelLayouts.layoutsState.emptyPolicy === "collapse"
+                  ? "pb-1.5"
+                  : "pb-3.5"
+              }`}
             >
               <EtchedDivider className="mb-2" />
               <ModularPanelGrid

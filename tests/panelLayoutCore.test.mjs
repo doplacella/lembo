@@ -7,10 +7,14 @@ const core = require("../.tmp-tests/src/utils/panelLayoutCore.js");
 
 const {
   ALL_RUNTIME_CAPABILITY_IDS,
+  CANVAS_MAX_WIDTH_PX,
   CELL_HEIGHT_PX,
   CELL_WIDTH_PX,
+  DEFAULT_GALLERY_GAP_PX,
+  DEFAULT_MAX_INNER_WIDTH_PX,
   DEFAULT_MODULE_GAP_PX,
   DEFAULT_MODULE_REGISTRY,
+  EMPTY_PANEL_HEIGHT_PX,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
   MIN_PANEL_WIDTH_PX,
@@ -18,6 +22,7 @@ const {
   PANEL_LAYOUTS_STORAGE_KEY,
   PANEL_LAYOUT_VERSION,
   canPlaceRectAt,
+  clampGalleryGapPx,
   clampGapPx,
   computeActiveCapabilityIds,
   computePanelGeometry,
@@ -129,6 +134,8 @@ test("computes dynamic vs fixed geometry for square 96x96 grids up to 8x4", () =
   const gEmpty = computePanelGeometry({ id: "e", title: "E", icon: "grid", cols: 2, rows: 2, items: [] });
   assert.equal(gEmpty.widthPx, MIN_PANEL_WIDTH_PX);
   assert.equal(gEmpty.visibleCols, 0);
+  assert.equal(gEmpty.visibleRows, 0);
+  assert.equal(gEmpty.heightPx, EMPTY_PANEL_HEIGHT_PX);
 });
 
 test("places modules across former 2x2 boundaries and resolves closest free anchors", () => {
@@ -442,4 +449,30 @@ test("computes deduplicated active capability IDs for Phase 4 on-demand sync", (
     isRadioPlaying: true,
   });
   assert.deepEqual(mixedCaps, ["clock", "local_media", "smtc", "weather", "webradio"]);
+});
+
+test("exposes 1360px canvas ceiling, minimal empty collapse, and gallery gap helper", () => {
+  assert.equal(CANVAS_MAX_WIDTH_PX, 1360);
+  assert.equal(DEFAULT_MAX_INNER_WIDTH_PX, 1312);
+  assert.equal(EMPTY_PANEL_HEIGHT_PX, 36);
+  assert.equal(DEFAULT_GALLERY_GAP_PX, 12);
+  assert.equal(clampGalleryGapPx(8), 8);
+  assert.equal(clampGalleryGapPx(12), 12);
+  assert.equal(clampGalleryGapPx(16), 16);
+  assert.equal(clampGalleryGapPx(99), 12);
+
+  const emptyPanel = { id: "empty", title: "Empty", icon: "grid", cols: 4, rows: 2, items: [] };
+  const gRest = computePanelGeometry(emptyPanel, { emptyPolicy: "collapse", editMode: false });
+  assert.equal(gRest.visibleCols, 0);
+  assert.equal(gRest.visibleRows, 0);
+  assert.equal(gRest.heightPx, 36);
+  assert.equal(gRest.clampedToMax, false);
+
+  const gKeep = computePanelGeometry(emptyPanel, { emptyPolicy: "keep", editMode: false });
+  assert.equal(gKeep.visibleCols, 4);
+  assert.equal(gKeep.visibleRows, 2);
+
+  const gEdit = computePanelGeometry(emptyPanel, { emptyPolicy: "collapse", editMode: true });
+  assert.equal(gEdit.visibleCols, 4);
+  assert.equal(gEdit.visibleRows, 2);
 });

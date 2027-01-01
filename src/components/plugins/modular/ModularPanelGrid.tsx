@@ -4,7 +4,9 @@ import {
   CELL_HEIGHT_PX,
   CELL_WIDTH_PX,
   CUSTOM_PANEL_ICONS,
+  DEFAULT_GALLERY_GAP_PX,
   DEFAULT_MODULE_REGISTRY,
+  type GalleryGapPx,
   MAX_CUSTOM_PANELS,
   MAX_GRID_COLS,
   MAX_GRID_ROWS,
@@ -15,6 +17,7 @@ import {
   type PanelLayout,
   type PanelLayoutsState,
   type PlacedModule,
+  clampGalleryGapPx,
   clampGapPx,
   computePanelGeometry,
   createCustomPanel,
@@ -83,6 +86,7 @@ import {
   loadWebRadioCardPrefs,
   saveWebRadioCardPrefs,
 } from "../radio/webRadioCardTypes";
+import { WidgetGalleryOverlay } from "./WidgetGalleryOverlay";
 import {
   COLOR_PICKER_FORMAT_KEY,
   type ColorCopyFormat,
@@ -522,6 +526,16 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     );
   }, [layoutsState.panels, panelId]);
 
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== "undefined" ? window.innerWidth : 960
+  );
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const liveMaxInnerWidth = Math.max(260, viewportWidth - 48);
+
   const restGeometry = useMemo(
     () =>
       computePanelGeometry(panel, {
@@ -529,8 +543,9 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         widthMode: layoutsState.widthMode,
         emptyPolicy: layoutsState.emptyPolicy,
         editMode: false,
+        maxInnerWidth: liveMaxInnerWidth,
       }),
-    [panel, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]
+    [panel, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy, liveMaxInnerWidth]
   );
 
   const activeGeometry = useMemo(
@@ -540,8 +555,9 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         widthMode: layoutsState.widthMode,
         emptyPolicy: layoutsState.emptyPolicy,
         editMode,
+        maxInnerWidth: liveMaxInnerWidth,
       }),
-    [panel, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy, editMode]
+    [panel, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy, editMode, liveMaxInnerWidth]
   );
 
   const colIndexLookup = useMemo(() => {
@@ -567,6 +583,18 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
   const [snapPreview, setSnapPreview] = useState<SnapPreview | null>(null);
   const [overDock, setOverDock] = useState<boolean>(false);
+  const [isDraggingFromDock, setIsDraggingFromDock] = useState<boolean>(false);
+  const [isDraggingFromGrid, setIsDraggingFromGrid] = useState<boolean>(false);
+  const [galleryOpen, setGalleryOpen] = useState<boolean>(false);
+  const [galleryPanelRect, setGalleryPanelRect] = useState<DOMRect | null>(null);
+  const [galleryGapPx, setGalleryGapPx] = useState<GalleryGapPx>(() => {
+    try {
+      const raw = Number(localStorage.getItem("wdi_gallery_gap_px_v1"));
+      return clampGalleryGapPx(Number.isFinite(raw) ? raw : DEFAULT_GALLERY_GAP_PX);
+    } catch {
+      return DEFAULT_GALLERY_GAP_PX;
+    }
+  });
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [statusWarn, setStatusWarn] = useState<boolean>(false);
   const [shakeKey, setShakeKey] = useState<string | null>(null);
@@ -629,17 +657,32 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     setMoveMenuKey(null);
   }, [panel.id, panel.title]);
 
+  const prevEditModeRef = useRef<boolean>(editMode);
   useEffect(() => {
+    const wasEdit = prevEditModeRef.current;
+    prevEditModeRef.current = editMode;
     if (editMode) {
       setOpenSettingsKey(null);
+      if (!wasEdit) {
+        setGalleryOpen(true);
+      }
+    } else if (wasEdit) {
+      setGalleryOpen(false);
     }
   }, [editMode]);
 
   useEffect(() => {
     if (forceClosePopoverSeq > 0) {
       setOpenSettingsKey(null);
+      setGalleryOpen(false);
     }
   }, [forceClosePopoverSeq]);
+
+  useEffect(() => {
+    if (galleryOpen) {
+      setOpenSettingsKey(null);
+    }
+  }, [galleryOpen]);
 
   useEffect(() => {
     if (
@@ -651,7 +694,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   }, [openSettingsKey, panel.items]);
 
   useEffect(() => {
-    onWidgetSettingsOpenChangeRef.current?.(Boolean(openSettingsKey));
+    onWidgetSettingsOpenChangeRef.current?.(Boolean(openSettingsKey || (editMode && galleryOpen)));
     if (!openSettingsKey) {
       setSettingsAnchorRect(null);
       setSettingsPanelRect(null);
@@ -678,7 +721,39 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", refreshRects);
     };
-  }, [openSettingsKey, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
+  }, [openSettingsKey, galleryOpen, editMode, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
+
+  // Traccia la posizione del pannello per ancorare la Galleria Widget staccata sotto la notch
+  useEffect(() => {
+    if (!editMode || !galleryOpen) {
+      setGalleryPanelRect(null);
+      return;
+    }
+    const updatePanelRect = () => {
+      const panelEl =
+        (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
+        gridRef.current;
+      if (panelEl) {
+        setGalleryPanelRect(panelEl.getBoundingClientRect());
+      }
+    };
+    updatePanelRect();
+    const rafId = window.requestAnimationFrame(updatePanelRect);
+    const panelEl =
+      (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
+      gridRef.current;
+    const ro =
+      panelEl && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(updatePanelRect)
+        : null;
+    if (ro && panelEl) ro.observe(panelEl);
+    window.addEventListener("resize", updatePanelRect);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener("resize", updatePanelRect);
+    };
+  }, [editMode, galleryOpen, panel.cols, panel.rows, panel.items.length, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy, viewportWidth]);
 
   useEffect(() => {
     return () => {
@@ -770,6 +845,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       setGhostPos(null);
       setSnapPreview(null);
       setOverDock(false);
+      setIsDraggingFromDock(false);
+      setIsDraggingFromGrid(false);
       setMoveMenuKey(null);
       return;
     }
@@ -782,6 +859,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       setGhostPos(null);
       setSnapPreview(null);
       setOverDock(false);
+      setIsDraggingFromDock(false);
+      setIsDraggingFromGrid(false);
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -798,6 +877,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         setDraggingKey(ds.moduleKey);
         setDraggingModId(ds.moduleId);
         setDraggingSpan({ c: ds.colSpan, r: ds.rowSpan });
+        setIsDraggingFromDock(ds.source === "dock");
+        setIsDraggingFromGrid(ds.source === "cell");
       }
 
       // Check hover over bar panel tabs (`data-panel-drop-id`) for cross-panel transfer
@@ -1502,9 +1583,35 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         </button>
       )}
 
-      {/* Griglia libera quadrata 96x96 px (scroll verticale solo se > 4 righe) */}
+      {/* Griglia libera quadrata 96x96 px — pannello vuoto minimale senza scrollbar */}
+      {!editMode && panel.items.length === 0 && layoutsState.emptyPolicy === "collapse" ? (
+        <div
+          ref={gridRef}
+          className="flex h-9 w-full items-center justify-center gap-1.5 overflow-hidden px-1"
+        >
+          <span className="min-w-0 truncate text-[10px] font-semibold opacity-55">
+            {t("focusLayout.emptyPlaceholderRest")}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setEditMode(true);
+              setGalleryOpen(true);
+            }}
+            className="shrink-0 rounded-full bg-[var(--wdi-accent)]/16 px-2 py-0.5 text-[9.5px] font-bold text-[var(--wdi-accent)] transition hover:bg-[var(--wdi-accent)] hover:text-white cursor-pointer"
+          >
+            {t("gallery.addBtnShort")}
+          </button>
+        </div>
+      ) : (
       <div
-        className={`w-full overflow-x-auto ${
+        className={`w-full ${
+          activeGeometry.clampedToMax
+            ? "overflow-x-auto"
+            : editMode && moveMenuKey
+            ? "overflow-visible"
+            : "overflow-hidden"
+        } ${
           editMode && gridHeightPx > 404 ? "max-h-[404px] overflow-y-auto pr-0.5" : ""
         }`}
       >
@@ -1518,7 +1625,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
               visibleCols > 0
                 ? `repeat(${visibleCols}, ${CELL_WIDTH_PX}px)`
                 : `${CELL_WIDTH_PX}px`,
-            gridTemplateRows: `repeat(${visibleRows}, ${CELL_HEIGHT_PX}px)`,
+            gridTemplateRows: `repeat(${Math.max(1, visibleRows)}, ${CELL_HEIGHT_PX}px)`,
           }}
           className="relative mx-auto grid"
         >
@@ -1780,6 +1887,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
           })}
         </div>
       </div>
+      )}
 
       {/* Feedback rapido */}
       {editMode && statusMsg && (
@@ -2062,6 +2170,20 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
 
               <button
                 type="button"
+                onClick={() => setGalleryOpen((v) => !v)}
+                aria-pressed={galleryOpen}
+                title={t("gallery.toggleTitle")}
+                className={`rounded-lg px-2 py-0.5 font-bold transition cursor-pointer ${
+                  galleryOpen
+                    ? "bg-[var(--wdi-accent)]/20 text-[var(--wdi-accent)] ring-1 ring-inset ring-[var(--wdi-accent)]/40"
+                    : "bg-black/6 opacity-80 hover:bg-black/12 hover:opacity-100 dark:bg-white/10"
+                }`}
+              >
+                {t("gallery.toggleBtn")}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setEditMode(false)}
                 className="rounded-lg wdi-accent-solid px-2.5 py-0.5 font-bold shadow-sm hover:opacity-90 cursor-pointer"
               >
@@ -2069,105 +2191,50 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
               </button>
             </div>
           </div>
-
-          {/* Dock Libreria Moduli (tutti i 9 moduli live!) */}
-          <div
-            ref={dockRef}
-            className={`flex flex-wrap items-center justify-center gap-1 rounded-xl border border-dashed px-2 py-1.5 transition ${
-              overDock
-                ? "border-rose-500/80 bg-rose-500/12"
-                : "border-black/12 bg-black/2 dark:border-white/12 dark:bg-white/2"
-            }`}
-          >
-            {overDock ? (
-              <span className="py-1 text-[10.5px] font-bold text-rose-600 dark:text-rose-300">
-                {t("focusLayout.dropToPark")}
-              </span>
-            ) : (
-              DEFAULT_MODULE_REGISTRY.map((entry) => {
-                const singletonLoc = entry.singleton
-                  ? placedSingletonLocations.get(entry.id) ?? null
-                  : null;
-                const isInCurrentPanel = Boolean(
-                  singletonLoc && singletonLoc.panelId === panel.id
-                );
-                const isInOtherPanel = Boolean(
-                  singletonLoc && singletonLoc.panelId !== panel.id
-                );
-                const label = getModuleDisplayName(entry.id, t);
-
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    disabled={isInCurrentPanel}
-                    onPointerDown={(e) => {
-                      if (e.button !== 0 || singletonLoc) return;
-                      e.stopPropagation();
-                      dragSessionRef.current = {
-                        source: "dock",
-                        moduleId: entry.id,
-                        moduleKey: entry.id,
-                        colSpan: entry.defaultColSpan,
-                        rowSpan: entry.defaultRowSpan,
-                        startX: e.clientX,
-                        startY: e.clientY,
-                        activated: false,
-                        overDock: false,
-                        hoverBarPanelId: null,
-                        snapCol: null,
-                        snapRow: null,
-                        lastSnapKey: "",
-                      };
-                    }}
-                    onClick={() => handleQuickAddFromDock(entry.id)}
-                    title={
-                      isInCurrentPanel
-                        ? t("focusLayout.alreadyPlaced")
-                        : isInOtherPanel && singletonLoc
-                        ? t("modGrid.pullFromPanelTitle", {
-                            name: label,
-                            panel: singletonLoc.panelTitle,
-                          })
-                        : t("focusLayout.dockItemTitle", { name: label })
-                    }
-                    className={`flex touch-none select-none items-center gap-1 rounded-xl border px-2 py-1 text-[10px] font-semibold transition ${
-                      isInCurrentPanel
-                        ? "border-black/6 bg-black/3 opacity-45 cursor-not-allowed dark:border-white/6 dark:bg-white/3"
-                        : isInOtherPanel
-                        ? "border-dashed border-[var(--wdi-accent)]/55 bg-[var(--wdi-accent)]/8 hover:border-[var(--wdi-accent)] hover:bg-[var(--wdi-accent)]/16 cursor-pointer dark:bg-[var(--wdi-accent)]/12"
-                        : "border-black/12 bg-white/70 hover:border-[var(--wdi-accent)] hover:bg-white cursor-grab active:cursor-grabbing dark:border-white/12 dark:bg-white/6 dark:hover:bg-white/12"
-                    }`}
-                  >
-                    <ModularPanelIcon id={entry.id} className="h-3 w-3 shrink-0" />
-                    <span>{label}</span>
-                    {isInOtherPanel && singletonLoc ? (
-                      <>
-                        <span className="max-w-20 truncate rounded bg-[var(--wdi-accent)]/15 px-1 py-px text-[8px] font-bold text-[var(--wdi-accent)]">
-                          {t("modGrid.onPanelBadge", {
-                            name: singletonLoc.panelTitle,
-                          })}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="text-[9px] font-bold leading-none text-[var(--wdi-accent)]"
-                        >
-                          ↙
-                        </span>
-                      </>
-                    ) : (
-                      <span className="rounded bg-black/6 px-1 py-px text-[8px] font-bold opacity-65 tabular-nums dark:bg-white/10">
-                        {isInCurrentPanel
-                          ? t("modGrid.inCurrentPanelTag")
-                          : `${entry.defaultColSpan}×${entry.defaultRowSpan}`}
-                      </span>
-                    )}
-                  </button>
-                );
-              })
-            )}
-          </div>
         </div>
+      )}
+
+      {/* Galleria Widget staccata sotto il pannello (Fase 4 — anteprime statiche + drag cross-gap) */}
+      {editMode && galleryOpen && (
+        <WidgetGalleryOverlay
+          panelId={panel.id}
+          panelRect={galleryPanelRect}
+          placedSingletonLocations={placedSingletonLocations}
+          gapPx={galleryGapPx}
+          isDraggingFromGrid={isDraggingFromGrid}
+          isDraggingFromGallery={isDraggingFromDock}
+          overDock={overDock}
+          galleryRef={dockRef}
+          getModuleLabel={(id) => getModuleDisplayName(id, t)}
+          onChangeGapPx={(nextGap) => {
+            setGalleryGapPx(nextGap);
+            try {
+              localStorage.setItem("wdi_gallery_gap_px_v1", String(nextGap));
+            } catch {
+              // Ignora errori storage
+            }
+          }}
+          onStartCardDrag={(entry, e) => {
+            e.stopPropagation();
+            dragSessionRef.current = {
+              source: "dock",
+              moduleId: entry.id,
+              moduleKey: entry.id,
+              colSpan: entry.defaultColSpan,
+              rowSpan: entry.defaultRowSpan,
+              startX: e.clientX,
+              startY: e.clientY,
+              activated: false,
+              overDock: false,
+              hoverBarPanelId: null,
+              snapCol: null,
+              snapRow: null,
+              lastSnapKey: "",
+            };
+          }}
+          onQuickAdd={handleQuickAddFromDock}
+          onClose={() => setGalleryOpen(false)}
+        />
       )}
 
       {/* Popover flottante impostazioni widget (slot unico condiviso via FloatingWidgetPopover) */}

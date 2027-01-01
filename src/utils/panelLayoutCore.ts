@@ -123,11 +123,21 @@ export const DEFAULT_MODULE_GAP_PX = 6;
 export const MIN_MODULE_GAP_PX = 4;
 export const MAX_MODULE_GAP_PX = 14;
 export const PANEL_PADDING_X_PX = 28;
-export const CANVAS_MAX_WIDTH_PX = 960;
+export const CANVAS_MAX_WIDTH_PX = 1360;
 export const CANVAS_MAX_HEIGHT_PX = 560;
-export const DEFAULT_MAX_INNER_WIDTH_PX = 920;
+export const DEFAULT_MAX_INNER_WIDTH_PX = 1312;
+export const EMPTY_PANEL_HEIGHT_PX = 36;
 export const MIN_PANEL_WIDTH_PX = PANEL_PADDING_X_PX + CELL_WIDTH_PX;
 export const MAX_PANEL_TITLE_LEN = 24;
+export const GALLERY_GAP_OPTIONS = [8, 12, 16] as const;
+export const DEFAULT_GALLERY_GAP_PX = 12;
+
+export type GalleryGapPx = (typeof GALLERY_GAP_OPTIONS)[number];
+
+export function clampGalleryGapPx(raw?: number): GalleryGapPx {
+  if (raw === 8 || raw === 12 || raw === 16) return raw;
+  return DEFAULT_GALLERY_GAP_PX;
+}
 
 export const CUSTOM_PANEL_ICONS = [
   "grid",
@@ -489,15 +499,23 @@ export function computePanelGeometry(
   let colTrackIndices = fullCols;
   let rowTrackIndices = fullRows;
 
+  const isCollapsedEmpty =
+    !editMode && panel.items.length === 0 && emptyPolicy === "collapse";
+
   if (!editMode) {
     const bounds = getOccupiedBounds(panel);
     if (emptyPolicy === "collapse") {
-      if (widthMode === "dynamic") {
-        colTrackIndices = bounds.colIndices;
+      if (isCollapsedEmpty) {
+        colTrackIndices = [];
+        rowTrackIndices = [];
       } else {
-        colTrackIndices = fullCols;
+        if (widthMode === "dynamic") {
+          colTrackIndices = bounds.colIndices;
+        } else {
+          colTrackIndices = fullCols;
+        }
+        rowTrackIndices = bounds.rowIndices.length > 0 ? bounds.rowIndices : [0];
       }
-      rowTrackIndices = bounds.rowIndices.length > 0 ? bounds.rowIndices : [0];
     } else if (widthMode === "dynamic" && bounds.maxColEnd > 0) {
       // In "Mantieni" preserviamo tutte le colonne del pannello così gli slot vuoti restano visibili
       colTrackIndices = fullCols;
@@ -506,7 +524,7 @@ export function computePanelGeometry(
   }
 
   const visibleCols = colTrackIndices.length;
-  const visibleRows = Math.max(1, rowTrackIndices.length);
+  const visibleRows = isCollapsedEmpty ? 0 : Math.max(1, rowTrackIndices.length);
 
   const contentWidth =
     visibleCols === 0
@@ -515,7 +533,9 @@ export function computePanelGeometry(
   const innerWidthPx = Math.max(MIN_PANEL_WIDTH_PX, PANEL_PADDING_X_PX + contentWidth);
   const clampedToMax = innerWidthPx > maxInnerWidth;
   const widthPx = clampedToMax ? maxInnerWidth : innerWidthPx;
-  const heightPx = visibleRows * CELL_HEIGHT_PX + gapPx * (visibleRows - 1);
+  const heightPx = isCollapsedEmpty
+    ? EMPTY_PANEL_HEIGHT_PX
+    : visibleRows * CELL_HEIGHT_PX + gapPx * (visibleRows - 1);
 
   return {
     widthPx,
