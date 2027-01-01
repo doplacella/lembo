@@ -36,8 +36,8 @@ use hotkeys::{
     spawn_global_hotkeys, HotkeyBindings,
 };
 use plugins::battery::{
-    get_battery_state, init_battery, set_battery_detailed_active, set_battery_live_in_ultra,
-    set_monitor_brightness, set_power_profile,
+    get_battery_state, get_reading_mode, init_battery, set_battery_detailed_active,
+    set_battery_live_in_ultra, set_monitor_brightness, set_power_profile, set_reading_mode,
 };
 use plugins::bt_battery::get_bluetooth_battery_devices;
 use plugins::bt_manager::{
@@ -901,6 +901,8 @@ pub fn run() {
             set_battery_detailed_active,
             set_power_profile,
             set_monitor_brightness,
+            get_reading_mode,
+            set_reading_mode,
             get_quickactions_state,
             refresh_quickactions,
             toggle_bluetooth_radio,

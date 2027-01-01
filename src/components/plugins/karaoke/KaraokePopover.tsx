@@ -17,6 +17,7 @@ const MIN_W = 280;
 const MAX_W = 760;
 const MIN_H = 180;
 const MAX_H = 540;
+const DRAG_ACTIVATION_PX = 3;
 
 interface PopoverRect {
   left: number;
@@ -35,22 +36,26 @@ function clampRect(rect: PopoverRect): PopoverRect {
   return { left, top, width, height };
 }
 
-function loadSavedRect(anchorRect: DOMRect | null): PopoverRect {
+function computeDefaultRect(anchorRect: DOMRect | null): PopoverRect {
   const vw = typeof window !== "undefined" ? window.innerWidth : 1360;
   const defaultW = 420;
   const defaultH = 260;
-  const fallback: PopoverRect = {
+  return clampRect({
     left: anchorRect ? anchorRect.left + (anchorRect.width - defaultW) / 2 : (vw - defaultW) / 2,
     top: anchorRect ? Math.min(anchorRect.bottom + 12, 220) : 140,
     width: defaultW,
     height: defaultH,
-  };
+  });
+}
+
+function loadSavedRect(anchorRect: DOMRect | null): PopoverRect {
+  const fallback = computeDefaultRect(anchorRect);
   if (typeof localStorage === "undefined") {
-    return clampRect(fallback);
+    return fallback;
   }
   try {
     const raw = localStorage.getItem(KARAOKE_POPOVER_RECT_KEY);
-    if (!raw) return clampRect(fallback);
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PopoverRect>;
     if (
       typeof parsed.left === "number" &&
@@ -72,7 +77,7 @@ function loadSavedRect(anchorRect: DOMRect | null): PopoverRect {
   } catch {
     // Ignore storage errors
   }
-  return clampRect(fallback);
+  return fallback;
 }
 
 function persistRect(rect: PopoverRect): void {
@@ -129,8 +134,15 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
 }) => {
   const { t } = useI18n();
   const [rect, setRect] = useState<PopoverRect>(() => loadSavedRect(anchorRect));
+  const [isInteracting, setIsInteracting] = useState<boolean>(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const sizeLabelRef = useRef<HTMLSpanElement | null>(null);
   const rectRef = useRef<PopoverRect>(rect);
   rectRef.current = rect;
+  const interactingRef = useRef<boolean>(false);
+  const rafRef = useRef<number | null>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
+  const mountedRef = useRef<boolean>(true);
   const activeLineRef = useRef<HTMLDivElement | null>(null);
   const lastSentBoundsRef = useRef<string>("");
 
@@ -155,87 +167,202 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
     }).catch(() => {});
   }, []);
 
+  const expandBoundsToCanvas = useCallback(() => {
+    lastSentBoundsRef.current = "canvas";
+    invoke("update_popover_interactive_bounds", {
+      rect: {
+        x: 0,
+        y: 0,
+        width: Math.max(300, Math.round(window.innerWidth)),
+        height: Math.max(240, Math.round(window.innerHeight)),
+        earWidth: 0,
+      },
+    }).catch(() => {});
+  }, []);
+
   useLayoutEffect(() => {
-    reportBounds(rect, false);
+    if (!interactingRef.current) {
+      reportBounds(rect, false);
+    }
   }, [rect, reportBounds]);
 
   useEffect(() => {
+    mountedRef.current = true;
     const onResize = () => {
-      setRect((prev) => clampRect(prev));
+      setRect((prev) => {
+        const next = clampRect(prev);
+        rectRef.current = next;
+        return next;
+      });
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
     };
     window.addEventListener("resize", onResize);
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
+      mountedRef.current = false;
+      cleanupRef.current?.();
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       lastSentBoundsRef.current = "";
       invoke("update_popover_interactive_bounds", { rect: null }).catch(() => {});
     };
   }, [onClose]);
 
   useEffect(() => {
-    if (activeIdx >= 0 && activeLineRef.current) {
+    if (!interactingRef.current && activeIdx >= 0 && activeLineRef.current) {
       activeLineRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
     }
   }, [activeIdx]);
 
-  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+  const beginInteraction = (
+    e: React.PointerEvent<HTMLDivElement>,
+    mode: "drag" | "resize"
+  ) => {
+    if (e.button !== 0) return;
+    if (mode === "drag" && (e.target as HTMLElement).closest("button")) return;
     e.preventDefault();
     e.stopPropagation();
+
+    cleanupRef.current?.();
+
+    const handleEl = e.currentTarget;
+    const pointerId = e.pointerId;
     const startX = e.clientX;
     const startY = e.clientY;
-    const origin = rectRef.current;
+    const origin = { ...rectRef.current };
+    let cur = { ...origin };
+    let moved = false;
+
+    try {
+      handleEl.setPointerCapture?.(pointerId);
+    } catch {
+      // Fallback ai listener su window
+    }
+
+    const applyFrame = () => {
+      rafRef.current = null;
+      const el = dialogRef.current;
+      if (!el) return;
+      el.style.left = `${cur.left}px`;
+      el.style.top = `${cur.top}px`;
+      el.style.width = `${cur.width}px`;
+      el.style.height = `${cur.height}px`;
+      if (sizeLabelRef.current) {
+        sizeLabelRef.current.textContent = `${cur.width} × ${cur.height} px`;
+      }
+    };
+
+    const detach = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      window.removeEventListener("blur", onBlur);
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      try {
+        if (handleEl.hasPointerCapture?.(pointerId)) {
+          handleEl.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // Ignora se gia' rilasciato
+      }
+      cleanupRef.current = null;
+    };
+
+    const finish = (commit: boolean) => {
+      detach();
+      interactingRef.current = false;
+      if (!mountedRef.current) return;
+      if (moved) {
+        setIsInteracting(false);
+        const finalRect = commit ? cur : origin;
+        if (dialogRef.current) {
+          dialogRef.current.style.left = `${finalRect.left}px`;
+          dialogRef.current.style.top = `${finalRect.top}px`;
+          dialogRef.current.style.width = `${finalRect.width}px`;
+          dialogRef.current.style.height = `${finalRect.height}px`;
+        }
+        rectRef.current = finalRect;
+        setRect(finalRect);
+        if (commit) persistRect(finalRect);
+        lastSentBoundsRef.current = "";
+        reportBounds(finalRect, true);
+      }
+    };
 
     const onMove = (ev: PointerEvent) => {
-      const next = clampRect({
-        ...origin,
-        left: origin.left + (ev.clientX - startX),
-        top: origin.top + (ev.clientY - startY),
-      });
-      setRect(next);
+      if (ev.pointerId !== pointerId) return;
+      if (ev.buttons === 0) {
+        finish(true);
+        return;
+      }
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!moved) {
+        if (Math.hypot(dx, dy) < DRAG_ACTIVATION_PX) return;
+        moved = true;
+        interactingRef.current = true;
+        setIsInteracting(true);
+        // Espande il box interattivo all'intero canvas Win32 per evitare click-through
+        // durante spostamenti o ridimensionamenti rapidi (resta escluso dai drag OLE esterni).
+        expandBoundsToCanvas();
+      }
+      cur =
+        mode === "drag"
+          ? clampRect({
+              ...origin,
+              left: origin.left + dx,
+              top: origin.top + dy,
+            })
+          : clampRect({
+              ...origin,
+              width: origin.width + dx,
+              height: origin.height + dy,
+            });
+      if (rafRef.current === null) {
+        rafRef.current = window.requestAnimationFrame(applyFrame);
+      }
     };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      persistRect(rectRef.current);
-      reportBounds(rectRef.current, true);
+
+    const onEnd = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      finish(ev.type === "pointerup");
     };
+
+    const onBlur = () => {
+      finish(true);
+    };
+
+    cleanupRef.current = () => {
+      detach();
+      interactingRef.current = false;
+    };
+
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+    window.addEventListener("blur", onBlur);
   };
 
-  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const origin = rectRef.current;
-
-    const onMove = (ev: PointerEvent) => {
-      const next = clampRect({
-        ...origin,
-        width: origin.width + (ev.clientX - startX),
-        height: origin.height + (ev.clientY - startY),
-      });
-      setRect(next);
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      persistRect(rectRef.current);
-      reportBounds(rectRef.current, true);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+  const resetPosition = () => {
+    const next = computeDefaultRect(anchorRect);
+    rectRef.current = next;
+    setRect(next);
+    persistRect(next);
+    lastSentBoundsRef.current = "";
+    reportBounds(next, true);
   };
 
   const activeFontCls =
@@ -254,8 +381,10 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
 
   const content = (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-label={t("modGrid.karaokeTitle")}
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       style={{
         left: rect.left,
@@ -263,12 +392,15 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
         width: rect.width,
         height: rect.height,
       }}
-      className="fixed z-[9000] flex flex-col overflow-hidden rounded-2xl border border-black/15 bg-white/95 text-zinc-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-zinc-950/95 dark:text-zinc-100"
+      className={`fixed z-[9000] flex flex-col overflow-hidden rounded-2xl border border-black/15 bg-white/95 text-zinc-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-zinc-950/95 dark:text-zinc-100 ${
+        isInteracting ? "select-none ring-1 ring-[var(--wdi-accent)]/60" : ""
+      }`}
     >
-      {/* Header trascinabile */}
+      {/* Header trascinabile (doppio clic per ripristinare la posizione) */}
       <div
-        onPointerDown={startDrag}
-        className="flex shrink-0 cursor-grab items-center justify-between gap-2 border-b border-black/8 px-3 py-2 active:cursor-grabbing dark:border-white/10"
+        onPointerDown={(e) => beginInteraction(e, "drag")}
+        onDoubleClick={resetPosition}
+        className="flex shrink-0 cursor-grab items-center justify-between gap-2 border-b border-black/8 px-3 py-2 active:cursor-grabbing dark:border-white/10 touch-none"
       >
         <div className="flex min-w-0 items-center gap-2">
           <span
@@ -282,15 +414,26 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
             <div className="truncate text-[9.5px] opacity-60 leading-tight">{artist}</div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          title={t("karaoke.closePopover")}
-          aria-label={t("karaoke.closePopover")}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/6 text-[13px] font-bold transition hover:bg-rose-500 hover:text-white dark:bg-white/10 cursor-pointer"
-        >
-          ×
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={resetPosition}
+            title={t("karaoke.resetPosTitle")}
+            aria-label={t("karaoke.resetPosTitle")}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/6 text-[11px] font-bold opacity-75 transition hover:bg-black/14 hover:opacity-100 dark:bg-white/10 cursor-pointer"
+          >
+            ↺
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            title={t("karaoke.closePopover")}
+            aria-label={t("karaoke.closePopover")}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-black/6 text-[13px] font-bold transition hover:bg-rose-500 hover:text-white dark:bg-white/10 cursor-pointer"
+          >
+            ×
+          </button>
+        </div>
       </div>
 
       {/* Controlli Fill/Glow, S/M/L, Sync offset */}
@@ -428,7 +571,7 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
 
       {/* Footer playback + maniglia resize */}
       <div className="relative flex shrink-0 items-center justify-between border-t border-black/8 px-3 py-1.5 dark:border-white/10">
-        <span className="font-mono text-[9px] tabular-nums opacity-55">
+        <span ref={sizeLabelRef} className="font-mono text-[9px] tabular-nums opacity-55">
           {rect.width} × {rect.height} px
         </span>
 
@@ -480,7 +623,7 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
         <div
           role="presentation"
           title={t("karaoke.resizeHint")}
-          onPointerDown={startResize}
+          onPointerDown={(e) => beginInteraction(e, "resize")}
           className="flex h-6 w-6 cursor-nwse-resize items-end justify-end rounded p-0.5 text-[11px] leading-none opacity-60 hover:opacity-100 select-none touch-none"
         >
           ⤢

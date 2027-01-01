@@ -238,6 +238,12 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const focusEditModeRef = useRef<boolean>(false);
   focusEditModeRef.current = focusEditMode;
   const [widgetSettingsOpen, setWidgetSettingsOpen] = useState<boolean>(false);
+  const [readingMode, setReadingMode] = useState<boolean>(false);
+  useEffect(() => {
+    invoke<boolean>("get_reading_mode")
+      .then((active) => setReadingMode(Boolean(active)))
+      .catch(() => {});
+  }, []);
   const widgetSettingsOpenRef = useRef<boolean>(false);
   widgetSettingsOpenRef.current = widgetSettingsOpen;
   const [barSettingsOpen, setBarSettingsOpen] = useState<boolean>(false);
@@ -1636,9 +1642,27 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     btDevices,
     sysmon,
     volume,
+    volumeSpectrum: spectrum,
+    animationsEnabled: appearancePrefs.animationsEnabled,
     onSetVolumePercent: setVolumePercent,
     onToggleMute: toggleMute,
     quickActions,
+    effectiveTheme,
+    readingMode,
+    onToggleReadingMode: () => {
+      const next = !readingMode;
+      setReadingMode(next);
+      invoke<boolean>("set_reading_mode", { enabled: next })
+        .then((res) => setReadingMode(Boolean(res)))
+        .catch(() => setReadingMode(!next));
+    },
+    onToggleTheme: () => {
+      const nextTheme = effectiveTheme === "dark" ? "light" : "dark";
+      savePrefJson(APPEARANCE_PREFS_KEY, {
+        ...appearancePrefs,
+        themeMode: nextTheme,
+      });
+    },
     onToggleWifi: toggleWifi,
     onToggleBluetooth: toggleBluetooth,
     onToggleAirplaneMode: toggleAirplaneMode,

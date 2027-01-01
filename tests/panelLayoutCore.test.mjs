@@ -70,7 +70,7 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.equal(isSpanSupportedForModule("clock", 12, 3), true);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "clock").singleton, true);
   assert.deepEqual(getAllowedSpansForModule("colorpicker"), ["1x1", "2x1", "2x2"]);
-  assert.deepEqual(getAllowedSpansForModule("pomodoro"), ["1x1", "2x1", "2x2", "2x3"]);
+  assert.deepEqual(getAllowedSpansForModule("pomodoro"), ["1x1", "2x1", "2x2"]);
   assert.deepEqual(getAllowedSpansForModule("notes"), ["1x1", "2x1", "2x2", "3x2"]);
   assert.deepEqual(getAllowedSpansForModule("quicktoggles"), ["1x1", "2x1"]);
   assert.deepEqual(getAllowedSpansForModule("webradio"), ["1x1", "2x1", "3x1", "3x2"]);
@@ -79,7 +79,8 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.deepEqual(getAllowedSpansForModule("launcher"), ["1x1", "2x1", "3x1"]);
 
   assert.equal(isSpanSupportedForModule("pomodoro", 1, 1), true);
-  assert.equal(isSpanSupportedForModule("pomodoro", 2, 3), true);
+  assert.equal(isSpanSupportedForModule("pomodoro", 2, 2), true);
+  assert.equal(isSpanSupportedForModule("pomodoro", 2, 3), false);
   assert.equal(isSpanSupportedForModule("pomodoro", 3, 1), false);
   assert.equal(isSpanSupportedForModule("colorpicker", 2, 2), true);
   assert.equal(isSpanSupportedForModule("colorpicker", 2, 3), false);
@@ -210,10 +211,10 @@ test("resizes modules freely (3x1, 2x3) with neighbor relocation and blocks on o
   }
 
   const rCp = resizeModuleWithRelocation(
-    { id: "p", title: "P", icon: "grid", cols: 2, rows: 2, items: [{ id: "pomodoro", col: 0, row: 0, colSpan: 2, rowSpan: 2 }] },
-    "pomodoro",
-    2,
+    { id: "p", title: "P", icon: "grid", cols: 2, rows: 2, items: [{ id: "notes", col: 0, row: 0, colSpan: 2, rowSpan: 2 }] },
+    "notes",
     3,
+    2,
     DEFAULT_MODULE_REGISTRY
   );
   assert.equal(rCp.ok, false);

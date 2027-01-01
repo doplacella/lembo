@@ -1891,4 +1891,10 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "notes.titleShort": "Notes",
   "pomodoro.sessionsSummaryTitle": "Sessions completed today: {count} ({mins} min)",
   "pomodoro.todaySummary": "Today: {count} sess. · {mins} min",
+  "karaoke.resetPosTitle": "Reset popover position",
+  "quickTogglesPopover.themeToDark": "Dark theme",
+  "quickTogglesPopover.themeToLight": "Light theme",
+  "quickTogglesPopover.tileReadingMode": "Reading mode",
+  "quickTogglesPopover.tileTheme": "Light/dark theme",
+  "volumePopover.showSpectrum": "Spectrum equalizer (2×1)",
 };

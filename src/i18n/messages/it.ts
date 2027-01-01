@@ -1889,6 +1889,12 @@ export const IT_MESSAGES = {
   "notes.titleShort": "Note",
   "pomodoro.sessionsSummaryTitle": "Sessioni completate oggi: {count} ({mins} min)",
   "pomodoro.todaySummary": "Oggi: {count} sess. · {mins} min",
+  "karaoke.resetPosTitle": "Ripristina posizione popover",
+  "quickTogglesPopover.themeToDark": "Tema scuro",
+  "quickTogglesPopover.themeToLight": "Tema chiaro",
+  "quickTogglesPopover.tileReadingMode": "Modalità lettura",
+  "quickTogglesPopover.tileTheme": "Tema chiaro/scuro",
+  "volumePopover.showSpectrum": "Equalizzatore spettro (2×1)",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

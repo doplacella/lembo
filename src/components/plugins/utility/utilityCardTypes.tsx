@@ -33,10 +33,13 @@ export interface SysMonCardPrefs {
 export interface VolumeCardPrefs {
   showDeviceName: boolean;
   showAppMixer: boolean;
+  showSpectrum: boolean;
 }
 
 export interface QuickTogglesCardPrefs {
   showTerminalShortcut: boolean;
+  showReadingModeToggle: boolean;
+  showThemeToggle: boolean;
   compactLabels: boolean;
 }
 
@@ -82,10 +85,13 @@ export const DEFAULT_SYSMON_CARD_PREFS: SysMonCardPrefs = {
 export const DEFAULT_VOLUME_CARD_PREFS: VolumeCardPrefs = {
   showDeviceName: true,
   showAppMixer: true,
+  showSpectrum: true,
 };
 
 export const DEFAULT_QUICKTOGGLES_CARD_PREFS: QuickTogglesCardPrefs = {
   showTerminalShortcut: true,
+  showReadingModeToggle: true,
+  showThemeToggle: true,
   compactLabels: false,
 };
 
@@ -193,6 +199,7 @@ export function loadVolumeCardPrefs(): VolumeCardPrefs {
   return {
     showDeviceName: readBool(r, "showDeviceName", DEFAULT_VOLUME_CARD_PREFS.showDeviceName),
     showAppMixer: readBool(r, "showAppMixer", DEFAULT_VOLUME_CARD_PREFS.showAppMixer),
+    showSpectrum: readBool(r, "showSpectrum", DEFAULT_VOLUME_CARD_PREFS.showSpectrum),
   };
 }
 
@@ -207,6 +214,16 @@ export function loadQuickTogglesCardPrefs(): QuickTogglesCardPrefs {
       r,
       "showTerminalShortcut",
       DEFAULT_QUICKTOGGLES_CARD_PREFS.showTerminalShortcut
+    ),
+    showReadingModeToggle: readBool(
+      r,
+      "showReadingModeToggle",
+      DEFAULT_QUICKTOGGLES_CARD_PREFS.showReadingModeToggle
+    ),
+    showThemeToggle: readBool(
+      r,
+      "showThemeToggle",
+      DEFAULT_QUICKTOGGLES_CARD_PREFS.showThemeToggle
     ),
     compactLabels: readBool(
       r,

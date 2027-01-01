@@ -472,6 +472,16 @@ export const VolumeSettingsPopover: React.FC<
               <span>{t("volumePopover.showAppMixer")}</span>
               <PopoverToggleSwitch checked={cardPrefs.showAppMixer} />
             </button>
+            <button
+              type="button"
+              onClick={() =>
+                onChangeCardPrefs({ showSpectrum: !cardPrefs.showSpectrum })
+              }
+              className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 hover:bg-white/5 cursor-pointer"
+            >
+              <span>{t("volumePopover.showSpectrum")}</span>
+              <PopoverToggleSwitch checked={cardPrefs.showSpectrum} />
+            </button>
           </div>
         </div>
 
@@ -620,6 +630,30 @@ export const QuickTogglesSettingsPopover: React.FC<
             >
               <span>{t("quickTogglesPopover.showTerminal")}</span>
               <PopoverToggleSwitch checked={cardPrefs.showTerminalShortcut} />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onChangeCardPrefs({
+                  showReadingModeToggle: !cardPrefs.showReadingModeToggle,
+                })
+              }
+              className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 hover:bg-white/5 cursor-pointer"
+            >
+              <span>{t("quickTogglesPopover.tileReadingMode")}</span>
+              <PopoverToggleSwitch checked={cardPrefs.showReadingModeToggle} />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onChangeCardPrefs({
+                  showThemeToggle: !cardPrefs.showThemeToggle,
+                })
+              }
+              className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 hover:bg-white/5 cursor-pointer"
+            >
+              <span>{t("quickTogglesPopover.tileTheme")}</span>
+              <PopoverToggleSwitch checked={cardPrefs.showThemeToggle} />
             </button>
             <button
               type="button"

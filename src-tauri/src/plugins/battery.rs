@@ -65,6 +65,7 @@ const GUID_HIGH_PERFORMANCE: GUID = GUID::from_values(
 
 static SOFTWARE_BRIGHTNESS_ACTIVE: AtomicBool = AtomicBool::new(false);
 static SOFTWARE_BRIGHTNESS_PERCENT: AtomicU8 = AtomicU8::new(100);
+static READING_MODE_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -377,26 +378,32 @@ unsafe fn set_ddcci_brightness(percent: u8) -> Result<(), String> {
     }
 }
 
-fn build_software_gamma_ramp(percent: u8) -> (u8, [[u16; 256]; 3]) {
+fn build_gamma_ramp(percent: u8, reading_mode: bool) -> (u8, [[u16; 256]; 3]) {
     let clamped = percent.min(100);
     // Mappa 0..100% su una scala sicura [0.38 .. 1.0] così lo schermo resta sempre leggibile
     let scale = 0.38 + (clamped as f64 / 100.0) * 0.62;
+    // Modalità lettura calda: riduce la componente blu (~-40%) e attenua leggermente il verde
+    let (r_mul, g_mul, b_mul) = if reading_mode { (1.0, 0.83, 0.60) } else { (1.0, 1.0, 1.0) };
     let mut ramp = [[0u16; 256]; 3];
 
     for i in 0..256 {
         let base = (i as f64 / 255.0) * 65535.0 * scale;
-        let val = base.round().clamp(0.0, 65535.0) as u16;
-        ramp[0][i] = val;
-        ramp[1][i] = val;
-        ramp[2][i] = val;
+        ramp[0][i] = (base * r_mul).round().clamp(0.0, 65535.0) as u16;
+        ramp[1][i] = (base * g_mul).round().clamp(0.0, 65535.0) as u16;
+        ramp[2][i] = (base * b_mul).round().clamp(0.0, 65535.0) as u16;
     }
 
     (clamped, ramp)
 }
 
-/// Fallback universale GDI Gamma Ramp quando il monitor/driver non espone WMI né DDC/CI
-unsafe fn apply_software_gamma_brightness(percent: u8) -> Result<(), String> {
-    let (clamped, ramp) = build_software_gamma_ramp(percent);
+#[cfg(test)]
+fn build_software_gamma_ramp(percent: u8) -> (u8, [[u16; 256]; 3]) {
+    build_gamma_ramp(percent, false)
+}
+
+/// Fallback universale GDI Gamma Ramp (luminosità software + tinta calda opzionale)
+unsafe fn apply_gamma_ramp_to_monitors(percent: u8, reading_mode: bool) -> Result<u8, String> {
+    let (clamped, ramp) = build_gamma_ramp(percent, reading_mode);
 
     // Applica la rampa gamma a tutti i monitor collegati tramite CreateDCW per dispositivo
     let mut applied_any = false;
@@ -438,12 +445,18 @@ unsafe fn apply_software_gamma_brightness(percent: u8) -> Result<(), String> {
     }
 
     if applied_any {
-        SOFTWARE_BRIGHTNESS_PERCENT.store(clamped, Ordering::SeqCst);
-        SOFTWARE_BRIGHTNESS_ACTIVE.store(clamped < 100, Ordering::SeqCst);
-        Ok(())
+        Ok(clamped)
     } else {
         Err("Regolazione luminosità schermo non consentita dal driver grafico".to_string())
     }
+}
+
+unsafe fn apply_software_gamma_brightness(percent: u8) -> Result<(), String> {
+    let reading = READING_MODE_ACTIVE.load(Ordering::SeqCst);
+    let clamped = apply_gamma_ramp_to_monitors(percent, reading)?;
+    SOFTWARE_BRIGHTNESS_PERCENT.store(clamped, Ordering::SeqCst);
+    SOFTWARE_BRIGHTNESS_ACTIVE.store(clamped < 100, Ordering::SeqCst);
+    Ok(())
 }
 
 unsafe fn read_monitor_brightness_cached(
@@ -685,6 +698,25 @@ pub fn set_battery_detailed_active(active: bool) {
 }
 
 #[tauri::command]
+pub fn get_reading_mode() -> bool {
+    READING_MODE_ACTIVE.load(Ordering::SeqCst)
+}
+
+#[tauri::command]
+pub fn set_reading_mode(enabled: bool) -> Result<bool, String> {
+    let pct = if SOFTWARE_BRIGHTNESS_ACTIVE.load(Ordering::SeqCst) {
+        SOFTWARE_BRIGHTNESS_PERCENT.load(Ordering::SeqCst)
+    } else {
+        100
+    };
+    unsafe {
+        apply_gamma_ramp_to_monitors(pct, enabled)?;
+    }
+    READING_MODE_ACTIVE.store(enabled, Ordering::SeqCst);
+    Ok(enabled)
+}
+
+#[tauri::command]
 pub fn get_battery_state(state: State<'_, BatteryState>) -> Option<BatteryPayload> {
     if crate::is_widgets_paused() && !BATTERY_LIVE_IN_ULTRA.load(Ordering::SeqCst) {
         return None;
@@ -830,6 +862,16 @@ mod tests {
         assert_eq!(ramp_lo[0][0], 0);
         assert!(ramp_lo[0][255] >= 24_000 && ramp_lo[0][255] <= 26_000);
         assert!(ramp_lo[0].windows(2).all(|w| w[0] <= w[1]));
+    }
+
+    #[test]
+    fn builds_warm_reading_mode_gamma_ramp_reducing_blue_channel() {
+        let (clamped, ramp) = build_gamma_ramp(100, true);
+        assert_eq!(clamped, 100);
+        assert_eq!(ramp[0][255], 65535);
+        assert!(ramp[1][255] < ramp[0][255]);
+        assert!(ramp[2][255] < ramp[1][255]);
+        assert!(ramp[2].windows(2).all(|w| w[0] <= w[1]));
     }
 
     #[test]

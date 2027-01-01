@@ -1,5 +1,7 @@
 import React from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useI18n } from "../../../i18n";
+import { SpectrumCanvas } from "../volume/SpectrumCanvas";
 import { WeatherConditionGraphic } from "../../WeatherConditionGraphic";
 import type {
   BatteryPayload,
@@ -12,6 +14,7 @@ import type {
   SysMonPreferences,
   VolumePayload,
   VolumePreferences,
+  VolumeSpectrumPayload,
   WeatherIconStyle,
   WeatherPayload,
   WeatherPreferences,
@@ -713,6 +716,8 @@ export const VolumeModuleCard: React.FC<{
   colSpan: number;
   rowSpan: number;
   volume: VolumePayload | null;
+  spectrum?: VolumeSpectrumPayload;
+  animationsEnabled?: boolean;
   volumePrefs?: VolumePreferences;
   cardPrefs?: VolumeCardPrefs;
   editMode?: boolean;
@@ -725,6 +730,8 @@ export const VolumeModuleCard: React.FC<{
   colSpan,
   rowSpan,
   volume,
+  spectrum,
+  animationsEnabled = true,
   volumePrefs,
   cardPrefs = DEFAULT_VOLUME_CARD_PREFS,
   editMode = false,
@@ -738,6 +745,15 @@ export const VolumeModuleCard: React.FC<{
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const padCls = colSpan === 1 || rowSpan === 1 ? "p-1.5" : "p-2";
   const wheelStep = volumePrefs?.wheelStep ?? 5;
+  const wantSpectrum = Boolean(volume) && colSpan >= 2 && rowSpan === 1 && cardPrefs.showSpectrum;
+
+  React.useEffect(() => {
+    if (!wantSpectrum) return;
+    invoke("set_volume_spectrum_active", { active: true }).catch(() => {});
+    return () => {
+      invoke("set_volume_spectrum_active", { active: false }).catch(() => {});
+    };
+  }, [wantSpectrum]);
   const gear = !editMode && onOpenSettings && (
     <CardGearButton
       title={t("volumePopover.title")}
@@ -814,7 +830,7 @@ export const VolumeModuleCard: React.FC<{
     <div
       ref={rootRef}
       onWheel={handleWheel}
-      className={`group/volume relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 ${padCls}`}
+      className={`group/volume relative flex h-full min-h-0 w-full flex-col justify-between ${wantSpectrum ? "gap-1" : "gap-1.5"} ${padCls}`}
     >
       {gear}
       <div className="flex items-center justify-between gap-1.5 pr-5">
@@ -847,6 +863,17 @@ export const VolumeModuleCard: React.FC<{
           className="h-1.5 w-full accent-[var(--wdi-accent)] cursor-pointer"
         />
       </div>
+
+      {wantSpectrum && (
+        <div className="flex h-[44px] w-full items-end overflow-hidden rounded-lg bg-black/5 px-1 pt-0.5 dark:bg-white/[0.04]">
+          <SpectrumCanvas
+            bands={spectrum?.bands ?? []}
+            muted={volume.isMuted}
+            volumePercent={pct}
+            animationsEnabled={animationsEnabled}
+          />
+        </div>
+      )}
 
       {shownApps.length > 0 && (
         <div className="min-h-0 flex-1 space-y-1 overflow-y-auto border-t border-black/8 pt-1.5 dark:border-white/8">
@@ -889,7 +916,7 @@ export const VolumeModuleCard: React.FC<{
         </div>
       )}
 
-      {!showMixer && cardPrefs.showDeviceName && (
+      {!showMixer && !wantSpectrum && cardPrefs.showDeviceName && (
         <div className="truncate text-[9px] font-medium opacity-50">
           {volume.activeDeviceName || "--"}
         </div>
@@ -898,29 +925,147 @@ export const VolumeModuleCard: React.FC<{
   );
 };
 
+function renderQuickToggleIcon(
+  id: string,
+  isDarkTheme: boolean,
+  sizeCls: string
+): React.ReactNode {
+  const common = {
+    className: `${sizeCls} shrink-0`,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    viewBox: "0 0 24 24",
+  };
+  switch (id) {
+    case "wifi":
+      return (
+        <svg {...common}>
+          <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+          <circle cx="12" cy="20" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "bluetooth":
+      return (
+        <svg {...common}>
+          <path d="m7 7 10 10-5 5V2l5 5L7 17" />
+        </svg>
+      );
+    case "airplane":
+      return (
+        <svg {...common}>
+          <path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2 3 8l6 3-3 3H4l-1 1 3 2 2 3 1-1v-2l3-3 3 6z" />
+        </svg>
+      );
+    case "display_off":
+      return (
+        <svg {...common}>
+          <rect x="2" y="4" width="20" height="13" rx="2" />
+          <path d="M8 21h8M12 17v4" />
+        </svg>
+      );
+    case "lock":
+      return (
+        <svg {...common}>
+          <rect x="5" y="11" width="14" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+      );
+    case "recycle":
+      return (
+        <svg {...common}>
+          <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+        </svg>
+      );
+    case "sleep":
+      return (
+        <svg {...common}>
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      );
+    case "restart":
+      return (
+        <svg {...common}>
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      );
+    case "settings_sound":
+      return (
+        <svg {...common}>
+          <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+        </svg>
+      );
+    case "settings_focus":
+      return (
+        <svg {...common}>
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          <path d="M6.3 6.3A6 6 0 0 1 18 8c0 7 3 9 3 9H3s3-2 3-9" />
+          <line x1="2" x2="22" y1="2" y2="22" />
+        </svg>
+      );
+    case "reading_mode":
+      return (
+        <svg {...common}>
+          <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v17H4.5A2.5 2.5 0 0 0 2 22Z" />
+          <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v17h6.5a2.5 2.5 0 0 1 2.5 2Z" />
+        </svg>
+      );
+    case "theme_toggle":
+      return isDarkTheme ? (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+      ) : (
+        <svg {...common}>
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      );
+    case "terminal":
+    default:
+      return (
+        <svg {...common}>
+          <path d="m4 17 6-6-6-6M12 19h8" />
+        </svg>
+      );
+  }
+}
+
 export const QuickTogglesModuleCard: React.FC<{
   colSpan: number;
   rowSpan: number;
   quickActions: QuickActionsPayload | null;
   quickActionsPrefs?: QuickActionsPreferences;
   cardPrefs?: QuickTogglesCardPrefs;
+  effectiveTheme?: "light" | "dark";
+  readingMode?: boolean;
   editMode?: boolean;
   onToggleWifi: () => void;
   onToggleBluetooth: () => void;
   onToggleAirplaneMode: () => void;
+  onToggleReadingMode?: () => void;
+  onToggleTheme?: () => void;
   onEmptyRecycleBin?: () => void;
   onRunSystemAction: (action: string) => void;
   onOpenSettings?: (anchorRect: DOMRect | null) => void;
 }> = ({
   colSpan,
-  rowSpan,
   quickActions,
   quickActionsPrefs,
   cardPrefs = DEFAULT_QUICKTOGGLES_CARD_PREFS,
+  effectiveTheme = "dark",
+  readingMode = false,
   editMode = false,
   onToggleWifi,
   onToggleBluetooth,
   onToggleAirplaneMode,
+  onToggleReadingMode,
+  onToggleTheme,
   onEmptyRecycleBin,
   onRunSystemAction,
   onOpenSettings,
@@ -928,8 +1073,7 @@ export const QuickTogglesModuleCard: React.FC<{
   const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [confirmBin, setConfirmBin] = React.useState<boolean>(false);
-  const padCls = colSpan === 1 || rowSpan === 1 ? "p-1.5" : "p-2";
-  const compact = cardPrefs.compactLabels;
+  const isDarkTheme = effectiveTheme === "dark";
 
   const gear = !editMode && onOpenSettings && (
     <CardGearButton
@@ -942,18 +1086,20 @@ export const QuickTogglesModuleCard: React.FC<{
   const enabledIds: readonly QuickActionTileId[] =
     quickActionsPrefs?.enabledActions ?? ["wifi", "bluetooth", "airplane"];
 
-  const buildTile = (id: QuickActionTileId): {
+  type SwitchSpec = {
     id: string;
     label: string;
     active: boolean;
     disabled: boolean;
     onClick: () => void;
-  } => {
+  };
+
+  const buildTile = (id: QuickActionTileId): SwitchSpec => {
     switch (id) {
       case "wifi":
         return {
           id,
-          label: compact ? "WF" : "Wi-Fi",
+          label: t("quickTogglesPopover.tileWifi"),
           active: Boolean(quickActions?.wifiEnabled),
           disabled: quickActions?.wifiAvailable === false,
           onClick: onToggleWifi,
@@ -961,7 +1107,7 @@ export const QuickTogglesModuleCard: React.FC<{
       case "bluetooth":
         return {
           id,
-          label: compact ? "BT" : "BT",
+          label: t("quickTogglesPopover.tileBt"),
           active: Boolean(quickActions?.bluetoothEnabled),
           disabled: quickActions?.bluetoothAvailable === false,
           onClick: onToggleBluetooth,
@@ -969,7 +1115,7 @@ export const QuickTogglesModuleCard: React.FC<{
       case "airplane":
         return {
           id,
-          label: compact ? "✈" : t("modGrid.airplaneShort"),
+          label: t("modGrid.airplaneShort"),
           active: Boolean(quickActions?.airplaneModeActive),
           disabled: false,
           onClick: onToggleAirplaneMode,
@@ -977,7 +1123,7 @@ export const QuickTogglesModuleCard: React.FC<{
       case "display_off":
         return {
           id,
-          label: compact ? "☾" : t("quickTogglesPopover.tileDisplayOff"),
+          label: t("quickTogglesPopover.tileDisplayOff"),
           active: false,
           disabled: false,
           onClick: () => onRunSystemAction("display_off"),
@@ -985,7 +1131,7 @@ export const QuickTogglesModuleCard: React.FC<{
       case "lock":
         return {
           id,
-          label: compact ? "🔒" : t("quickTogglesPopover.tileLock"),
+          label: t("quickTogglesPopover.tileLock"),
           active: false,
           disabled: false,
           onClick: () => onRunSystemAction("lock"),
@@ -995,9 +1141,7 @@ export const QuickTogglesModuleCard: React.FC<{
           id,
           label: confirmBin
             ? t("quickactions.confirmBtn")
-            : compact
-            ? `🗑${quickActions?.recycleBinItems ?? 0}`
-            : `${t("quickTogglesPopover.tileRecycle")}`,
+            : `${t("quickTogglesPopover.tileRecycle")} (${quickActions?.recycleBinItems ?? 0})`,
           active: confirmBin,
           disabled: !onEmptyRecycleBin || (quickActions?.recycleBinItems ?? 0) === 0,
           onClick: () => {
@@ -1012,7 +1156,7 @@ export const QuickTogglesModuleCard: React.FC<{
       case "sleep":
         return {
           id,
-          label: compact ? "Zzz" : t("quickTogglesPopover.tileSleep"),
+          label: t("quickTogglesPopover.tileSleep"),
           active: false,
           disabled: false,
           onClick: () => onRunSystemAction("sleep"),
@@ -1020,7 +1164,7 @@ export const QuickTogglesModuleCard: React.FC<{
       case "restart":
         return {
           id,
-          label: compact ? "↻" : t("quickTogglesPopover.tileRestart"),
+          label: t("quickTogglesPopover.tileRestart"),
           active: false,
           disabled: false,
           onClick: () => onRunSystemAction("restart"),
@@ -1028,7 +1172,7 @@ export const QuickTogglesModuleCard: React.FC<{
       case "settings_sound":
         return {
           id,
-          label: compact ? "♪" : t("quickTogglesPopover.tileSound"),
+          label: t("quickTogglesPopover.tileSound"),
           active: false,
           disabled: false,
           onClick: () => onRunSystemAction("settings_sound"),
@@ -1036,7 +1180,7 @@ export const QuickTogglesModuleCard: React.FC<{
       case "settings_focus":
         return {
           id,
-          label: compact ? "DND" : t("quickTogglesPopover.tileFocus"),
+          label: t("quickTogglesPopover.tileFocus"),
           active: false,
           disabled: false,
           onClick: () => onRunSystemAction("settings_focus"),
@@ -1044,7 +1188,7 @@ export const QuickTogglesModuleCard: React.FC<{
       case "terminal":
         return {
           id,
-          label: compact ? ">_" : t("modGrid.terminalShort"),
+          label: t("modGrid.terminalShort"),
           active: false,
           disabled: false,
           onClick: () => onRunSystemAction("terminal"),
@@ -1052,47 +1196,83 @@ export const QuickTogglesModuleCard: React.FC<{
     }
   };
 
-  const maxTiles = colSpan === 1 ? 4 : 6;
-  const tiles = [
-    ...enabledIds.map(buildTile),
-    ...(cardPrefs.showTerminalShortcut && !enabledIds.includes("terminal")
-      ? [
-          {
-            id: "terminal",
-            label: compact ? ">_" : t("modGrid.terminalShort"),
-            active: false,
-            disabled: false,
-            onClick: () => onRunSystemAction("terminal"),
-          },
-        ]
-      : []),
-  ].slice(0, maxTiles);
+  const extraTiles: SwitchSpec[] = [];
+  if (cardPrefs.showReadingModeToggle) {
+    extraTiles.push({
+      id: "reading_mode",
+      label: t("quickTogglesPopover.tileReadingMode"),
+      active: readingMode,
+      disabled: !onToggleReadingMode,
+      onClick: () => onToggleReadingMode?.(),
+    });
+  }
+  if (cardPrefs.showThemeToggle) {
+    extraTiles.push({
+      id: "theme_toggle",
+      label: isDarkTheme
+        ? t("quickTogglesPopover.themeToLight")
+        : t("quickTogglesPopover.themeToDark"),
+      active: !isDarkTheme,
+      disabled: !onToggleTheme,
+      onClick: () => onToggleTheme?.(),
+    });
+  }
+  if (cardPrefs.showTerminalShortcut && !enabledIds.includes("terminal")) {
+    extraTiles.push({
+      id: "terminal",
+      label: t("modGrid.terminalShort"),
+      active: false,
+      disabled: false,
+      onClick: () => onRunSystemAction("terminal"),
+    });
+  }
 
-  const cols = colSpan === 1 ? 2 : 3;
+  const maxSwitches = colSpan === 1 ? 4 : 6;
+  const baseLimit = Math.max(0, maxSwitches - extraTiles.length);
+  const switches = [
+    ...enabledIds.slice(0, baseLimit).map(buildTile),
+    ...extraTiles,
+  ].slice(0, maxSwitches);
+
+  const isCompact = colSpan === 1;
+  const trackWCls = isCompact ? "w-[18px]" : "w-[26px]";
+  const knobCls = isCompact ? "h-[14px] w-[14px]" : "h-[20px] w-[20px]";
+  const knobOffY = isCompact ? "bottom-[2px]" : "bottom-[3px]";
+  const knobOnY = isCompact ? "top-[2px]" : "top-[3px]";
+  const iconCls = isCompact ? "h-2.5 w-2.5" : "h-3 w-3";
+  const gapCls = isCompact ? "gap-1" : "gap-1.5";
 
   return (
     <div
       ref={rootRef}
-      className={`group/qtoggles relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 ${padCls}`}
+      className="group/qtoggles relative flex h-full min-h-0 w-full items-center justify-center p-1.5"
     >
       {gear}
-      <div
-        style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }}
-        className="grid h-full flex-1 gap-1"
-      >
-        {tiles.map((tile) => (
+      <div className={`flex h-full w-full items-center justify-center ${gapCls}`}>
+        {switches.map((sw) => (
           <button
-            key={tile.id}
+            key={sw.id}
             type="button"
-            disabled={tile.disabled}
-            onClick={tile.onClick}
-            className={`flex flex-col items-center justify-center rounded-lg px-0.5 py-0.5 text-[8.5px] font-bold transition disabled:opacity-40 cursor-pointer ${
-              tile.active
-                ? "wdi-accent-solid shadow-xs"
-                : "bg-black/6 text-zinc-700 hover:bg-black/12 dark:bg-white/8 dark:text-zinc-200 dark:hover:bg-white/14"
+            disabled={sw.disabled}
+            aria-pressed={sw.active}
+            title={sw.label}
+            aria-label={sw.label}
+            onClick={sw.onClick}
+            className={`relative flex h-full ${trackWCls} shrink-0 items-center justify-center rounded-full transition-colors duration-200 disabled:opacity-40 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--wdi-accent)] ${
+              sw.active
+                ? "bg-zinc-900 shadow-sm dark:bg-[#f1f5f9]"
+                : "bg-black/10 hover:bg-black/16 dark:bg-[#2b2e33] dark:hover:bg-[#34383e]"
             }`}
           >
-            <span className="max-w-full truncate">{tile.label}</span>
+            <span
+              className={`absolute left-1/2 flex ${knobCls} -translate-x-1/2 items-center justify-center rounded-full transition-all duration-200 ${
+                sw.active
+                  ? `${knobOnY} bg-white text-zinc-950 dark:bg-zinc-950 dark:text-white`
+                  : `${knobOffY} bg-zinc-700/85 text-white dark:bg-white/22 dark:text-white`
+              }`}
+            >
+              {renderQuickToggleIcon(sw.id, isDarkTheme, iconCls)}
+            </span>
           </button>
         ))}
       </div>

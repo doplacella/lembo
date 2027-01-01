@@ -171,11 +171,11 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     minColSpan: 1,
     maxColSpan: 2,
     minRowSpan: 1,
-    maxRowSpan: 3,
+    maxRowSpan: 2,
     defaultColSpan: 2,
     defaultRowSpan: 2,
     singleton: true,
-    allowedSpans: ["1x1", "2x1", "2x2", "2x3"],
+    allowedSpans: ["1x1", "2x1", "2x2"],
   },
   {
     id: "clock",

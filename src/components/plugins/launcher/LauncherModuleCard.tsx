@@ -25,8 +25,14 @@ function modIndex(idx: number, len: number): number {
   return ((idx % len) + len) % len;
 }
 
-const WHEEL_ICON_PX = 44;
-const WHEEL_PITCH_PX = 50;
+const FALLBACK_BG = [
+  "linear-gradient(145deg, #f8fafc 0%, #e2e8f0 100%)",
+  "linear-gradient(145deg, #fde047 0%, #f59e0b 100%)",
+  "linear-gradient(145deg, #fb7185 0%, #e11d48 100%)",
+  "linear-gradient(145deg, #38bdf8 0%, #2563eb 100%)",
+  "linear-gradient(145deg, #4ade80 0%, #16a34a 100%)",
+  "linear-gradient(145deg, #3f3f46 0%, #18181b 100%)",
+] as const;
 
 export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
   colSpan,
@@ -40,8 +46,6 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [suggested, setSuggested] = useState<CustomLauncherItem[]>([]);
   const [activeIdx, setActiveIdx] = useState<number>(0);
-  const [windowStart, setWindowStart] = useState<number>(0);
-  const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
   const [dragOffsetPx, setDragOffsetPx] = useState<number>(0);
   const draggingRef = useRef<{
     startX: number;
@@ -129,232 +133,182 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
     );
   }
 
-  // 1x1 (96x96 px): 1 icona completa (44 px) + 2 parziali ai lati (pitch 50 px), piatto orizzontale
-  if (colSpan === 1) {
-    const activeItem = effectiveItems[safeIdx];
-    const renderWheelTile = (rel: -1 | 0 | 1) => {
-      const idx = modIndex(safeIdx + rel, effectiveItems.length);
-      const item = effectiveItems[idx];
-      const iconUrl = iconsMap[item.path];
-      const tx = rel * WHEEL_PITCH_PX + dragOffsetPx;
-      const isCenter = rel === 0;
-      return (
-        <button
-          key={`${item.id}-${rel}`}
-          type="button"
-          draggable={false}
-          tabIndex={isCenter ? 0 : -1}
-          title={item.label}
-          aria-label={item.label}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (draggingRef.current?.moved) return;
-            if (isCenter) {
-              triggerLaunch(item.path);
-            } else {
-              stepCarousel(rel);
-            }
-          }}
-          style={{
-            width: WHEEL_ICON_PX,
-            height: WHEEL_ICON_PX,
-            transform: `translate(${tx}px, -50%)`,
-            opacity: isCenter ? 1 : 0.48,
-            zIndex: isCenter ? 20 : 10,
-          }}
-          className="absolute left-1/2 top-1/2 -ml-[22px] flex items-center justify-center rounded-xl border border-black/12 bg-white/95 shadow-sm transition-[opacity,box-shadow] duration-150 dark:border-white/14 dark:bg-zinc-900 cursor-pointer"
-        >
-          {iconUrl ? (
-            <img
-              src={iconUrl}
-              alt=""
-              draggable={false}
-              className="h-7 w-7 shrink-0 object-contain"
-            />
-          ) : (
-            <span className="text-[11px] font-extrabold uppercase opacity-80">
-              {item.label.slice(0, 2)}
-            </span>
-          )}
-        </button>
-      );
-    };
+  // Mazzo orizzontale piatto sovrapposto con ombre direzionali e sfumatura laterale:
+  // 1x1 -> 3 icone visibili, 2x1 -> 5 icone visibili, 3x1 -> 7 icone visibili.
+  const visibleCount = colSpan >= 3 ? 7 : colSpan === 2 ? 5 : 3;
+  const half = Math.floor(visibleCount / 2);
+  const iconPx = colSpan >= 3 ? 50 : colSpan === 2 ? 48 : 46;
+  const imgPx = colSpan >= 3 ? 30 : 28;
+  const pitchPx = colSpan >= 3 ? 38 : colSpan === 2 ? 35 : 28;
+  const radiusPx = colSpan >= 3 ? 13 : 12;
 
-    const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0 || editMode) return;
-      draggingRef.current = { startX: e.clientX, startIdx: safeIdx, moved: false };
-      lastSnapRef.current = safeIdx;
-
-      const onMove = (ev: PointerEvent) => {
-        const drag = draggingRef.current;
-        if (!drag) return;
-        const dx = ev.clientX - drag.startX;
-        if (Math.abs(dx) > 4) drag.moved = true;
-        const steps = Math.round(-dx / WHEEL_PITCH_PX);
-        const remainder = dx + steps * WHEEL_PITCH_PX;
-        setDragOffsetPx(Math.max(-28, Math.min(28, remainder)));
-        const nextIdx = modIndex(drag.startIdx + steps, effectiveItems.length);
-        if (nextIdx !== lastSnapRef.current) {
-          lastSnapRef.current = nextIdx;
-          setActiveIdx(nextIdx);
-          if (cardPrefs.enableScrollTick) playMagneticSnapTick();
-        }
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-        setDragOffsetPx(0);
-        window.setTimeout(() => {
-          draggingRef.current = null;
-        }, 0);
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
-    };
-
-    const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-      if (effectiveItems.length <= 1) return;
-      const primary = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      wheelAccumRef.current += primary;
-      if (Math.abs(wheelAccumRef.current) >= 24) {
-        stepCarousel(wheelAccumRef.current > 0 ? 1 : -1);
-        wheelAccumRef.current = 0;
-      }
-    };
-
-    return (
-      <div
-        ref={rootRef}
-        role="region"
-        aria-label={t("modGrid.launcherTitle")}
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight") stepCarousel(1);
-          else if (e.key === "ArrowLeft") stepCarousel(-1);
-          else if (e.key === "Enter" || e.key === " ") triggerLaunch(activeItem.path);
-        }}
-        onWheel={handleWheel}
-        onPointerDown={handlePointerDown}
-        title={t("launcher.dragHint")}
-        className="group/launcher relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-2xl py-2 select-none touch-none"
-      >
-        {gearBtn}
-        <div className="relative h-[56px] w-full overflow-hidden">
-          {effectiveItems.length > 1 && renderWheelTile(-1)}
-          {renderWheelTile(0)}
-          {effectiveItems.length > 1 && renderWheelTile(1)}
-        </div>
-        {cardPrefs.showActiveLabel && (
-          <span className="mt-0.5 max-w-full truncate px-1.5 text-[8px] font-bold leading-none opacity-75">
-            {activeItem.label}
-          </span>
-        )}
-      </div>
-    );
+  const relSlots: number[] = [];
+  if (effectiveItems.length === 1) {
+    relSlots.push(0);
+  } else {
+    for (let r = -half; r <= half; r++) {
+      relSlots.push(r);
+    }
   }
 
-  // 2x1: 5 icone (25 px, gap 4 px => 141 px <= 142 px) + frecce ‹ / ›
-  // 3x1: 7 icone (30 px, gap 4 px => 234 px <= 244 px) + frecce ‹ / ›
-  const visibleCount = colSpan >= 3 ? 7 : 5;
-  const tilePx = colSpan >= 3 ? 30 : 25;
-  const imgPx = colSpan >= 3 ? 20 : 16;
-  const canScroll = effectiveItems.length > visibleCount;
-  const maxStart = Math.max(0, effectiveItems.length - visibleCount);
-  const clampedStart = Math.min(windowStart, maxStart);
-  const visibleItems = effectiveItems.slice(clampedStart, clampedStart + visibleCount);
-  const activeFooter = hoveredLabel ?? visibleItems[0]?.label ?? "";
+  const activeItem = effectiveItems[safeIdx];
 
-  const shiftRow = (delta: -1 | 1) => {
-    if (!canScroll) return;
-    setWindowStart((prev) => {
-      const next = Math.max(0, Math.min(maxStart, prev + delta));
-      if (next !== prev && cardPrefs.enableScrollTick) playMagneticSnapTick();
-      return next;
-    });
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || editMode || effectiveItems.length <= 1) return;
+    draggingRef.current = { startX: e.clientX, startIdx: safeIdx, moved: false };
+    lastSnapRef.current = safeIdx;
+
+    const onMove = (ev: PointerEvent) => {
+      const drag = draggingRef.current;
+      if (!drag) return;
+      if (ev.buttons === 0) {
+        onUp();
+        return;
+      }
+      const dx = ev.clientX - drag.startX;
+      if (Math.abs(dx) > 4) drag.moved = true;
+      const steps = Math.round(-dx / pitchPx);
+      const remainder = dx + steps * pitchPx;
+      setDragOffsetPx(Math.max(-pitchPx * 0.75, Math.min(pitchPx * 0.75, remainder)));
+      const nextIdx = modIndex(drag.startIdx + steps, effectiveItems.length);
+      if (nextIdx !== lastSnapRef.current) {
+        lastSnapRef.current = nextIdx;
+        setActiveIdx(nextIdx);
+        if (cardPrefs.enableScrollTick) playMagneticSnapTick();
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      setDragOffsetPx(0);
+      window.setTimeout(() => {
+        draggingRef.current = null;
+      }, 0);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (effectiveItems.length <= 1) return;
+    const primary = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    wheelAccumRef.current += primary;
+    if (Math.abs(wheelAccumRef.current) >= 24) {
+      stepCarousel(wheelAccumRef.current > 0 ? 1 : -1);
+      wheelAccumRef.current = 0;
+    }
+  };
+
+  const maskGradient =
+    colSpan === 1
+      ? "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.52) 15%, #000 32%, #000 68%, rgba(0,0,0,0.52) 85%, transparent 100%)"
+      : "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.42) 8%, rgba(0,0,0,0.88) 20%, #000 30%, #000 70%, rgba(0,0,0,0.88) 80%, rgba(0,0,0,0.42) 92%, transparent 100%)";
 
   return (
     <div
       ref={rootRef}
       role="region"
       aria-label={t("modGrid.launcherTitle")}
-      onWheel={(e) => {
-        if (!canScroll) return;
-        const primary = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-        if (Math.abs(primary) >= 20) {
-          shiftRow(primary > 0 ? 1 : -1);
-        }
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight") stepCarousel(1);
+        else if (e.key === "ArrowLeft") stepCarousel(-1);
+        else if (e.key === "Enter" || e.key === " ") triggerLaunch(activeItem.path);
       }}
-      className="group/launcher relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl px-1.5 py-2"
+      onWheel={handleWheel}
+      onPointerDown={handlePointerDown}
+      title={t("launcher.dragHint")}
+      className="group/launcher relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-2xl px-1 py-1.5 select-none touch-none"
     >
       {gearBtn}
-      <div className="flex flex-1 items-center justify-between gap-0.5">
-        <button
-          type="button"
-          disabled={!canScroll || clampedStart === 0}
-          onClick={() => shiftRow(-1)}
-          aria-label={t("dashboard.prevAria")}
-          className="flex h-[42px] w-[20px] shrink-0 items-center justify-center rounded-lg bg-black/6 text-[13px] font-bold transition hover:bg-black/14 disabled:opacity-25 dark:bg-white/8 dark:hover:bg-white/16 cursor-pointer"
-        >
-          ‹
-        </button>
 
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
-          {visibleItems.map((item) => {
-            const iconUrl = iconsMap[item.path];
-            return (
-              <button
-                key={item.id}
-                type="button"
-                title={item.label}
-                aria-label={item.label}
-                onMouseEnter={() => setHoveredLabel(item.label)}
-                onMouseLeave={() => setHoveredLabel(null)}
-                onFocus={() => setHoveredLabel(item.label)}
-                onBlur={() => setHoveredLabel(null)}
-                onClick={(e) => {
-                  e.stopPropagation();
+      {/* Track mazzo orizzontale piatto con ombre e sfumatura laterale */}
+      <div
+        style={{
+          maskImage: maskGradient,
+          WebkitMaskImage: maskGradient,
+        }}
+        className="relative flex w-full flex-1 items-center justify-center overflow-hidden"
+      >
+        {relSlots.map((rel) => {
+          const idx = modIndex(safeIdx + rel, effectiveItems.length);
+          const item = effectiveItems[idx];
+          const iconUrl = iconsMap[item.path];
+          const dist = Math.abs(rel);
+          const ratio = half > 0 ? dist / half : 0;
+          const isCenter = rel === 0;
+          const tx = rel * pitchPx + dragOffsetPx;
+          // Progressivo oscuramento e sfumatura ai lati, zero curvatura verticale
+          const brightness = isCenter ? 1 : Math.max(0.38, 0.9 - ratio * 0.48);
+          const opacity = isCenter ? 1 : Math.max(0.4, 0.96 - ratio * 0.46);
+          const zIndex = 40 - dist * 8;
+          const shadow = isCenter
+            ? "0 8px 18px rgba(0,0,0,0.52), 0 2px 6px rgba(0,0,0,0.34)"
+            : rel < 0
+            ? "-5px 5px 14px rgba(0,0,0,0.52), 3px 0 10px rgba(0,0,0,0.34)"
+            : "5px 5px 14px rgba(0,0,0,0.52), -3px 0 10px rgba(0,0,0,0.34)";
+
+          return (
+            <button
+              key={`${rel}-${item.id}`}
+              type="button"
+              draggable={false}
+              tabIndex={isCenter ? 0 : -1}
+              title={item.label}
+              aria-label={item.label}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (draggingRef.current?.moved) return;
+                if (isCenter) {
                   triggerLaunch(item.path);
-                }}
-                style={{ width: tilePx, height: tilePx }}
-                className="flex shrink-0 items-center justify-center rounded-lg border border-black/10 bg-white/95 shadow-xs transition-transform duration-150 hover:scale-108 dark:border-white/14 dark:bg-zinc-900 cursor-pointer"
-              >
-                {iconUrl ? (
-                  <img
-                    src={iconUrl}
-                    alt=""
-                    draggable={false}
-                    style={{ width: imgPx, height: imgPx }}
-                    className="shrink-0 object-contain"
-                  />
-                ) : (
-                  <span className="text-[8.5px] font-bold uppercase opacity-75">
-                    {item.label.slice(0, 2)}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          disabled={!canScroll || clampedStart >= maxStart}
-          onClick={() => shiftRow(1)}
-          aria-label={t("dashboard.nextAria")}
-          className="flex h-[42px] w-[20px] shrink-0 items-center justify-center rounded-lg bg-black/6 text-[13px] font-bold transition hover:bg-black/14 disabled:opacity-25 dark:bg-white/8 dark:hover:bg-white/16 cursor-pointer"
-        >
-          ›
-        </button>
+                } else {
+                  stepCarousel(rel);
+                }
+              }}
+              style={{
+                width: iconPx,
+                height: iconPx,
+                marginLeft: -iconPx / 2,
+                marginTop: -iconPx / 2,
+                borderRadius: radiusPx,
+                transform: `translate3d(${tx}px, 0, 0)`,
+                opacity,
+                filter: `brightness(${brightness.toFixed(2)})`,
+                zIndex,
+                boxShadow: shadow,
+                background: iconUrl ? undefined : FALLBACK_BG[idx % FALLBACK_BG.length],
+              }}
+              className={`absolute left-1/2 top-1/2 flex items-center justify-center border transition-[opacity,filter,box-shadow] duration-150 cursor-pointer ${
+                iconUrl
+                  ? "border-black/10 bg-white/95 dark:border-white/15 dark:bg-zinc-900"
+                  : "border-white/18 text-white"
+              }`}
+            >
+              {iconUrl ? (
+                <img
+                  src={iconUrl}
+                  alt=""
+                  draggable={false}
+                  style={{ width: imgPx, height: imgPx }}
+                  className="shrink-0 object-contain drop-shadow-sm"
+                />
+              ) : (
+                <span className="text-[11px] font-extrabold uppercase drop-shadow-sm">
+                  {item.label.slice(0, 2)}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {cardPrefs.showActiveLabel && (
-        <div className="flex items-center justify-center gap-1 pt-0.5 text-[8px] font-semibold leading-none opacity-70">
-          <span className="truncate">{activeFooter}</span>
+        <div className="flex w-full items-center justify-center gap-1 pt-0.5 text-[8px] font-bold leading-none opacity-75">
+          <span className="truncate px-1">{activeItem.label}</span>
           {!hasCustom && (
-            <span className="shrink-0 rounded bg-black/8 px-1 py-px text-[6.5px] font-bold uppercase dark:bg-white/10">
+            <span className="shrink-0 rounded bg-black/8 px-1 py-px text-[6px] font-bold uppercase dark:bg-white/10">
               {t("launcher.suggestedBadge")}
             </span>
           )}

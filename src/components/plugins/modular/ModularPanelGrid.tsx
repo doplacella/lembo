@@ -62,6 +62,7 @@ import type {
   SysMonPreferences,
   VolumePayload,
   VolumePreferences,
+  VolumeSpectrumPayload,
   WeatherIconStyle,
   WeatherPayload,
   WeatherPreferences,
@@ -246,9 +247,15 @@ export interface ModularWidgetsBundle {
   btDevices?: BluetoothBatteryDevice[];
   sysmon?: SysMonPayload | null;
   volume?: VolumePayload | null;
+  volumeSpectrum?: VolumeSpectrumPayload;
+  animationsEnabled?: boolean;
   onSetVolumePercent?: (pct: number) => void;
   onToggleMute?: () => void;
   quickActions?: QuickActionsPayload | null;
+  effectiveTheme?: "light" | "dark";
+  readingMode?: boolean;
+  onToggleReadingMode?: () => void;
+  onToggleTheme?: () => void;
   onToggleWifi?: () => void;
   onToggleBluetooth?: () => void;
   onToggleAirplaneMode?: () => void;
@@ -1498,6 +1505,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             colSpan={mod.colSpan}
             rowSpan={mod.rowSpan}
             volume={widgets.volume ?? null}
+            spectrum={widgets.volumeSpectrum}
+            animationsEnabled={widgets.animationsEnabled ?? true}
             volumePrefs={widgets.volumePrefs}
             cardPrefs={volumeCardPrefs}
             editMode={editMode}
@@ -1518,10 +1527,14 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             quickActions={widgets.quickActions ?? null}
             quickActionsPrefs={widgets.quickActionsPrefs}
             cardPrefs={quickTogglesCardPrefs}
+            effectiveTheme={widgets.effectiveTheme}
+            readingMode={widgets.readingMode}
             editMode={editMode}
             onToggleWifi={() => widgets.onToggleWifi?.()}
             onToggleBluetooth={() => widgets.onToggleBluetooth?.()}
             onToggleAirplaneMode={() => widgets.onToggleAirplaneMode?.()}
+            onToggleReadingMode={widgets.onToggleReadingMode}
+            onToggleTheme={widgets.onToggleTheme}
             onEmptyRecycleBin={widgets.onEmptyRecycleBin}
             onRunSystemAction={(act) => widgets.onRunSystemAction?.(act)}
             onOpenSettings={(anchorRect) =>
