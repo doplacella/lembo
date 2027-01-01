@@ -121,7 +121,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
     <div
       ref={rootRef}
       onClick={(e) => e.stopPropagation()}
-      className={`group/notes relative flex h-full min-h-0 min-w-0 flex-col ${compact ? "p-2" : "p-2.5"}`}
+      className={`group/notes relative flex h-full min-h-0 min-w-0 flex-col ${compact ? "p-1.5" : "p-2"}`}
     >
       {!editMode && onOpenSettings && (
         <CardGearButton
@@ -202,7 +202,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={isTodo ? t("notes.newTodoPlaceholder") : t("notes.newNotePlaceholder")}
-          className={`w-full min-w-0 rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 outline-none placeholder:opacity-80 dark:bg-white/8 ${compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-[11px]"}`}
+          className={`w-full min-w-0 rounded-lg border border-transparent wdi-accent-border-focus bg-black/5 outline-none placeholder:opacity-80 dark:bg-white/8 ${compact ? "px-1 py-0.5 text-[9.5px]" : "px-1.5 py-0.5 text-[10.5px]"}`}
         />
         <button
           type="submit"
@@ -251,7 +251,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
             return (
               <div
                 key={item.id}
-                className={`group flex items-start justify-between gap-1.5 rounded-xl px-2 py-1.5 transition ${
+                className={`group flex items-start justify-between gap-1 rounded-xl px-1.5 py-1 transition ${
                   item.pinned
                     ? "wdi-accent-soft"
                     : "bg-black/3 hover:bg-black/6 dark:bg-white/4 dark:hover:bg-white/8"

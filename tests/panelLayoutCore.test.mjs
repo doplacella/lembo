@@ -44,17 +44,17 @@ const {
 test("validates free-grid bounds, overlap detection, and module span rules beyond 2x2", () => {
   assert.equal(PANEL_LAYOUTS_STORAGE_KEY, "wdi_panel_layouts_v1");
   assert.equal(PANEL_LAYOUT_VERSION, 2);
-  assert.equal(CELL_WIDTH_PX, 120);
-  assert.equal(CELL_HEIGHT_PX, 120);
+  assert.equal(CELL_WIDTH_PX, 96);
+  assert.equal(CELL_HEIGHT_PX, 96);
   assert.equal(CELL_WIDTH_PX, CELL_HEIGHT_PX);
   assert.equal(DEFAULT_MODULE_GAP_PX, 6);
-  assert.equal(MAX_GRID_COLS, 7);
+  assert.equal(MAX_GRID_COLS, 8);
   assert.equal(MAX_GRID_ROWS, 4);
 
   assert.equal(rectsOverlap({ col: 0, row: 0, colSpan: 2, rowSpan: 2 }, { col: 1, row: 1, colSpan: 2, rowSpan: 1 }), true);
   assert.equal(rectsOverlap({ col: 0, row: 0, colSpan: 2, rowSpan: 2 }, { col: 2, row: 0, colSpan: 2, rowSpan: 2 }), false);
   assert.equal(isSpanSupportedForModule("clock", 3, 1), true);
-  assert.equal(isSpanSupportedForModule("clock", 7, 3), true);
+  assert.equal(isSpanSupportedForModule("clock", 8, 3), true);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "clock").singleton, true);
   assert.equal(isSpanSupportedForModule("pomodoro", 1, 1), true);
   assert.equal(isSpanSupportedForModule("pomodoro", 2, 2), true);
@@ -75,32 +75,32 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.equal(clampGapPx(Number.NaN), 6);
 });
 
-test("computes dynamic vs fixed geometry for square 120x120 grids up to 7x4", () => {
+test("computes dynamic vs fixed geometry for square 96x96 grids up to 8x4", () => {
   const focus = createDefaultPanelLayoutsState().panels[0];
   const gFocus = computePanelGeometry(focus, { gapPx: 6, widthMode: "dynamic", emptyPolicy: "collapse" });
-  assert.equal(gFocus.widthPx, 526);
-  assert.equal(gFocus.heightPx, 246);
+  assert.equal(gFocus.widthPx, 430);
+  assert.equal(gFocus.heightPx, 198);
   assert.equal(gFocus.visibleCols, 4);
   assert.equal(gFocus.visibleRows, 2);
 
-  // Removing Notes collapses dynamic width to 2 cols (274 px), keep mode holds 4 cols (526 px)
+  // Removing Notes collapses dynamic width to 2 cols (226 px), keep mode holds 4 cols (430 px)
   const onlyPom = { ...focus, items: [focus.items[1]] };
-  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "collapse" }).widthPx, 274);
-  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "keep" }).widthPx, 526);
-  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "collapse", editMode: true }).widthPx, 526);
+  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "collapse" }).widthPx, 226);
+  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "keep" }).widthPx, 430);
+  assert.equal(computePanelGeometry(onlyPom, { widthMode: "dynamic", emptyPolicy: "collapse", editMode: true }).widthPx, 430);
 
-  // 7x4 full panel fits within 920px max inner width & 560px canvas height
+  // 8x4 full panel fits within 920px max inner width & 560px canvas height
   const big = {
     id: "big",
     title: "Big",
     icon: "grid",
-    cols: 7,
+    cols: 8,
     rows: 4,
-    items: [{ id: "notes", col: 0, row: 0, colSpan: 7, rowSpan: 4 }],
+    items: [{ id: "notes", col: 0, row: 0, colSpan: 8, rowSpan: 4 }],
   };
   const gBig = computePanelGeometry(big, { gapPx: 6, maxInnerWidth: 920 });
-  assert.equal(gBig.widthPx, 904);
-  assert.equal(gBig.heightPx, 498);
+  assert.equal(gBig.widthPx, 838);
+  assert.equal(gBig.heightPx, 402);
   assert.equal(gBig.clampedToMax, false);
 
   const gEmpty = computePanelGeometry({ id: "e", title: "E", icon: "grid", cols: 2, rows: 2, items: [] });
@@ -180,7 +180,7 @@ test("resizes grid cols/rows safely without clipping placed items", () => {
   assert.equal(grown.state.panels[0].cols, 5);
   assert.equal(grown.state.panels[0].rows, 3);
   const clamped = resizePanelGrid(grown.state, "focus", 99, 99);
-  assert.equal(clamped.state.panels[0].cols, 7);
+  assert.equal(clamped.state.panels[0].cols, 8);
   assert.equal(clamped.state.panels[0].rows, 4);
 });
 
@@ -271,7 +271,7 @@ test("supports neutral custom panels, singleton locations, dock pull, and merge/
   assert.equal(findModuleLocation(merged.state, "weather").panelId, "focus");
   assert.equal(deleteCustomPanel(renamed.state, extraId, { allowNonEmpty: true }).ok, true);
 
-  // Merge con destinazione completamente piena (7x4): eccedenze tornano nel cassetto senza overlap
+  // Merge con destinazione completamente piena (8x4): eccedenze tornano nel cassetto senza overlap
   const fullFocus = {
     ...s1.state,
     panels: [
@@ -279,9 +279,9 @@ test("supports neutral custom panels, singleton locations, dock pull, and merge/
         id: "focus",
         title: "Focus",
         icon: "layers",
-        cols: 7,
+        cols: 8,
         rows: 4,
-        items: [{ id: "notes", col: 0, row: 0, colSpan: 7, rowSpan: 4 }],
+        items: [{ id: "notes", col: 0, row: 0, colSpan: 8, rowSpan: 4 }],
       },
       s1.state.panels[1],
     ],

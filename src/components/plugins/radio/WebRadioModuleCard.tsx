@@ -215,13 +215,13 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
     : "bg-zinc-400/70";
 
   // ---------------------------------------------------------------------------
-  // LAYOUT 1: 1x1 (120x120 px) — Logo stazione + pallino Live + Play/Pause
+  // LAYOUT 1: 1x1 (96x96 px) — Logo stazione + pallino Live + Play/Pause
   // ---------------------------------------------------------------------------
   if (colSpan === 1 && rowSpan === 1) {
     return (
       <div
         ref={rootRef}
-        className="group/radio relative flex h-full min-h-0 w-full flex-col items-center justify-between overflow-hidden rounded-2xl px-2 pb-1.5 pt-2"
+        className="group/radio relative flex h-full min-h-0 w-full flex-col items-center justify-between overflow-hidden rounded-2xl p-1.5"
       >
         {backdropNode}
         {hoverGear}
@@ -242,7 +242,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
         >
           <StationLogo
             station={activeStation}
-            sizeClass="h-[52px] w-[52px]"
+            sizeClass="h-[42px] w-[42px]"
             roundedClass="rounded-2xl"
             textSizeClass="text-[14px]"
           />
@@ -272,11 +272,11 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
         </button>
 
         <div className="relative z-10 w-full min-w-0">
-          <div className="truncate text-center text-[9.5px] font-bold leading-tight">
+          <div className="truncate text-center text-[8.5px] font-bold leading-tight">
             {stationName}
           </div>
           {nowPlaying?.title?.trim() && (
-            <div className="truncate text-center text-[7.5px] leading-tight opacity-60">
+            <div className="truncate text-center text-[7px] leading-tight opacity-60">
               {nowPlaying.title}
             </div>
           )}
@@ -286,13 +286,13 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // LAYOUT 2A: 2C+ x 1R orizzontale (246x120 / 372x120 px)
+  // LAYOUT 2A: 2C+ x 1R orizzontale (198x96 / 300x96 px)
   // ---------------------------------------------------------------------------
   if (colSpan >= 2 && rowSpan === 1) {
     return (
       <div
         ref={rootRef}
-        className="group/radio relative flex h-full min-h-0 w-full items-center gap-2.5 overflow-hidden rounded-2xl px-2.5 py-2"
+        className="group/radio relative flex h-full min-h-0 w-full items-center gap-2 overflow-hidden rounded-2xl px-2 py-1.5"
       >
         {backdropNode}
         {hoverGear}
@@ -306,7 +306,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
         >
           <StationLogo
             station={activeStation}
-            sizeClass={colSpan >= 3 ? "h-[80px] w-[80px]" : "h-[72px] w-[72px]"}
+            sizeClass={colSpan >= 3 ? "h-[68px] w-[68px]" : "h-[58px] w-[58px]"}
             textSizeClass="text-[16px]"
           />
         </button>
@@ -418,14 +418,14 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // LAYOUT 2B: 1C x 2R+ verticale (120x246 / 120x372 px)
+  // LAYOUT 2B: 1C x 2R+ verticale (96x198 / 96x300 px)
   // ---------------------------------------------------------------------------
   if (colSpan === 1 && rowSpan >= 2) {
     const quickList = stations.slice(0, rowSpan >= 3 ? 4 : 2);
     return (
       <div
         ref={rootRef}
-        className="group/radio relative flex h-full min-h-0 w-full flex-col items-center justify-between gap-1.5 overflow-hidden rounded-2xl px-2 py-2.5 text-center"
+        className="group/radio relative flex h-full min-h-0 w-full flex-col items-center justify-between gap-1 overflow-hidden rounded-2xl px-1.5 py-2 text-center"
       >
         {backdropNode}
         {hoverGear}
@@ -444,7 +444,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
         >
           <StationLogo
             station={activeStation}
-            sizeClass="h-[66px] w-[66px]"
+            sizeClass="h-[52px] w-[52px]"
             roundedClass="rounded-2xl"
             textSizeClass="text-[16px]"
           />
@@ -459,7 +459,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-center gap-1">
+        <div className="relative z-10 flex items-center justify-center gap-0.5">
           <button
             type="button"
             disabled={stations.length < 2}
@@ -538,7 +538,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // LAYOUT 3: 2x2+ (246x246 / 372x246 / 498x246 / 2x3) — Console stazioni
+  // LAYOUT 3: 2x2+ (198x198 / 300x198 / 402x198 / 2x3) — Console stazioni
   // ---------------------------------------------------------------------------
   const gridCols = colSpan >= 4 ? 4 : colSpan >= 3 ? 3 : 2;
   const maxStations = colSpan >= 4 ? 8 : colSpan >= 3 ? 6 : 4;
@@ -547,30 +547,30 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
   return (
     <div
       ref={rootRef}
-      className="group/radio relative flex h-full min-h-0 w-full flex-col justify-between gap-2 overflow-hidden rounded-2xl p-2.5"
+      className="group/radio relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 overflow-hidden rounded-2xl p-2"
     >
       {backdropNode}
       {hoverGear}
 
       {/* Header stazione attiva */}
-      <div className="relative z-10 flex min-w-0 items-center gap-2.5 pr-4">
+      <div className="relative z-10 flex min-w-0 items-center gap-2 pr-4">
         <StationLogo
           station={activeStation}
-          sizeClass={colSpan >= 3 ? "h-[60px] w-[60px]" : "h-[52px] w-[52px]"}
-          roundedClass="rounded-2xl"
-          textSizeClass="text-[14px]"
+          sizeClass={colSpan >= 3 ? "h-[48px] w-[48px]" : "h-[40px] w-[40px]"}
+          roundedClass="rounded-xl"
+          textSizeClass="text-[12px]"
         />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/8 px-1.5 py-px text-[7.5px] font-bold uppercase dark:bg-white/12">
+          <div className="flex items-center gap-1">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/8 px-1.5 py-px text-[7px] font-bold uppercase dark:bg-white/12">
               <span className={`h-1.5 w-1.5 rounded-full ${liveDotCls}`} />
               {statusLabel}
             </span>
           </div>
-          <div className="mt-1 truncate text-[12.5px] font-bold leading-tight">
+          <div className="mt-0.5 truncate text-[11px] font-bold leading-tight">
             {stationName}
           </div>
-          <div className="mt-0.5 truncate text-[9px] leading-tight opacity-65">
+          <div className="mt-0.5 truncate text-[8.5px] leading-tight opacity-65">
             {errorMsg ? errorMsg : trackText}
           </div>
         </div>
@@ -584,7 +584,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
           onClick={handleShuffle}
           title={t("mediaCard.shuffleShort")}
           aria-label={t("mediaCard.shuffleShort")}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/6 opacity-75 transition hover:opacity-100 disabled:opacity-30 dark:bg-white/10 cursor-pointer"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-black/6 opacity-75 transition hover:opacity-100 disabled:opacity-30 dark:bg-white/10 cursor-pointer"
         >
           <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
@@ -597,7 +597,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
           onClick={() => handleSkip(-1)}
           title={t("media.prevStation")}
           aria-label={t("media.prevStation")}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/8 disabled:opacity-30 dark:bg-white/12 cursor-pointer"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-black/8 disabled:opacity-30 dark:bg-white/12 cursor-pointer"
         >
           <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
             <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
@@ -610,7 +610,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
           onClick={handleTogglePlay}
           aria-label={isLive ? t("media.pauseShort") : t("media.play")}
           style={{ backgroundColor: accentHex }}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-white shadow-md transition hover:opacity-92 active:scale-95 disabled:opacity-40 cursor-pointer"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-white shadow-md transition hover:opacity-92 active:scale-95 disabled:opacity-40 cursor-pointer"
         >
           {isLive ? (
             <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
@@ -634,7 +634,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
           onClick={() => handleSkip(1)}
           title={t("media.nextStation")}
           aria-label={t("media.nextStation")}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/8 disabled:opacity-30 dark:bg-white/12 cursor-pointer"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-black/8 disabled:opacity-30 dark:bg-white/12 cursor-pointer"
         >
           <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
             <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
@@ -647,7 +647,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
           onClick={handleStop}
           title={t("media.stopRadio")}
           aria-label={t("media.stopRadio")}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/6 opacity-75 transition hover:bg-rose-500/20 hover:text-rose-500 hover:opacity-100 disabled:opacity-30 dark:bg-white/10 cursor-pointer"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-black/6 opacity-75 transition hover:bg-rose-500/20 hover:text-rose-500 hover:opacity-100 disabled:opacity-30 dark:bg-white/10 cursor-pointer"
         >
           <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
             <rect x="6" y="6" width="12" height="12" rx="1.5" />
@@ -699,11 +699,11 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
                   >
                     <StationLogo
                       station={st}
-                      sizeClass="h-6 w-6"
-                      roundedClass="rounded-lg"
-                      textSizeClass="text-[8px]"
+                      sizeClass="h-5 w-5"
+                      roundedClass="rounded-md"
+                      textSizeClass="text-[7px]"
                     />
-                    <span className="min-w-0 flex-1 truncate text-[8.5px] leading-tight">
+                    <span className="min-w-0 flex-1 truncate text-[8px] leading-tight">
                       {st.name}
                     </span>
                     {active && isLive && (

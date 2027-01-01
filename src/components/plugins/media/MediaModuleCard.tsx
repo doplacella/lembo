@@ -303,7 +303,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
   };
 
   // ---------------------------------------------------------------------------
-  // LAYOUT 1: 1x1 (120x120 px) — Cover full-bleed + Play/Pause centrale + titolo
+  // LAYOUT 1: 1x1 (96x96 px) — Cover full-bleed + Play/Pause centrale + titolo
   // ---------------------------------------------------------------------------
   if (colSpan === 1 && rowSpan === 1) {
     return (
@@ -339,8 +339,8 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
 
         {hoverGear}
 
-        <div className="relative z-10 flex w-full items-center justify-between px-2 pt-1.5">
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/52 px-1.5 py-0.5 text-[7.5px] font-bold uppercase tracking-wide text-white/90 backdrop-blur-sm">
+        <div className="relative z-10 flex w-full items-center justify-between px-1.5 pt-1">
+          <span className="inline-flex items-center gap-1 rounded-full bg-black/52 px-1 py-0.5 text-[7px] font-bold uppercase tracking-wide text-white/90 backdrop-blur-sm">
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 isLocal
@@ -363,7 +363,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
               ? { backgroundColor: accentHex }
               : undefined
           }
-          className={`relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-white shadow-lg backdrop-blur-md transition duration-150 cursor-pointer ${
+          className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-white shadow-lg backdrop-blur-md transition duration-150 cursor-pointer ${
             isPlaying
               ? "bg-black/62 opacity-0 group-hover/media:opacity-100 focus-visible:opacity-100"
               : "bg-black/68 opacity-95 hover:scale-105"
@@ -385,12 +385,12 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
           )}
         </button>
 
-        <div className="relative z-10 w-full px-2 pb-1.5">
-          <div className="truncate text-center text-[9.5px] font-bold leading-tight text-white drop-shadow-xs">
+        <div className="relative z-10 w-full px-1.5 pb-1">
+          <div className="truncate text-center text-[8.5px] font-bold leading-tight text-white drop-shadow-xs">
             {titleText}
           </div>
           {activePayload && (
-            <div className="truncate text-center text-[7.5px] leading-tight text-white/70">
+            <div className="truncate text-center text-[7px] leading-tight text-white/70">
               {artistText}
             </div>
           )}
@@ -412,14 +412,14 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // LAYOUT 2A: 2C+ x 1R orizzontale (246x120 / 372x120 px)
+  // LAYOUT 2A: 2C+ x 1R orizzontale (198x96 / 300x96 px)
   // ---------------------------------------------------------------------------
   if (colSpan >= 2 && rowSpan === 1) {
-    const coverSize = colSpan >= 3 ? "h-[86px] w-[86px]" : "h-[78px] w-[78px]";
+    const coverSize = colSpan >= 3 ? "h-[72px] w-[72px]" : "h-[64px] w-[64px]";
     return (
       <div
         ref={setRootRef}
-        className="group/media relative flex h-full min-h-0 w-full items-center gap-2.5 overflow-hidden rounded-2xl px-2.5 py-2"
+        className="group/media relative flex h-full min-h-0 w-full items-center gap-2 overflow-hidden rounded-2xl px-2 py-1.5"
       >
         {backdropNode}
         {hoverGear}
@@ -503,8 +503,8 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
               </button>
             </div>
 
-            {durationMs > 0 && (
-              <span className="shrink-0 text-[8.5px] font-semibold tabular-nums opacity-60">
+            {colSpan >= 3 && durationMs > 0 && (
+              <span className="shrink-0 text-[7.5px] font-semibold tabular-nums opacity-60">
                 {formatMediaTime(elapsedSec)} / -{formatMediaTime(remainingSec)}
               </span>
             )}
@@ -532,7 +532,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // LAYOUT 2B: 1C x 2R+ verticale (120x246 / 120x372 px)
+  // LAYOUT 2B: 1C x 2R+ verticale (96x198 / 96x300 px)
   // ---------------------------------------------------------------------------
   if (colSpan === 1 && rowSpan >= 2) {
     const queueVert =
@@ -542,7 +542,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
     return (
       <div
         ref={setRootRef}
-        className="group/media relative flex h-full min-h-0 w-full flex-col items-center justify-between gap-2 overflow-hidden rounded-2xl px-2 py-2.5 text-center"
+        className="group/media relative flex h-full min-h-0 w-full flex-col items-center justify-between gap-1.5 overflow-hidden rounded-2xl px-1.5 py-2 text-center"
       >
         {backdropNode}
         {hoverGear}
@@ -560,7 +560,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
           <CoverThumb
             src={artSrc}
             alt={titleText}
-            sizeClass="h-[78px] w-[78px]"
+            sizeClass="h-[62px] w-[62px]"
             roundedClass="rounded-2xl"
             accentHex={accentHex}
           />
@@ -673,7 +673,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // LAYOUT 3: 2x2+ (246x246 / 372x246 / 498x246 / 2x3) — Console completa
+  // LAYOUT 3: 2x2+ (198x198 / 300x198 / 402x198 / 2x3) — Console completa
   // ---------------------------------------------------------------------------
   const effectiveSecondary: "lyrics" | "queue" =
     cardPrefs.secondaryView === "queue" && localMedia
@@ -780,23 +780,23 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
   );
 
   const playerCore = (
-    <div className="flex min-h-0 flex-1 flex-col justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-2.5 pr-4">
+    <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5">
+      <div className="flex min-w-0 items-center gap-2 pr-4">
         <CoverThumb
           src={artSrc}
           alt={titleText}
-          sizeClass={isWideConsole ? "h-[74px] w-[74px]" : "h-[62px] w-[62px]"}
-          roundedClass="rounded-2xl"
+          sizeClass={isWideConsole ? "h-[58px] w-[58px]" : "h-[46px] w-[46px]"}
+          roundedClass="rounded-xl"
           accentHex={accentHex}
         />
         <div className="min-w-0 flex-1">
-          <span className="inline-block rounded bg-black/8 px-1.5 py-px text-[7.5px] font-bold uppercase tracking-wide opacity-70 dark:bg-white/12">
+          <span className="inline-block rounded bg-black/8 px-1 py-px text-[7px] font-bold uppercase tracking-wide opacity-70 dark:bg-white/12">
             {sourceLabel}
           </span>
-          <div className="mt-1 truncate text-[13px] font-bold leading-tight">
+          <div className="mt-0.5 truncate text-[11px] font-bold leading-tight">
             {titleText}
           </div>
-          <div className="mt-0.5 truncate text-[9.5px] leading-tight opacity-65">
+          <div className="mt-0.5 truncate text-[8.5px] leading-tight opacity-65">
             {artistText}
           </div>
         </div>
@@ -823,7 +823,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-center gap-2">
+      <div className="flex items-center justify-center gap-1">
         {handleToggleShuffleClick && (
           <button
             type="button"
@@ -832,7 +832,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
             aria-pressed={shuffleActive}
             title={t("mediaCard.shuffleShort")}
             aria-label={t("mediaCard.shuffleShort")}
-            className={`flex h-7 w-7 items-center justify-center rounded-full transition disabled:opacity-35 cursor-pointer ${
+            className={`flex h-6 w-6 items-center justify-center rounded-full transition disabled:opacity-35 cursor-pointer ${
               shuffleActive
                 ? "bg-[var(--wdi-accent)]/20 text-[var(--wdi-accent)]"
                 : "bg-black/6 opacity-75 hover:opacity-100 dark:bg-white/10"
@@ -850,7 +850,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
           onClick={handlePrev}
           title={t("media.prevTrackTitle")}
           aria-label={t("media.prevTrackTitle")}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/8 transition hover:bg-black/14 disabled:opacity-35 dark:bg-white/12 cursor-pointer"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-black/8 transition hover:bg-black/14 disabled:opacity-35 dark:bg-white/12 cursor-pointer"
         >
           <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
             <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
@@ -862,7 +862,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
           onClick={handlePlayPause}
           aria-label={isPlaying ? t("media.pauseShort") : t("media.play")}
           style={accentHex ? { backgroundColor: accentHex } : undefined}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--wdi-accent)] text-white shadow-md transition hover:opacity-92 active:scale-95 cursor-pointer"
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--wdi-accent)] text-white shadow-md transition hover:opacity-92 active:scale-95 cursor-pointer"
         >
           {isPlaying ? (
             <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
@@ -886,7 +886,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
           onClick={handleNext}
           title={t("media.nextTrack")}
           aria-label={t("media.nextTrack")}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-black/8 transition hover:bg-black/14 disabled:opacity-35 dark:bg-white/12 cursor-pointer"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-black/8 transition hover:bg-black/14 disabled:opacity-35 dark:bg-white/12 cursor-pointer"
         >
           <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
             <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
@@ -899,7 +899,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
             onClick={localMedia.cycleRepeat}
             title={t("mediaCard.repeatShort")}
             aria-label={t("mediaCard.repeatShort")}
-            className={`flex h-7 w-7 items-center justify-center rounded-full text-[8.5px] font-bold transition cursor-pointer ${
+            className={`flex h-6 w-6 items-center justify-center rounded-full text-[8.5px] font-bold transition cursor-pointer ${
               localMedia.repeatMode !== "off"
                 ? "bg-[var(--wdi-accent)]/20 text-[var(--wdi-accent)]"
                 : "bg-black/6 opacity-75 hover:opacity-100 dark:bg-white/10"
@@ -918,7 +918,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
             onClick={handleStopClick}
             title={t("media.stopPlayback")}
             aria-label={t("media.stopPlayback")}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/6 opacity-75 transition hover:bg-rose-500/20 hover:text-rose-500 hover:opacity-100 disabled:opacity-30 dark:bg-white/10 cursor-pointer"
+            className="flex h-6 w-6 items-center justify-center rounded-full bg-black/6 opacity-75 transition hover:bg-rose-500/20 hover:text-rose-500 hover:opacity-100 disabled:opacity-30 dark:bg-white/10 cursor-pointer"
           >
             <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
               <rect x="6" y="6" width="12" height="12" rx="1.5" />
@@ -932,18 +932,18 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
   return (
     <div
       ref={setRootRef}
-      className="group/media relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl p-2.5"
+      className="group/media relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl p-2"
     >
       {backdropNode}
       {hoverGear}
 
       {isWideConsole ? (
-        <div className="relative z-10 grid h-full min-h-0 grid-cols-[minmax(196px,1fr)_minmax(0,1fr)] gap-2.5">
+        <div className="relative z-10 grid h-full min-h-0 grid-cols-[minmax(150px,1.1fr)_minmax(0,0.9fr)] gap-2">
           {playerCore}
           {secondaryPanel}
         </div>
       ) : (
-        <div className="relative z-10 flex h-full min-h-0 flex-col justify-between gap-2">
+        <div className="relative z-10 flex h-full min-h-0 flex-col justify-between gap-1.5">
           {playerCore}
           {secondaryPanel}
         </div>

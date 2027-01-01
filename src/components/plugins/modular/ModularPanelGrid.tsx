@@ -1459,10 +1459,10 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         </button>
       )}
 
-      {/* Griglia libera senza limite 2x2 (scroll verticale solo se edit + 4+ righe) */}
+      {/* Griglia libera quadrata 96x96 px (scroll verticale solo se > 4 righe) */}
       <div
         className={`w-full overflow-x-auto ${
-          editMode && gridHeightPx > 360 ? "max-h-[360px] overflow-y-auto pr-0.5" : ""
+          editMode && gridHeightPx > 404 ? "max-h-[404px] overflow-y-auto pr-0.5" : ""
         }`}
       >
         <div
@@ -1578,7 +1578,9 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                     lastSnapKey: "",
                   };
                 }}
-                className={`relative z-10 flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border transition-all duration-150 ${cardPadding} ${
+                className={`relative flex h-full min-h-0 min-w-0 flex-col rounded-2xl border transition-all duration-150 ${
+                  editMode && moveMenuKey === modKey ? "z-40 overflow-visible" : "z-10 overflow-hidden"
+                } ${cardPadding} ${
                   editMode
                     ? isDraggedSelf
                       ? "scale-[0.96] border-dashed border-black/25 bg-black/2 opacity-35 dark:border-white/25 dark:bg-white/2"
@@ -1598,20 +1600,23 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                   {renderModuleBody(mod)}
                 </div>
 
-                {/* Controlli inline: Maniglia · W± / H± · Sposta · Parcheggia */}
-                {editMode && (
-                  <div className="absolute inset-x-1 top-1 z-30 flex items-center justify-between gap-0.5 rounded-xl border border-black/12 bg-white/94 px-1 py-0.5 shadow-sm backdrop-blur-sm dark:border-white/14 dark:bg-zinc-900/94">
-                    <span aria-hidden="true" className="shrink-0 text-[9.5px] font-bold leading-none opacity-55">
-                      ⋮⋮
-                    </span>
-
-                    <div className="flex min-w-0 items-center gap-0.5 text-[8.5px] font-bold tabular-nums">
+                {/* Controlli inline: 2 righe compatte su 1C (96 px), 1 riga su 2C+ */}
+                {editMode && (() => {
+                  const isNarrowCard = mod.colSpan === 1;
+                  const sizeControls = (
+                    <div
+                      className={`flex min-w-0 items-center justify-center font-bold tabular-nums ${
+                        isNarrowCard ? "gap-0.5 text-[8px]" : "gap-0.5 text-[8.5px]"
+                      }`}
+                    >
                       <button
                         type="button"
                         disabled={!canShrinkW}
                         onClick={() => handleResizeModuleSpan(modKey, mod.colSpan - 1, mod.rowSpan)}
                         title={t("modGrid.shrinkW")}
-                        className="rounded bg-black/6 px-1 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer"
+                        className={`rounded bg-black/6 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer ${
+                          isNarrowCard ? "px-1 py-px" : "px-1"
+                        }`}
                       >
                         -
                       </button>
@@ -1621,7 +1626,9 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                         disabled={!canGrowW}
                         onClick={() => handleResizeModuleSpan(modKey, mod.colSpan + 1, mod.rowSpan)}
                         title={t("modGrid.growW")}
-                        className="rounded bg-black/6 px-1 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer"
+                        className={`rounded bg-black/6 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer ${
+                          isNarrowCard ? "px-1 py-px" : "px-1"
+                        }`}
                       >
                         +
                       </button>
@@ -1631,7 +1638,9 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                         disabled={!canShrinkH}
                         onClick={() => handleResizeModuleSpan(modKey, mod.colSpan, mod.rowSpan - 1)}
                         title={t("modGrid.shrinkH")}
-                        className="rounded bg-black/6 px-1 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer"
+                        className={`rounded bg-black/6 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer ${
+                          isNarrowCard ? "px-1 py-px" : "px-1"
+                        }`}
                       >
                         -
                       </button>
@@ -1641,12 +1650,15 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                         disabled={!canGrowH}
                         onClick={() => handleResizeModuleSpan(modKey, mod.colSpan, mod.rowSpan + 1)}
                         title={t("modGrid.growH")}
-                        className="rounded bg-black/6 px-1 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer"
+                        className={`rounded bg-black/6 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer ${
+                          isNarrowCard ? "px-1 py-px" : "px-1"
+                        }`}
                       >
                         +
                       </button>
                     </div>
-
+                  );
+                  const actionControls = (
                     <div className="flex shrink-0 items-center gap-0.5">
                       {otherPanels.length > 0 && (
                         <div className="relative">
@@ -1693,8 +1705,27 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                         ×
                       </button>
                     </div>
-                  </div>
-                )}
+                  );
+                  return isNarrowCard ? (
+                    <div className="absolute inset-x-1 top-1 z-30 flex flex-col gap-0.5 rounded-xl border border-black/12 bg-white/94 px-1 py-0.5 shadow-sm backdrop-blur-sm dark:border-white/14 dark:bg-zinc-900/94">
+                      <div className="flex items-center justify-between gap-0.5">
+                        <span aria-hidden="true" className="shrink-0 text-[9.5px] font-bold leading-none opacity-55">
+                          ⋮⋮
+                        </span>
+                        {actionControls}
+                      </div>
+                      {sizeControls}
+                    </div>
+                  ) : (
+                    <div className="absolute inset-x-1 top-1 z-30 flex items-center justify-between gap-0.5 rounded-xl border border-black/12 bg-white/94 px-1 py-0.5 shadow-sm backdrop-blur-sm dark:border-white/14 dark:bg-zinc-900/94">
+                      <span aria-hidden="true" className="shrink-0 text-[9.5px] font-bold leading-none opacity-55">
+                        ⋮⋮
+                      </span>
+                      {sizeControls}
+                      {actionControls}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}
@@ -1721,7 +1752,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
           {/* Toolbar principale griglia libera + pannelli custom */}
           <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-black/10 bg-black/4 px-2 py-1 text-[10px] dark:border-white/10 dark:bg-white/4">
             <div className="flex flex-wrap items-center gap-1">
-              {/* Controlli colonne (1..7) e righe (1..4) */}
+              {/* Controlli colonne (1..8) e righe (1..4) */}
               <div className="flex items-center gap-0.5 rounded-lg bg-black/6 px-1 py-0.5 font-bold tabular-nums dark:bg-white/10">
                 <button
                   type="button"

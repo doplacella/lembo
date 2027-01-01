@@ -136,40 +136,40 @@ export const WeatherModuleCard: React.FC<{
   const maxT = formatWeatherTemp(weather.maxTempC, weatherPrefs.unit);
   const updatedShort = formatWeatherUpdatedShort(weather.updatedAt);
 
-  // 1x1 (120x120 px) — bounding box non sovrapposti, ↻ e ⚙ solo in hover
+  // 1x1 (96x96 px) — bounding box non sovrapposti, ↻ e ⚙ solo in hover
   if (colSpan === 1 && rowSpan === 1) {
     return (
       <div
         ref={rootRef}
-        className="group/weather relative flex h-full min-h-0 w-full flex-col justify-between px-2 pb-1.5 pt-2"
+        className="group/weather relative flex h-full min-h-0 w-full flex-col justify-between p-1.5"
       >
         {hoverActions}
 
-        <div className="truncate text-center text-[10px] font-semibold leading-tight opacity-85">
+        <div className="truncate text-center text-[9px] font-semibold leading-tight opacity-85">
           {weather.city}
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[46px_minmax(0,1fr)] items-center gap-1 py-0.5">
+        <div className="grid min-h-0 flex-1 grid-cols-[36px_minmax(0,1fr)] items-center gap-0.5 py-0.5">
           <div className="flex items-center justify-center">
             <WeatherConditionGraphic
               condition={weather.condition}
               isDay={weather.isDay}
               style={effectiveIconStyle}
               animated={false}
-              className="h-11 w-11 shrink-0"
+              className="h-9 w-9 shrink-0"
             />
           </div>
           <div className="flex min-w-0 flex-col items-center justify-center">
-            <span className="text-[22px] font-bold leading-none tabular-nums">
+            <span className="text-[19px] font-bold leading-none tabular-nums">
               {temp}°
             </span>
-            <span className="mt-1 truncate text-[8px] font-medium leading-none opacity-65 tabular-nums">
+            <span className="mt-0.5 truncate text-[7.5px] font-medium leading-none opacity-65 tabular-nums">
               {t("weatherCard.apparentShort", { temp: apparent })}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-1 text-[8px] leading-none">
+        <div className="flex items-center justify-between gap-1 text-[7.5px] leading-none">
           <span className="truncate font-medium opacity-75">
             {weather.conditionLabel}
           </span>
@@ -183,35 +183,35 @@ export const WeatherModuleCard: React.FC<{
     );
   }
 
-  // 2C x 1R orizzontale (246x120 px) — 2 colonne pulite sopra + fascia oraria sotto
+  // 2C x 1R orizzontale (198x96 px) — 2 colonne pulite sopra + fascia oraria sotto
   if (colSpan >= 2 && rowSpan === 1) {
     const hourlyWide = (weather.hourly ?? []).slice(0, colSpan >= 3 ? 6 : 4);
     return (
       <div
         ref={rootRef}
-        className="group/weather relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 px-2.5 py-2"
+        className="group/weather relative flex h-full min-h-0 w-full flex-col justify-between gap-1 px-2 py-1.5"
       >
         {hoverActions}
 
-        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <WeatherConditionGraphic
               condition={weather.condition}
               isDay={weather.isDay}
               style={effectiveIconStyle}
               animated={false}
-              className="h-11 w-11 shrink-0"
+              className="h-9 w-9 shrink-0"
             />
             <div className="min-w-0">
-              <div className="truncate text-[10.5px] font-bold leading-tight opacity-90">
+              <div className="truncate text-[9.5px] font-bold leading-tight opacity-90">
                 {weather.city}
               </div>
-              <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-[23px] font-extrabold leading-none">
+              <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
+                <span className="text-[19px] font-extrabold leading-none">
                   {temp}°{weatherPrefs.unit}
                 </span>
                 {weatherPrefs.showMinMax && (
-                  <span className="truncate text-[9px] font-semibold opacity-70">
+                  <span className="truncate text-[8px] font-semibold opacity-70">
                     {minT}°/{maxT}°
                   </span>
                 )}
@@ -219,17 +219,17 @@ export const WeatherModuleCard: React.FC<{
             </div>
           </div>
 
-          <div className="flex max-w-[88px] shrink-0 flex-col items-end justify-center gap-0.5 text-right leading-tight tabular-nums">
+          <div className="flex max-w-[68px] shrink-0 flex-col items-end justify-center gap-0.5 text-right leading-tight tabular-nums">
             {weatherPrefs.showHumidity && (
-              <span className="text-[8.5px] font-semibold text-sky-600 dark:text-sky-300">
+              <span className="text-[7.5px] font-semibold text-sky-600 dark:text-sky-300">
                 {weather.humidity}%
               </span>
             )}
-            <span className="max-w-full truncate text-[9px] font-medium opacity-75">
+            <span className="max-w-full truncate text-[8px] font-medium opacity-75">
               {weather.conditionLabel}
             </span>
             {weatherPrefs.showWind && (
-              <span className="text-[8.5px] opacity-65">
+              <span className="text-[7.5px] opacity-65">
                 {Math.round(weather.windKmh)} km/h
               </span>
             )}
@@ -246,7 +246,7 @@ export const WeatherModuleCard: React.FC<{
             {hourlyWide.map((h, i) => (
               <div
                 key={`${h.hourLabel}-${i}`}
-                className="flex flex-col items-center justify-center gap-0.5 rounded-lg bg-black/4 px-1 py-1 text-[8.5px] leading-none tabular-nums dark:bg-white/5"
+                className="flex flex-col items-center justify-center gap-0.5 rounded-lg bg-black/4 px-0.5 py-0.5 text-[7.5px] leading-none tabular-nums dark:bg-white/5"
               >
                 <span className="opacity-55">{h.hourLabel}</span>
                 <span className="font-bold">
@@ -264,17 +264,17 @@ export const WeatherModuleCard: React.FC<{
     );
   }
 
-  // 1C x 2R+ verticale (120x246 / 120x372 px)
+  // 1C x 2R+ verticale (96x198 / 96x300 px)
   if (colSpan === 1 && rowSpan >= 2) {
     const hourlyVert = (weather.hourly ?? []).slice(0, rowSpan >= 3 ? 3 : 0);
     return (
       <div
         ref={rootRef}
-        className="group/weather relative flex h-full min-h-0 w-full flex-col items-center justify-between px-2 py-2.5 text-center"
+        className="group/weather relative flex h-full min-h-0 w-full flex-col items-center justify-between px-1.5 py-2 text-center"
       >
         {hoverActions}
 
-        <div className="w-full truncate text-[11px] font-bold leading-tight">
+        <div className="w-full truncate text-[10px] font-bold leading-tight">
           {weather.city}
         </div>
 
@@ -283,18 +283,18 @@ export const WeatherModuleCard: React.FC<{
           isDay={weather.isDay}
           style={effectiveIconStyle}
           animated={false}
-          className="h-[54px] w-[54px] shrink-0"
+          className="h-[46px] w-[46px] shrink-0"
         />
 
-        <div className="text-[30px] font-extrabold leading-none tabular-nums">
+        <div className="text-[26px] font-extrabold leading-none tabular-nums">
           {temp}°
         </div>
 
-        <div className="w-full truncate text-[9.5px] font-medium opacity-75">
+        <div className="w-full truncate text-[8.5px] font-medium opacity-75">
           {weather.conditionLabel}
         </div>
 
-        <div className="w-full space-y-1 text-[9px] font-semibold leading-tight tabular-nums">
+        <div className="w-full space-y-0.5 text-[8px] font-semibold leading-tight tabular-nums">
           {weatherPrefs.showMinMax && (
             <div className="opacity-80">
               {minT}° / {maxT}°
@@ -329,31 +329,31 @@ export const WeatherModuleCard: React.FC<{
     );
   }
 
-  // 2C x 2R (246x246 px), 3C x 2R (372x246), 4C x 2R (498x246), 2C x 3R (246x372)
+  // 2C x 2R (198x198 px), 3C x 2R (300x198), 4C x 2R (402x198), 2C x 3R (198x300)
   const hourlyCount = colSpan >= 4 ? 6 : colSpan >= 3 ? 5 : 4;
   const hourly = (weather.hourly ?? []).slice(0, hourlyCount);
-  const heroIconCls = colSpan >= 3 ? "h-[82px] w-[82px]" : "h-[72px] w-[72px]";
-  const heroTempCls = colSpan >= 3 ? "text-[40px]" : "text-[36px]";
+  const heroIconCls = colSpan >= 3 ? "h-[64px] w-[64px]" : "h-[52px] w-[52px]";
+  const heroTempCls = colSpan >= 3 ? "text-[34px]" : "text-[28px]";
 
   return (
     <div
       ref={rootRef}
-      className="group/weather relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 p-2.5"
+      className="group/weather relative flex h-full min-h-0 w-full flex-col justify-between gap-1 p-2"
     >
       {hoverActions}
 
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <span className="truncate text-[13px] font-bold leading-tight">
+      <div className="flex min-w-0 items-center justify-between gap-1.5">
+        <span className="truncate text-[11px] font-bold leading-tight">
           {weather.city}
         </span>
         {updatedShort && (
-          <span className="shrink-0 text-[8.5px] font-medium opacity-50 tabular-nums transition-[padding] group-hover/weather:pr-11">
+          <span className="shrink-0 text-[7.5px] font-medium opacity-50 tabular-nums transition-[padding] group-hover/weather:pr-11">
             {t("weatherCard.updatedShort", { time: updatedShort })}
           </span>
         )}
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5">
+      <div className="grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
         <WeatherConditionGraphic
           condition={weather.condition}
           isDay={weather.isDay}
@@ -365,13 +365,13 @@ export const WeatherModuleCard: React.FC<{
           <div className={`${heroTempCls} font-extrabold leading-none tracking-tight tabular-nums`}>
             {temp}°{weatherPrefs.unit}
           </div>
-          <div className="mt-1 truncate text-[9.5px] font-medium opacity-70 tabular-nums">
+          <div className="mt-0.5 truncate text-[8.5px] font-medium opacity-70 tabular-nums">
             {t("weatherCard.apparentShort", { temp: apparent })}
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 rounded-xl bg-black/4 px-2 py-1.5 text-[9px] leading-tight dark:bg-white/5">
+      <div className="grid grid-cols-2 gap-x-1.5 gap-y-0.5 rounded-xl bg-black/4 px-1.5 py-1 text-[8px] leading-tight dark:bg-white/5">
         <span className="truncate font-semibold opacity-85">
           {weather.conditionLabel}
         </span>
@@ -408,7 +408,7 @@ export const WeatherModuleCard: React.FC<{
           {hourly.map((h, i) => (
             <div
               key={`${h.hourLabel}-${i}`}
-              className="flex flex-col items-center gap-0.5 rounded-xl bg-black/4 px-1 py-1 text-[8.5px] leading-none tabular-nums dark:bg-white/5"
+              className="flex flex-col items-center gap-0.5 rounded-lg bg-black/4 px-0.5 py-0.5 text-[7.5px] leading-none tabular-nums dark:bg-white/5"
             >
               <span className="opacity-55">{h.hourLabel}</span>
               <WeatherConditionGraphic
@@ -416,7 +416,7 @@ export const WeatherModuleCard: React.FC<{
                 isDay={h.isDay}
                 style={effectiveIconStyle}
                 animated={false}
-                className="h-4 w-4 shrink-0"
+                className="h-3.5 w-3.5 shrink-0"
               />
               <span className="font-extrabold">
                 {formatWeatherTemp(h.tempC, weatherPrefs.unit)}°
@@ -450,7 +450,7 @@ export const BatteryModuleCard: React.FC<{
 }) => {
   const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement | null>(null);
-  const padCls = colSpan === 1 || rowSpan === 1 ? "p-2" : "p-2.5";
+  const padCls = colSpan === 1 || rowSpan === 1 ? "p-1.5" : "p-2";
   const gear = !editMode && onOpenSettings && (
     <CardGearButton
       title={t("batteryPopover.title")}
@@ -500,7 +500,7 @@ export const BatteryModuleCard: React.FC<{
           <span className="truncate">{t("modGrid.batteryShort")}</span>
           {battery.isCharging && <span className="text-emerald-500">⚡</span>}
         </div>
-        <div className="text-center text-[25px] font-extrabold leading-none tabular-nums">
+        <div className="text-center text-[20px] font-extrabold leading-none tabular-nums">
           {battery.hasBattery ? `${pct}%` : "CA"}
         </div>
         <div className="space-y-1">
@@ -533,7 +533,7 @@ export const BatteryModuleCard: React.FC<{
         <div className="min-w-0">
           <div className="truncate text-[10px] font-bold opacity-65">{statusLabel}</div>
           <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-[24px] font-extrabold leading-none">
+            <span className="text-[20px] font-extrabold leading-none">
               {battery.hasBattery ? `${pct}%` : "CA"}
             </span>
             {cardPrefs.showRemaining &&
@@ -595,7 +595,7 @@ export const SysMonModuleCard: React.FC<{
 }) => {
   const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement | null>(null);
-  const padCls = colSpan === 1 || rowSpan === 1 ? "p-2" : "p-2.5";
+  const padCls = colSpan === 1 || rowSpan === 1 ? "p-1.5" : "p-2";
   const gear = !editMode && onOpenSettings && (
     <CardGearButton
       title={t("sysmonPopover.title")}
@@ -639,7 +639,7 @@ export const SysMonModuleCard: React.FC<{
             <span className="tabular-nums opacity-85">RAM {ram}%</span>
           )}
         </div>
-        <div className="text-center text-[25px] font-extrabold leading-none tabular-nums">
+        <div className="text-center text-[20px] font-extrabold leading-none tabular-nums">
           {heroVal}%
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
@@ -736,7 +736,7 @@ export const VolumeModuleCard: React.FC<{
 }) => {
   const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement | null>(null);
-  const padCls = colSpan === 1 || rowSpan === 1 ? "p-2" : "p-2.5";
+  const padCls = colSpan === 1 || rowSpan === 1 ? "p-1.5" : "p-2";
   const wheelStep = volumePrefs?.wheelStep ?? 5;
   const gear = !editMode && onOpenSettings && (
     <CardGearButton
@@ -788,7 +788,7 @@ export const VolumeModuleCard: React.FC<{
             value={pct}
             aria-label={t("volume.masterAria")}
             onChange={(e) => onSetVolumePercent(Number(e.target.value))}
-            className="h-1.5 w-28 -rotate-90 accent-[var(--wdi-accent)] cursor-pointer"
+            className="h-1.5 w-24 -rotate-90 accent-[var(--wdi-accent)] cursor-pointer"
           />
         </div>
         <button
@@ -928,7 +928,7 @@ export const QuickTogglesModuleCard: React.FC<{
   const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [confirmBin, setConfirmBin] = React.useState<boolean>(false);
-  const padCls = colSpan === 1 || rowSpan === 1 ? "p-2" : "p-2.5";
+  const padCls = colSpan === 1 || rowSpan === 1 ? "p-1.5" : "p-2";
   const compact = cardPrefs.compactLabels;
 
   const gear = !editMode && onOpenSettings && (
@@ -1081,7 +1081,7 @@ export const QuickTogglesModuleCard: React.FC<{
       </div>
       <div
         style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }}
-        className="grid flex-1 gap-1.5"
+        className="grid flex-1 gap-1"
       >
         {tiles.map((tile) => (
           <button
@@ -1089,7 +1089,7 @@ export const QuickTogglesModuleCard: React.FC<{
             type="button"
             disabled={tile.disabled}
             onClick={tile.onClick}
-            className={`flex flex-col items-center justify-center rounded-xl px-1 py-1 text-[9.5px] font-bold transition disabled:opacity-40 cursor-pointer ${
+            className={`flex flex-col items-center justify-center rounded-lg px-0.5 py-0.5 text-[8.5px] font-bold transition disabled:opacity-40 cursor-pointer ${
               tile.active
                 ? "wdi-accent-solid shadow-xs"
                 : "bg-black/6 text-zinc-700 hover:bg-black/12 dark:bg-white/8 dark:text-zinc-200 dark:hover:bg-white/14"

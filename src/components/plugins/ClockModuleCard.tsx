@@ -338,8 +338,8 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
   const { locale, t } = useI18n();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [boxSize, setBoxSize] = useState<{ w: number; h: number }>({
-    w: 120,
-    h: 120,
+    w: 96,
+    h: 96,
   });
   const [now, setNow] = useState<Date>(() => new Date());
   const [localPrefs, setLocalPrefs] = useState<ClockModulePrefs>(() =>
@@ -447,7 +447,7 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
   }, [prefs.soundEnabled]);
 
   const isCalibrated1x1 = colSpan === 1 && rowSpan === 1;
-  // Calcolo dimensioni esatte: 1x1 calibrato simmetricamente su cella quadrata 120x120 px
+  // Calcolo dimensioni esatte: 1x1 calibrato simmetricamente su cella quadrata 96x96 px
   const minEdge = Math.min(boxSize.w, boxSize.h);
   const padPx = isCalibrated1x1 ? 4 : minEdge <= 95 ? 4 : minEdge <= 150 ? 6 : 9;
   const gapPx = isCalibrated1x1 ? 3 : minEdge <= 95 ? 4 : minEdge <= 150 ? 6 : 8;
@@ -481,8 +481,8 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
   const sizeScale = prefs.sizePct / 100;
   const digitFontPx = isCalibrated1x1
     ? Math.max(
-        18,
-        Math.round(Math.min((mainW * 0.78) / 1.17, mainH * 0.56) * (sizeScale / 0.88))
+        16,
+        Math.round(Math.min((mainW * 0.8) / 1.17, mainH * 0.56) * (sizeScale / 0.88))
       )
     : Math.max(
         18,
@@ -495,19 +495,19 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
       )
     : 0;
   const metaFontPx = isCalibrated1x1
-    ? 7.5
+    ? 6.5
     : Math.max(
         7.5,
         Math.min(12.5, Math.round(Math.min(mainW, mainH) * 0.088 * 10) / 10)
       );
   const inlineSecFontPx = isCalibrated1x1
-    ? 9
+    ? 8
     : Math.max(
         8,
         Math.min(16, Math.round(Math.min(mainW, mainH) * 0.13))
       );
   const effRadiusPx = isCalibrated1x1
-    ? Math.round(Math.min(prefs.cornerRadiusPx, 10))
+    ? Math.round(Math.min(prefs.cornerRadiusPx, 8))
     : Math.round(Math.min(prefs.cornerRadiusPx, Math.min(mainW, mainH) * 0.24));
   const secRadiusPx = showSeparateSeconds
     ? Math.round(Math.min(effRadiusPx, Math.min(secW, secH) * 0.24))
@@ -623,10 +623,14 @@ export const ClockModuleCard: React.FC<ClockModuleCardProps> = ({
             backgroundColor: theme.gearBg,
             color: theme.gearColor,
           }}
-          className="absolute right-1.5 top-1.5 z-30 flex h-6 w-6 items-center justify-center rounded-full opacity-0 shadow-md backdrop-blur-md transition-opacity duration-150 group-hover/clock:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wdi-accent)] cursor-pointer"
+          className={`absolute z-30 flex items-center justify-center rounded-full opacity-0 shadow-md backdrop-blur-md transition-opacity duration-150 group-hover/clock:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--wdi-accent)] cursor-pointer ${
+            isCalibrated1x1
+              ? "right-1 top-1 h-5 w-5"
+              : "right-1.5 top-1.5 h-6 w-6"
+          }`}
         >
           <svg
-            className="h-3.5 w-3.5"
+            className={isCalibrated1x1 ? "h-3 w-3" : "h-3.5 w-3.5"}
             fill="none"
             stroke="currentColor"
             strokeWidth="2.1"

@@ -349,7 +349,7 @@ export const ColorPickerPanel: React.FC<{
     <div
       ref={rootRef}
       className={`group/colorpicker relative flex min-w-0 flex-col justify-between gap-1.5 ${
-        onOpenSettings ? "p-2.5" : ""
+        onOpenSettings ? "p-2" : ""
       }`}
     >
       {!editMode && onOpenSettings && (
@@ -370,7 +370,7 @@ export const ColorPickerPanel: React.FC<{
             backgroundColor: activeHex,
             color: wcag.bestText,
           }}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[10px] font-extrabold shadow-sm ring-1 ring-inset ring-black/15 transition hover:scale-105 active:scale-95 dark:ring-white/20 cursor-pointer"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[9.5px] font-extrabold shadow-sm ring-1 ring-inset ring-black/15 transition hover:scale-105 active:scale-95 dark:ring-white/20 cursor-pointer"
         >
           Aa
         </button>
@@ -434,7 +434,7 @@ export const ColorPickerPanel: React.FC<{
           onClick={() => void handlePickFromScreen()}
           title={t("colorPicker.eyedropperTitle")}
           aria-label={t("colorPicker.eyedropper")}
-          className="wdi-accent-soft wdi-accent-soft-hover flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-[10px] font-bold transition active:scale-96 disabled:opacity-65 cursor-pointer"
+          className="wdi-accent-soft wdi-accent-soft-hover flex h-8 shrink-0 items-center justify-center gap-1 rounded-xl px-1.5 text-[9.5px] font-bold transition active:scale-96 disabled:opacity-65 cursor-pointer"
         >
           <svg
             className="wdi-accent-icon h-3.5 w-3.5 shrink-0"
@@ -449,7 +449,7 @@ export const ColorPickerPanel: React.FC<{
             <path d="M3 21v-3l9-9" />
             <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
           </svg>
-          <span className="max-w-[68px] truncate wdi-accent-text">
+          <span className="max-w-[54px] truncate wdi-accent-text">
             {isPicking ? t("colorPicker.pickingShort") : t("colorPicker.eyedropper")}
           </span>
         </button>
@@ -666,7 +666,7 @@ export const ColorPickerPanel: React.FC<{
             {t("colorPicker.recentEmpty")}
           </div>
         ) : (
-          <div className="grid grid-cols-12 gap-1">
+          <div className={`grid gap-1 ${onOpenSettings ? "grid-cols-6" : "grid-cols-12"}`}>
             {history.map((hex) => {
               const isSelected = hex === activeHex;
               return (
