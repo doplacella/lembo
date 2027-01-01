@@ -49,10 +49,14 @@ import type {
   QuickActionsPayload,
   SysMonPayload,
   VolumePayload,
+  LyricsPayload,
+  MediaPayload,
+  MediaPreferences,
   WeatherIconStyle,
   WeatherPayload,
   WeatherPreferences,
 } from "../../../types/plugins";
+import type { LocalMediaController } from "../../../hooks/useLocalMedia";
 import { NotesExpandedCard } from "../NotesWidget";
 import { PomodoroExpandedCard } from "../PomodoroWidget";
 import { ClockModuleCard } from "../ClockModuleCard";
@@ -68,6 +72,21 @@ import {
   saveWeatherCardIconOverride,
 } from "../weather/weatherCardTypes";
 import { WeatherSettingsPopover } from "../weather/WeatherSettingsPopover";
+import {
+  type MediaCardPrefs,
+  loadMediaCardPrefs,
+  saveMediaCardPrefs,
+} from "../media/mediaCardTypes";
+import { MediaModuleCard } from "../media/MediaModuleCard";
+import { MediaSettingsPopover } from "../media/MediaSettingsPopover";
+import {
+  type WebRadioCardPrefs,
+  type WebRadioController,
+  loadWebRadioCardPrefs,
+  saveWebRadioCardPrefs,
+} from "../radio/webRadioCardTypes";
+import { WebRadioModuleCard } from "../radio/WebRadioModuleCard";
+import { WebRadioSettingsPopover } from "../radio/WebRadioSettingsPopover";
 import { ColorPickerPanel } from "../ColorPickerPanel";
 import {
   BatteryModuleCard,
@@ -125,6 +144,25 @@ export interface ModularWidgetsBundle {
   onToggleBluetooth?: () => void;
   onToggleAirplaneMode?: () => void;
   onRunSystemAction?: (action: string) => void;
+  media?: MediaPayload | null;
+  mediaLyrics?: LyricsPayload;
+  mediaLivePositionMs?: number;
+  mediaPrefs?: MediaPreferences;
+  mediaIsShuffleActive?: boolean | null;
+  lastActiveMediaSource?: "local" | "radio" | "smtc" | null;
+  localMedia?: LocalMediaController;
+  onMediaTogglePlayPause?: () => void;
+  onMediaNext?: () => void;
+  onMediaPrev?: () => void;
+  onMediaSeekMs?: (positionMs: number) => void;
+  onMediaToggleShuffle?: () => void;
+  onMediaStop?: () => void;
+  onUpdateMediaPrefs?: (next: MediaPreferences) => void;
+  onSelectMediaSource?: (source: "local" | "radio" | "smtc") => void;
+  onOpenMediaSettings?: () => void;
+  webRadio?: WebRadioController;
+  onPauseForRadio?: () => void;
+  onOpenRadioSettings?: () => void;
 }
 
 interface DragSession {
@@ -174,6 +212,10 @@ function getModuleDisplayName(
       return t("modGrid.quickTogglesTitle");
     case "colorpicker":
       return t("modGrid.colorPicker");
+    case "media":
+      return t("plugins.media");
+    case "webradio":
+      return t("settings.sections.radio");
     default:
       return getModuleRegistryEntry(moduleId)?.label ?? moduleId;
   }
@@ -232,6 +274,22 @@ export function ModularPanelIcon({ id, className = "h-3.5 w-3.5 shrink-0" }: { i
         <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
           <path d="m2 22 1-1h3l9-9" />
           <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+        </svg>
+      );
+    case "media":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+      );
+    case "webradio":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="2" />
+          <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7" />
+          <path d="M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13" />
         </svg>
       );
     case "star":
@@ -413,6 +471,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const [settingsPanelRect, setSettingsPanelRect] = useState<DOMRect | null>(null);
   const [clockPrefsCache, setClockPrefsCache] = useState<Record<string, ClockModulePrefs>>({});
   const [weatherIconOverride, setWeatherIconOverride] = useState<WeatherCardStyleOverride>(loadWeatherCardIconOverride);
+  const [mediaCardPrefs, setMediaCardPrefs] = useState<MediaCardPrefs>(loadMediaCardPrefs);
+  const [radioCardPrefs, setRadioCardPrefs] = useState<WebRadioCardPrefs>(loadWebRadioCardPrefs);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -1176,6 +1236,55 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         );
       case "colorpicker":
         return <ColorPickerPanel />;
+      case "media":
+        return (
+          <MediaModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            media={widgets.media ?? null}
+            lyrics={
+              widgets.mediaLyrics ?? {
+                trackKey: "",
+                status: "idle",
+                instrumental: false,
+                sourceTitle: null,
+                sourceArtist: null,
+                lines: [],
+              }
+            }
+            livePositionMs={widgets.mediaLivePositionMs ?? 0}
+            lyricsOffsetMs={widgets.mediaPrefs?.lyricsOffsetMs ?? 0}
+            isShuffleActive={widgets.mediaIsShuffleActive ?? null}
+            lastActiveSource={widgets.lastActiveMediaSource ?? null}
+            localMedia={widgets.localMedia}
+            cardPrefs={mediaCardPrefs}
+            editMode={editMode}
+            onTogglePlayPause={() => widgets.onMediaTogglePlayPause?.()}
+            onNext={() => widgets.onMediaNext?.()}
+            onPrev={() => widgets.onMediaPrev?.()}
+            onSeekMs={(pos) => widgets.onMediaSeekMs?.(pos)}
+            onToggleShuffle={widgets.onMediaToggleShuffle}
+            onStopMedia={widgets.onMediaStop}
+            onSelectSource={widgets.onSelectMediaSource}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
+          />
+        );
+      case "webradio":
+        return (
+          <WebRadioModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            webRadio={widgets.webRadio}
+            cardPrefs={radioCardPrefs}
+            editMode={editMode}
+            onPauseForRadio={widgets.onPauseForRadio}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
+          />
+        );
       default:
         return null;
     }
@@ -1300,7 +1409,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             const isDraggedSelf = draggingKey === modKey;
             const isShaking = shakeKey === modKey;
             const cardPadding =
-              mod.id === "clock" || mod.id === "weather"
+              mod.id === "clock" || mod.id === "weather" || mod.id === "media" || mod.id === "webradio"
                 ? "p-0"
                 : mod.colSpan === 1 || mod.rowSpan === 1
                 ? "p-2"
@@ -1879,6 +1988,48 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             }}
             onRefresh={() => widgets.onRefreshWeather?.()}
             onOpenFullSettings={widgets.onOpenWeatherSettings}
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "media" && (
+          <MediaSettingsPopover
+            cardPrefs={mediaCardPrefs}
+            mediaPrefs={widgets.mediaPrefs}
+            localMedia={widgets.localMedia}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onChangeCardPrefs={(patch) => {
+              setMediaCardPrefs((prev) => {
+                const next: MediaCardPrefs = { ...prev, ...patch };
+                saveMediaCardPrefs(next);
+                return next;
+              });
+            }}
+            onUpdateMediaPrefs={widgets.onUpdateMediaPrefs}
+            onSelectSource={widgets.onSelectMediaSource}
+            onOpenFullSettings={widgets.onOpenMediaSettings}
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "webradio" && (
+          <WebRadioSettingsPopover
+            webRadio={widgets.webRadio}
+            cardPrefs={radioCardPrefs}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onChangeCardPrefs={(patch) => {
+              setRadioCardPrefs((prev) => {
+                const next: WebRadioCardPrefs = { ...prev, ...patch };
+                saveWebRadioCardPrefs(next);
+                return next;
+              });
+            }}
+            onPauseForRadio={widgets.onPauseForRadio}
+            onOpenFullSettings={widgets.onOpenRadioSettings}
             onClose={() => setOpenSettingsKey(null)}
           />
         )}

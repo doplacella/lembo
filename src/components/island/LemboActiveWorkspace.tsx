@@ -313,6 +313,22 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     [panelLayouts.layoutsState.panels]
   );
 
+  const visibleModularPanelForMedia = activeCustomPanelId
+    ? customPanels.find((p) => p.id === activeCustomPanelId) ?? null
+    : activePlugin === "notes"
+    ? panelLayouts.layoutsState.panels.find((p) => p.id === "focus") ?? null
+    : null;
+  const hasModularMediaVisible = Boolean(
+    visibleModularPanelForMedia?.items.some((m) => m.id === "media")
+  );
+  const hasModularRadioVisible = Boolean(
+    visibleModularPanelForMedia?.items.some((m) => m.id === "webradio")
+  );
+  const hasModularMediaVisibleRef = useRef<boolean>(false);
+  hasModularMediaVisibleRef.current = hasModularMediaVisible;
+  const hasModularRadioVisibleRef = useRef<boolean>(false);
+  hasModularRadioVisibleRef.current = hasModularRadioVisible;
+
   useEffect(() => {
     if (activeCustomPanelId && !customPanels.some((p) => p.id === activeCustomPanelId)) {
       setActiveCustomPanelId(null);
@@ -351,7 +367,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     seekToMs,
     retryLyrics,
   } = useSmtcMedia({
-    positionTickMs: activePlugin === "media" ? 250 : 0,
+    positionTickMs: activePlugin === "media" || hasModularMediaVisible ? 250 : 0,
     skipApps: true,
   });
   const { sysmon, cpuHistory, ramHistory, killError, terminateProcess } = useSysMon();
@@ -1305,15 +1321,48 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     ? COLLAPSED_HEIGHT + contentHeight
     : COLLAPSED_HEIGHT;
 
+  const handleTelemetryRadioMeta = useCallback(
+    (active: boolean) => {
+      webRadio.setMetadataPanelActive(
+        active || hasModularRadioVisibleRef.current || hasModularMediaVisibleRef.current
+      );
+    },
+    [webRadio.setMetadataPanelActive]
+  );
+
+  const handleTelemetryLocalMediaTick = useCallback(
+    (active: boolean) => {
+      localMedia.setTickActive(active || hasModularMediaVisibleRef.current);
+    },
+    [localMedia.setTickActive]
+  );
+
   useIslandActiveTelemetry({
     activePlugin,
     telemetryTab,
     dropShelfClearOnExit: dropShelfPrefs.clearOnExit,
     setDropShelfClearOnExit,
     autoSyncIconsIfNeeded: webRadio.autoSyncIconsIfNeeded,
-    setMetadataPanelActive: webRadio.setMetadataPanelActive,
-    setLocalMediaTickActive: localMedia.setTickActive,
+    setMetadataPanelActive: handleTelemetryRadioMeta,
+    setLocalMediaTickActive: handleTelemetryLocalMediaTick,
   });
+
+  useEffect(() => {
+    webRadio.setMetadataPanelActive(
+      activePlugin === "media" || hasModularRadioVisible || hasModularMediaVisible
+    );
+    localMedia.setTickActive(activePlugin === "media" || hasModularMediaVisible);
+    if (hasModularRadioVisible) {
+      webRadio.autoSyncIconsIfNeeded();
+    }
+  }, [
+    activePlugin,
+    hasModularMediaVisible,
+    hasModularRadioVisible,
+    localMedia.setTickActive,
+    webRadio.autoSyncIconsIfNeeded,
+    webRadio.setMetadataPanelActive,
+  ]);
 
   const { lastSentBackdropRef, nativeAcrylicVisible } =
     useIslandMorphEngine({
@@ -1572,6 +1621,25 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     onToggleBluetooth: toggleBluetooth,
     onToggleAirplaneMode: toggleAirplaneMode,
     onRunSystemAction: runSystemAction,
+    media,
+    mediaLyrics: lyrics,
+    mediaLivePositionMs: livePositionMs,
+    mediaPrefs,
+    mediaIsShuffleActive: isShuffleActive,
+    lastActiveMediaSource: lastActiveSource,
+    localMedia,
+    onMediaTogglePlayPause: togglePlayPause,
+    onMediaNext: nextTrack,
+    onMediaPrev: prevTrack,
+    onMediaSeekMs: seekToMs,
+    onMediaToggleShuffle: toggleShuffle,
+    onMediaStop: stopPlayback,
+    onUpdateMediaPrefs,
+    onSelectMediaSource,
+    onOpenMediaSettings: () => openSettings("media"),
+    webRadio,
+    onPauseForRadio,
+    onOpenRadioSettings: () => openSettings("radio"),
   };
 
   return (

@@ -61,6 +61,14 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.equal(isSpanSupportedForModule("colorpicker", 2, 2), false);
   assert.equal(isSpanSupportedForModule("notes", 2, 4), true);
   assert.equal(isSpanSupportedForModule("notes", 2, 5), false);
+  assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "media").singleton, true);
+  assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "webradio").singleton, true);
+  assert.equal(isSpanSupportedForModule("media", 1, 1), true);
+  assert.equal(isSpanSupportedForModule("media", 2, 1), true);
+  assert.equal(isSpanSupportedForModule("media", 3, 2), true);
+  assert.equal(isSpanSupportedForModule("webradio", 1, 1), true);
+  assert.equal(isSpanSupportedForModule("webradio", 1, 2), true);
+  assert.equal(isSpanSupportedForModule("webradio", 4, 2), true);
   assert.equal(clampGapPx(2), 4);
   assert.equal(clampGapPx(25), 14);
   assert.equal(clampGapPx(Number.NaN), 6);

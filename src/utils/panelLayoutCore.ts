@@ -239,6 +239,28 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     defaultRowSpan: 3,
     singleton: true,
   },
+  {
+    id: "media",
+    label: "Media Player",
+    minColSpan: 1,
+    maxColSpan: 7,
+    minRowSpan: 1,
+    maxRowSpan: 4,
+    defaultColSpan: 2,
+    defaultRowSpan: 1,
+    singleton: true,
+  },
+  {
+    id: "webradio",
+    label: "Web Radio",
+    minColSpan: 1,
+    maxColSpan: 7,
+    minRowSpan: 1,
+    maxRowSpan: 4,
+    defaultColSpan: 2,
+    defaultRowSpan: 1,
+    singleton: true,
+  },
 ];
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
