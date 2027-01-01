@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../../i18n";
 import { useCoverAccent, useIsDarkSurface } from "../../../hooks/useCoverAccent";
 import type { LocalMediaController } from "../../../hooks/useLocalMedia";
@@ -47,7 +47,9 @@ export interface KaraokeModuleCardProps {
   onNext?: () => void;
   onUpdateMediaPrefs?: (next: MediaPreferences) => void;
   cardPrefs?: KaraokeCardPrefs;
+  externalSettingsOpen?: boolean;
   onOpenSettings?: (anchorRect: DOMRect | null) => void;
+  onCloseSettings?: () => void;
   onPopoverOpenChange?: (open: boolean) => void;
 }
 
@@ -67,7 +69,9 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
   onNext,
   onUpdateMediaPrefs,
   cardPrefs = DEFAULT_KARAOKE_CARD_PREFS,
+  externalSettingsOpen = false,
   onOpenSettings,
+  onCloseSettings,
   onPopoverOpenChange,
 }) => {
   const { t } = useI18n();
@@ -239,9 +243,14 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
   };
 
   const openPopover = () => {
+    onCloseSettings?.();
     setAnchorRect(rootRef.current?.getBoundingClientRect() ?? null);
     setPopoverOpen(true);
   };
+
+  const handleClosePopover = useCallback(() => {
+    setPopoverOpen(false);
+  }, []);
 
   const isWide = colSpan >= 3;
   const isTall = rowSpan >= 2;
@@ -385,8 +394,9 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
       onAdjustOffset={(d) =>
         patchPrefs({ lyricsOffsetMs: Math.max(-15000, Math.min(15000, offsetMs + d)) })
       }
+      reassertBoundsKey={externalSettingsOpen}
       onResetOffset={() => patchPrefs({ lyricsOffsetMs: 0 })}
-      onClose={() => setPopoverOpen(false)}
+      onClose={handleClosePopover}
     />
   );
 

@@ -1631,10 +1631,12 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             onPrev={widgets.onMediaPrev}
             onNext={widgets.onMediaNext}
             cardPrefs={karaokeCardPrefs}
+            externalSettingsOpen={Boolean(openSettingsKey)}
             onUpdateMediaPrefs={widgets.onUpdateMediaPrefs}
             onOpenSettings={(anchorRect) =>
               toggleWidgetSettingsPopover(modKey, anchorRect)
             }
+            onCloseSettings={() => setOpenSettingsKey(null)}
             onPopoverOpenChange={setKaraokePopoverOpen}
           />
         );

@@ -107,6 +107,7 @@ export interface KaraokePopoverProps {
   onChangeMode: (mode: KaraokeHighlightMode) => void;
   onChangeFontSize: (size: KaraokeFontSize) => void;
   onAdjustOffset: (deltaMs: number) => void;
+  reassertBoundsKey?: boolean | number | string | null;
   onResetOffset: () => void;
   onClose: () => void;
 }
@@ -129,6 +130,7 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
   onChangeMode,
   onChangeFontSize,
   onAdjustOffset,
+  reassertBoundsKey,
   onResetOffset,
   onClose,
 }) => {
@@ -145,6 +147,8 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
   const mountedRef = useRef<boolean>(true);
   const activeLineRef = useRef<HTMLDivElement | null>(null);
   const lastSentBoundsRef = useRef<string>("");
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const effectivePosMs = Math.max(0, positionMs + offsetMs);
   const activeIdx = useMemo(
@@ -153,15 +157,25 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
   );
 
   const reportBounds = useCallback((next: PopoverRect, force = false) => {
-    const key = `${next.left},${next.top},${next.width},${next.height}`;
+    const domRect = dialogRef.current?.getBoundingClientRect();
+    const effective =
+      domRect && domRect.width > 0 && domRect.height > 0
+        ? {
+            left: Math.round(domRect.left),
+            top: Math.round(domRect.top),
+            width: Math.round(domRect.width),
+            height: Math.round(domRect.height),
+          }
+        : next;
+    const key = `${effective.left},${effective.top},${effective.width},${effective.height}`;
     if (!force && lastSentBoundsRef.current === key) return;
     lastSentBoundsRef.current = key;
     invoke("update_popover_interactive_bounds", {
       rect: {
-        x: next.left,
-        y: next.top,
-        width: next.width,
-        height: next.height,
+        x: effective.left,
+        y: effective.top,
+        width: effective.width,
+        height: effective.height,
         earWidth: 0,
       },
     }).catch(() => {});
@@ -188,6 +202,14 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
 
   useEffect(() => {
     mountedRef.current = true;
+    lastSentBoundsRef.current = "";
+    reportBounds(rectRef.current, true);
+    const reassertRaf = window.requestAnimationFrame(() => {
+      if (mountedRef.current && !interactingRef.current) {
+        reportBounds(rectRef.current, true);
+      }
+    });
+
     const onResize = () => {
       setRect((prev) => {
         const next = clampRect(prev);
@@ -199,13 +221,14 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
       mountedRef.current = false;
+      window.cancelAnimationFrame(reassertRaf);
       cleanupRef.current?.();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("keydown", onKeyDown, true);
@@ -216,7 +239,18 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
       lastSentBoundsRef.current = "";
       invoke("update_popover_interactive_bounds", { rect: null }).catch(() => {});
     };
-  }, [onClose]);
+  }, [reportBounds]);
+
+  // Ripristina i bounds interattivi dopo la chiusura di eventuali popover impostazioni fratelli
+  useEffect(() => {
+    if (reassertBoundsKey) return;
+    const rafId = window.requestAnimationFrame(() => {
+      if (mountedRef.current && !interactingRef.current) {
+        reportBounds(rectRef.current, true);
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [reassertBoundsKey, reportBounds]);
 
   useEffect(() => {
     if (!interactingRef.current && activeIdx >= 0 && activeLineRef.current) {
@@ -392,7 +426,7 @@ export const KaraokePopover: React.FC<KaraokePopoverProps> = ({
         width: rect.width,
         height: rect.height,
       }}
-      className={`fixed z-[9000] flex flex-col overflow-hidden rounded-2xl border border-black/15 bg-white/95 text-zinc-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-zinc-950/95 dark:text-zinc-100 ${
+      className={`pointer-events-auto fixed z-[9000] flex flex-col overflow-hidden rounded-2xl border border-black/15 bg-white/95 text-zinc-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-zinc-950/95 dark:text-zinc-100 ${
         isInteracting ? "select-none ring-1 ring-[var(--wdi-accent)]/60" : ""
       }`}
     >
