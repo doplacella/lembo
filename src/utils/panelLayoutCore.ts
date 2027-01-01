@@ -44,6 +44,8 @@ export interface ModuleRegistryEntry {
   defaultColSpan: number;
   defaultRowSpan: number;
   singleton: boolean;
+  /** Discreet allowed footprints (e.g. ["1x1", "2x1", "3x2"]). */
+  allowedSpans?: readonly string[];
 }
 
 export interface PanelGeometryOptions {
@@ -155,23 +157,25 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     id: "notes",
     label: "Note Rapide",
     minColSpan: 1,
-    maxColSpan: 12,
-    minRowSpan: 2,
-    maxRowSpan: 4,
+    maxColSpan: 3,
+    minRowSpan: 1,
+    maxRowSpan: 2,
     defaultColSpan: 2,
     defaultRowSpan: 2,
     singleton: true,
+    allowedSpans: ["1x1", "2x1", "2x2", "3x2"],
   },
   {
     id: "pomodoro",
     label: "Timer Pomodoro",
     minColSpan: 1,
-    maxColSpan: 4,
+    maxColSpan: 2,
     minRowSpan: 1,
     maxRowSpan: 3,
     defaultColSpan: 2,
     defaultRowSpan: 2,
     singleton: true,
+    allowedSpans: ["1x1", "2x1", "2x2", "2x3"],
   },
   {
     id: "clock",
@@ -231,46 +235,74 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
   {
     id: "quicktoggles",
     label: "Toggle Rapidi",
-    minColSpan: 2,
-    maxColSpan: 12,
+    minColSpan: 1,
+    maxColSpan: 2,
     minRowSpan: 1,
-    maxRowSpan: 2,
+    maxRowSpan: 1,
     defaultColSpan: 2,
     defaultRowSpan: 1,
     singleton: true,
+    allowedSpans: ["1x1", "2x1"],
   },
   {
     id: "colorpicker",
     label: "Color Picker",
-    minColSpan: 2,
-    maxColSpan: 4,
-    minRowSpan: 3,
-    maxRowSpan: 4,
+    minColSpan: 1,
+    maxColSpan: 2,
+    minRowSpan: 1,
+    maxRowSpan: 2,
     defaultColSpan: 2,
-    defaultRowSpan: 3,
+    defaultRowSpan: 2,
     singleton: true,
+    allowedSpans: ["1x1", "2x1", "2x2"],
   },
   {
     id: "media",
     label: "Media Player",
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: 3,
     minRowSpan: 1,
-    maxRowSpan: 4,
+    maxRowSpan: 2,
     defaultColSpan: 2,
     defaultRowSpan: 1,
     singleton: true,
+    allowedSpans: ["1x1", "2x1", "3x1", "3x2"],
   },
   {
     id: "webradio",
     label: "Web Radio",
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: 3,
     minRowSpan: 1,
-    maxRowSpan: 4,
+    maxRowSpan: 2,
     defaultColSpan: 2,
     defaultRowSpan: 1,
     singleton: true,
+    allowedSpans: ["1x1", "2x1", "3x1", "3x2"],
+  },
+  {
+    id: "karaoke",
+    label: "Karaoke",
+    minColSpan: 2,
+    maxColSpan: 4,
+    minRowSpan: 1,
+    maxRowSpan: 3,
+    defaultColSpan: 3,
+    defaultRowSpan: 2,
+    singleton: true,
+    allowedSpans: ["2x1", "2x2", "3x1", "3x2", "4x2", "4x3"],
+  },
+  {
+    id: "launcher",
+    label: "Launcher",
+    minColSpan: 1,
+    maxColSpan: 3,
+    minRowSpan: 1,
+    maxRowSpan: 1,
+    defaultColSpan: 2,
+    defaultRowSpan: 1,
+    singleton: true,
+    allowedSpans: ["1x1", "2x1", "3x1"],
   },
 ];
 
@@ -331,6 +363,88 @@ export function generateModuleInstanceKey(
   return `${moduleId}-${seq}`;
 }
 
+export function getAllowedSpansForModule(
+  moduleId: string,
+  registry: readonly ModuleRegistryEntry[] = DEFAULT_MODULE_REGISTRY
+): string[] {
+  const entry = getModuleRegistryEntry(moduleId, registry);
+  if (!entry) return [];
+  if (entry.allowedSpans && entry.allowedSpans.length > 0) {
+    return [...entry.allowedSpans];
+  }
+  const out: string[] = [];
+  for (let r = entry.minRowSpan; r <= entry.maxRowSpan; r++) {
+    for (let c = entry.minColSpan; c <= entry.maxColSpan; c++) {
+      out.push(`${c}x${r}`);
+    }
+  }
+  return out;
+}
+
+function parseSpanKey(spanKey: string): { colSpan: number; rowSpan: number } | null {
+  const match = /^(\d+)x(\d+)$/.exec(spanKey);
+  if (!match) return null;
+  const colSpan = Number(match[1]);
+  const rowSpan = Number(match[2]);
+  if (!Number.isInteger(colSpan) || !Number.isInteger(rowSpan)) return null;
+  return { colSpan, rowSpan };
+}
+
+export function resolveNearestAllowedSpan(
+  moduleId: string,
+  colSpan: number,
+  rowSpan: number,
+  maxCols: number,
+  maxRows: number,
+  registry: readonly ModuleRegistryEntry[] = DEFAULT_MODULE_REGISTRY
+): { colSpan: number; rowSpan: number } | null {
+  const entry = getModuleRegistryEntry(moduleId, registry);
+  if (!entry) return null;
+  const allowed = getAllowedSpansForModule(moduleId, registry)
+    .map(parseSpanKey)
+    .filter((s): s is { colSpan: number; rowSpan: number } => Boolean(s))
+    .filter((s) => s.colSpan <= maxCols && s.rowSpan <= maxRows);
+  if (allowed.length === 0) return null;
+  allowed.sort((a, b) => {
+    const da = Math.abs(a.colSpan - colSpan) + Math.abs(a.rowSpan - rowSpan);
+    const db = Math.abs(b.colSpan - colSpan) + Math.abs(b.rowSpan - rowSpan);
+    if (da !== db) return da - db;
+    return b.colSpan * b.rowSpan - a.colSpan * a.rowSpan;
+  });
+  return allowed[0];
+}
+
+export function stepModuleSpan(
+  moduleId: string,
+  currentColSpan: number,
+  currentRowSpan: number,
+  axis: "col" | "row",
+  delta: -1 | 1,
+  maxCols: number,
+  maxRows: number,
+  registry: readonly ModuleRegistryEntry[] = DEFAULT_MODULE_REGISTRY
+): { colSpan: number; rowSpan: number } | null {
+  const candidates = getAllowedSpansForModule(moduleId, registry)
+    .map(parseSpanKey)
+    .filter((s): s is { colSpan: number; rowSpan: number } => Boolean(s))
+    .filter((s) => s.colSpan <= maxCols && s.rowSpan <= maxRows)
+    .filter((s) => {
+      const val = axis === "col" ? s.colSpan : s.rowSpan;
+      const cur = axis === "col" ? currentColSpan : currentRowSpan;
+      return delta > 0 ? val > cur : val < cur;
+    });
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => {
+    const otherA = axis === "col" ? Math.abs(a.rowSpan - currentRowSpan) : Math.abs(a.colSpan - currentColSpan);
+    const otherB = axis === "col" ? Math.abs(b.rowSpan - currentRowSpan) : Math.abs(b.colSpan - currentColSpan);
+    if (otherA !== otherB) return otherA - otherB;
+    const mainA = axis === "col" ? Math.abs(a.colSpan - currentColSpan) : Math.abs(a.rowSpan - currentRowSpan);
+    const mainB = axis === "col" ? Math.abs(b.colSpan - currentColSpan) : Math.abs(b.rowSpan - currentRowSpan);
+    return mainA - mainB;
+  });
+  return candidates[0];
+}
+
 export function isSpanSupportedForModule(
   moduleId: string,
   colSpan: number,
@@ -340,6 +454,9 @@ export function isSpanSupportedForModule(
   const entry = getModuleRegistryEntry(moduleId, registry);
   if (!entry) return false;
   if (!Number.isInteger(colSpan) || !Number.isInteger(rowSpan)) return false;
+  if (entry.allowedSpans && entry.allowedSpans.length > 0) {
+    return entry.allowedSpans.includes(`${colSpan}x${rowSpan}`);
+  }
   return (
     colSpan >= entry.minColSpan &&
     colSpan <= entry.maxColSpan &&
@@ -1297,17 +1414,21 @@ export function sanitizePanelLayoutsState(
 
         const col = rawItem.col;
         const row = rawItem.row;
-        const colSpan = rawItem.colSpan;
-        const rowSpan = rawItem.rowSpan;
+        const rawColSpan = rawItem.colSpan;
+        const rawRowSpan = rawItem.rowSpan;
         if (
           typeof col !== "number" ||
           typeof row !== "number" ||
-          typeof colSpan !== "number" ||
-          typeof rowSpan !== "number"
+          typeof rawColSpan !== "number" ||
+          typeof rawRowSpan !== "number"
         ) {
           continue;
         }
-        if (!isSpanSupportedForModule(modId, colSpan, rowSpan, registry)) continue;
+        const resolvedSpan = isSpanSupportedForModule(modId, rawColSpan, rawRowSpan, registry)
+          ? { colSpan: rawColSpan, rowSpan: rawRowSpan }
+          : resolveNearestAllowedSpan(modId, rawColSpan, rawRowSpan, cols, rows, registry);
+        if (!resolvedSpan) continue;
+        const { colSpan, rowSpan } = resolvedSpan;
         if (!canPlaceRectAt(tempPanel, col, row, colSpan, rowSpan)) continue;
 
         let instanceKey =
@@ -1387,6 +1508,8 @@ export const MODULAR_TO_CAPABILITY_IDS: Record<string, readonly string[]> = {
   volume: ["volume"],
   quicktoggles: ["quickactions", "bt_manager", "wifi_manager"],
   colorpicker: ["colorpicker"],
+  karaoke: ["smtc", "local_media", "webradio"],
+  launcher: [],
 };
 
 export const BAR_PLUGIN_TO_CAPABILITY_IDS: Record<string, readonly string[]> = {

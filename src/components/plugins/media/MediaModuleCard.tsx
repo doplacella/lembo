@@ -439,16 +439,16 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
         </button>
 
         <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between self-stretch py-0.5">
-          <div className="min-w-0 pr-5">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-[11px] font-bold leading-tight">
+          <div className={`min-w-0 ${colSpan >= 3 ? "pr-6" : "pr-5"}`}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="min-w-0 truncate text-[11px] font-bold leading-tight">
                 {titleText}
               </span>
-              <span className="shrink-0 rounded bg-black/8 px-1 py-px text-[7.5px] font-bold uppercase opacity-70 dark:bg-white/12">
+              <span className="shrink-0 rounded bg-black/8 px-1 py-px text-[7px] font-bold uppercase opacity-75 dark:bg-white/12">
                 {sourceLabel}
               </span>
             </div>
-            <div className="truncate text-[9px] leading-tight opacity-65">
+            <div className="truncate text-[8.5px] leading-tight opacity-65">
               {artistText}
             </div>
           </div>
@@ -685,7 +685,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
       : "lyrics";
 
   const isWideConsole = colSpan >= 3;
-  const maxQueueItems = isWideConsole ? 5 : 2;
+  const maxQueueItems = isWideConsole ? 7 : 2;
   const activeLyricLine =
     lyricIdx >= 0 && lyricIdx < activeLyrics.lines.length
       ? activeLyrics.lines[lyricIdx]
@@ -780,25 +780,25 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
   );
 
   const playerCore = (
-    <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5">
-      <div className="flex min-w-0 items-center gap-2 pr-4">
-        <CoverThumb
-          src={artSrc}
-          alt={titleText}
-          sizeClass={isWideConsole ? "h-[58px] w-[58px]" : "h-[46px] w-[46px]"}
-          roundedClass="rounded-xl"
-          accentHex={accentHex}
-        />
-        <div className="min-w-0 flex-1">
-          <span className="inline-block rounded bg-black/8 px-1 py-px text-[7px] font-bold uppercase tracking-wide opacity-70 dark:bg-white/12">
+    <div className="flex min-h-0 flex-1 flex-col justify-between gap-1">
+      <div className="flex min-w-0 flex-col items-center text-center">
+        <div className="relative">
+          <CoverThumb
+            src={artSrc}
+            alt={titleText}
+            sizeClass={isWideConsole ? "h-[82px] w-[82px]" : "h-[56px] w-[56px]"}
+            roundedClass="rounded-2xl"
+            accentHex={accentHex}
+          />
+          <span className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-black/65 px-1.5 py-px text-[6.5px] font-bold uppercase tracking-wide text-white backdrop-blur-xs">
             {sourceLabel}
           </span>
-          <div className="mt-0.5 truncate text-[11px] font-bold leading-tight">
-            {titleText}
-          </div>
-          <div className="mt-0.5 truncate text-[8.5px] leading-tight opacity-65">
-            {artistText}
-          </div>
+        </div>
+        <div className="mt-1 w-full truncate text-[11.5px] font-bold leading-tight">
+          {titleText}
+        </div>
+        <div className="w-full truncate text-[8.5px] leading-tight opacity-65">
+          {artistText}
         </div>
       </div>
 
@@ -938,7 +938,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
       {hoverGear}
 
       {isWideConsole ? (
-        <div className="relative z-10 grid h-full min-h-0 grid-cols-[minmax(150px,1.1fr)_minmax(0,0.9fr)] gap-2">
+        <div className="relative z-10 grid h-full min-h-0 grid-cols-[140px_minmax(0,1fr)] gap-2">
           {playerCore}
           {secondaryPanel}
         </div>

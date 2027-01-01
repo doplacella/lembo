@@ -1867,6 +1867,16 @@ export const IT_MESSAGES = {
   "gallery.title": "Galleria Widget",
   "gallery.toggleBtn": "Galleria",
   "gallery.toggleTitle": "Mostra/nascondi la galleria widget staccata",
+  "gallery.desc.karaoke": "Testi live e popover",
+  "gallery.desc.launcher": "App rapide orizzontali",
+  "karaoke.closePopover": "Chiudi popover Karaoke",
+  "karaoke.noTrackTitle": "Nessun brano attivo",
+  "karaoke.openPopover": "Apri popover Karaoke ridimensionabile",
+  "karaoke.resizeHint": "Trascina per ridimensionare",
+  "launcher.dragHint": "Trascina o usa la rotella per scorrere",
+  "launcher.suggestedBadge": "Auto",
+  "modGrid.karaokeTitle": "Karaoke",
+  "modGrid.launcherTitle": "Launcher",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

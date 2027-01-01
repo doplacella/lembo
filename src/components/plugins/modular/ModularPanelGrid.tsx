@@ -37,12 +37,14 @@ import {
   renamePanel,
   resizeModuleWithRelocation,
   resizePanelGrid,
+  stepModuleSpan,
 } from "../../../utils/panelLayoutCore";
 import type {
   BatteryPayload,
   BatteryPreferences,
   BluetoothBatteryDevice,
   CalendarEventItem,
+  CustomLauncherItem,
   LyricsPayload,
   MediaPayload,
   MediaPreferences,
@@ -149,6 +151,12 @@ const WebRadioModuleCard = lazy(() =>
 );
 const ColorPickerPanel = lazy(() =>
   import("../ColorPickerPanel").then((m) => ({ default: m.ColorPickerPanel }))
+);
+const KaraokeModuleCard = lazy(() =>
+  import("../karaoke/KaraokeModuleCard").then((m) => ({ default: m.KaraokeModuleCard }))
+);
+const LauncherModuleCard = lazy(() =>
+  import("../launcher/LauncherModuleCard").then((m) => ({ default: m.LauncherModuleCard }))
 );
 
 const ClockSettingsOverlay = lazy(() =>
@@ -271,6 +279,8 @@ export interface ModularWidgetsBundle {
   onEmptyRecycleBin?: () => void;
   onUpdateNotesPrefs?: (patch: Partial<NotesPreferences>) => void;
   onUpdatePomodoroPrefs?: (patch: Partial<PomodoroPreferences>) => void;
+  customLauncherItems?: CustomLauncherItem[];
+  onLaunchCustomTarget?: (targetPath: string) => void;
   onOpenSectionSettings?: (section: string) => void;
 }
 
@@ -325,6 +335,10 @@ function getModuleDisplayName(
       return t("plugins.media");
     case "webradio":
       return t("settings.sections.radio");
+    case "karaoke":
+      return t("modGrid.karaokeTitle");
+    case "launcher":
+      return t("modGrid.launcherTitle");
     default:
       return getModuleRegistryEntry(moduleId)?.label ?? moduleId;
   }
@@ -399,6 +413,22 @@ export function ModularPanelIcon({ id, className = "h-3.5 w-3.5 shrink-0" }: { i
           <circle cx="12" cy="12" r="2" />
           <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7" />
           <path d="M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13" />
+        </svg>
+      );
+    case "karaoke":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+          <line x1="12" x2="12" y1="19" y2="22" />
+        </svg>
+      );
+    case "launcher":
+      return (
+        <svg className={`${className} wdi-accent-icon`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <rect x="3" y="8" width="4" height="8" rx="1" />
+          <rect x="10" y="6" width="4" height="12" rx="1" />
+          <rect x="17" y="8" width="4" height="8" rx="1" />
         </svg>
       );
     case "star":
@@ -623,6 +653,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     }
   });
   const [colorPickerClearSeq, setColorPickerClearSeq] = useState<number>(0);
+  const [karaokePopoverOpen, setKaraokePopoverOpen] = useState<boolean>(false);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -694,7 +725,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   }, [openSettingsKey, panel.items]);
 
   useEffect(() => {
-    onWidgetSettingsOpenChangeRef.current?.(Boolean(openSettingsKey || (editMode && galleryOpen)));
+    onWidgetSettingsOpenChangeRef.current?.(Boolean(openSettingsKey || karaokePopoverOpen || (editMode && galleryOpen)));
     if (!openSettingsKey) {
       setSettingsAnchorRect(null);
       setSettingsPanelRect(null);
@@ -721,7 +752,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", refreshRects);
     };
-  }, [openSettingsKey, galleryOpen, editMode, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
+  }, [openSettingsKey, karaokePopoverOpen, galleryOpen, editMode, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
 
   // Traccia la posizione del pannello per ancorare la Galleria Widget staccata sotto la notch
   useEffect(() => {
@@ -1340,6 +1371,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             notes={widgets.notes}
             prefs={widgets.notesPrefs}
             compact={mod.colSpan === 1}
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
             cardPrefs={notesCardPrefs}
             editMode={editMode}
             onAddItem={widgets.onAddNote}
@@ -1485,6 +1518,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       case "colorpicker":
         return (
           <ColorPickerPanel
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
             defaultFormat={colorPickerDefaultFmt}
             clearHistorySeq={colorPickerClearSeq}
             cardPrefs={colorPickerCardPrefs}
@@ -1541,6 +1576,45 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             onOpenSettings={(anchorRect) =>
               toggleWidgetSettingsPopover(modKey, anchorRect)
             }
+          />
+        );
+      case "karaoke":
+        return (
+          <KaraokeModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            media={widgets.media ?? null}
+            lyrics={
+              widgets.mediaLyrics ?? {
+                trackKey: "",
+                status: "idle",
+                instrumental: false,
+                sourceTitle: null,
+                sourceArtist: null,
+                lines: [],
+              }
+            }
+            livePositionMs={widgets.mediaLivePositionMs ?? 0}
+            mediaPrefs={widgets.mediaPrefs}
+            localMedia={widgets.localMedia}
+            webRadio={widgets.webRadio}
+            lastActiveSource={widgets.lastActiveMediaSource ?? null}
+            editMode={editMode}
+            onTogglePlayPause={widgets.onMediaTogglePlayPause}
+            onPrev={widgets.onMediaPrev}
+            onNext={widgets.onMediaNext}
+            onUpdateMediaPrefs={widgets.onUpdateMediaPrefs}
+            onPopoverOpenChange={setKaraokePopoverOpen}
+          />
+        );
+      case "launcher":
+        return (
+          <LauncherModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            items={widgets.customLauncherItems}
+            editMode={editMode}
+            onLaunch={widgets.onLaunchCustomTarget}
           />
         );
       default:
@@ -1694,10 +1768,22 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             const isShaking = shakeKey === modKey;
             const cardPadding = "p-0";
 
-            const canShrinkW = Boolean(entry && mod.colSpan > entry.minColSpan);
-            const canGrowW = Boolean(entry && mod.colSpan < Math.min(entry.maxColSpan, panel.cols));
-            const canShrinkH = Boolean(entry && mod.rowSpan > entry.minRowSpan);
-            const canGrowH = Boolean(entry && mod.rowSpan < Math.min(entry.maxRowSpan, panel.rows));
+            const shrinkWTarget = entry
+              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "col", -1, panel.cols, panel.rows, DEFAULT_MODULE_REGISTRY)
+              : null;
+            const growWTarget = entry
+              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "col", 1, panel.cols, panel.rows, DEFAULT_MODULE_REGISTRY)
+              : null;
+            const shrinkHTarget = entry
+              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "row", -1, panel.cols, panel.rows, DEFAULT_MODULE_REGISTRY)
+              : null;
+            const growHTarget = entry
+              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "row", 1, panel.cols, panel.rows, DEFAULT_MODULE_REGISTRY)
+              : null;
+            const canShrinkW = Boolean(shrinkWTarget);
+            const canGrowW = Boolean(growWTarget);
+            const canShrinkH = Boolean(shrinkHTarget);
+            const canGrowH = Boolean(growHTarget);
 
             return (
               <div
@@ -1768,7 +1854,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                       <button
                         type="button"
                         disabled={!canShrinkW}
-                        onClick={() => handleResizeModuleSpan(modKey, mod.colSpan - 1, mod.rowSpan)}
+                        onClick={() => shrinkWTarget && handleResizeModuleSpan(modKey, shrinkWTarget.colSpan, shrinkWTarget.rowSpan)}
                         title={t("modGrid.shrinkW")}
                         className={`rounded bg-black/6 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer ${
                           isNarrowCard ? "px-1 py-px" : "px-1"
@@ -1780,7 +1866,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                       <button
                         type="button"
                         disabled={!canGrowW}
-                        onClick={() => handleResizeModuleSpan(modKey, mod.colSpan + 1, mod.rowSpan)}
+                        onClick={() => growWTarget && handleResizeModuleSpan(modKey, growWTarget.colSpan, growWTarget.rowSpan)}
                         title={t("modGrid.growW")}
                         className={`rounded bg-black/6 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer ${
                           isNarrowCard ? "px-1 py-px" : "px-1"
@@ -1792,7 +1878,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                       <button
                         type="button"
                         disabled={!canShrinkH}
-                        onClick={() => handleResizeModuleSpan(modKey, mod.colSpan, mod.rowSpan - 1)}
+                        onClick={() => shrinkHTarget && handleResizeModuleSpan(modKey, shrinkHTarget.colSpan, shrinkHTarget.rowSpan)}
                         title={t("modGrid.shrinkH")}
                         className={`rounded bg-black/6 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer ${
                           isNarrowCard ? "px-1 py-px" : "px-1"
@@ -1804,7 +1890,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                       <button
                         type="button"
                         disabled={!canGrowH}
-                        onClick={() => handleResizeModuleSpan(modKey, mod.colSpan, mod.rowSpan + 1)}
+                        onClick={() => growHTarget && handleResizeModuleSpan(modKey, growHTarget.colSpan, growHTarget.rowSpan)}
                         title={t("modGrid.growH")}
                         className={`rounded bg-black/6 leading-tight hover:bg-black/14 disabled:opacity-25 dark:bg-white/10 cursor-pointer ${
                           isNarrowCard ? "px-1 py-px" : "px-1"

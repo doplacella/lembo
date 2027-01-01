@@ -1052,7 +1052,7 @@ export const QuickTogglesModuleCard: React.FC<{
     }
   };
 
-  const maxTiles = rowSpan >= 2 ? (colSpan >= 4 ? 10 : colSpan >= 3 ? 8 : 6) : Math.max(4, colSpan * 2);
+  const maxTiles = colSpan === 1 ? 4 : 6;
   const tiles = [
     ...enabledIds.map(buildTile),
     ...(cardPrefs.showTerminalShortcut && !enabledIds.includes("terminal")
@@ -1068,7 +1068,7 @@ export const QuickTogglesModuleCard: React.FC<{
       : []),
   ].slice(0, maxTiles);
 
-  const cols = rowSpan >= 2 ? (colSpan >= 3 ? 3 : 2) : Math.min(tiles.length || 1, colSpan >= 3 ? 6 : 4);
+  const cols = colSpan === 1 ? 2 : 3;
 
   return (
     <div
@@ -1076,12 +1076,9 @@ export const QuickTogglesModuleCard: React.FC<{
       className={`group/qtoggles relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 ${padCls}`}
     >
       {gear}
-      <div className="pr-5 text-[9.5px] font-bold uppercase tracking-wider opacity-60">
-        {t("modGrid.quickTogglesTitle")}
-      </div>
       <div
         style={{ gridTemplateColumns: `repeat(${Math.max(1, cols)}, minmax(0, 1fr))` }}
-        className="grid flex-1 gap-1"
+        className="grid h-full flex-1 gap-1"
       >
         {tiles.map((tile) => (
           <button

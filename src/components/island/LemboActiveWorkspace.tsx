@@ -1716,6 +1716,10 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         ...patch,
       });
     },
+    customLauncherItems: dashboardPrefs.customLauncherItems,
+    onLaunchCustomTarget: (targetPath) => {
+      invoke("launch_custom_target", { targetPath }).catch(console.error);
+    },
     onOpenSectionSettings: (sec) => openSettings(sec),
   };
 

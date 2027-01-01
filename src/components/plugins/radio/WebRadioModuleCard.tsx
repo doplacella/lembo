@@ -306,8 +306,8 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
         >
           <StationLogo
             station={activeStation}
-            sizeClass={colSpan >= 3 ? "h-[68px] w-[68px]" : "h-[58px] w-[58px]"}
-            textSizeClass="text-[16px]"
+            sizeClass="h-[58px] w-[58px]"
+            textSizeClass="text-[15px]"
           />
         </button>
 
@@ -413,6 +413,33 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
             )}
           </div>
         </div>
+
+        {/* Q3: elenco stazioni compatto su 3x1 */}
+        {colSpan >= 3 && (
+          <div className="relative z-10 flex h-full w-[92px] shrink-0 flex-col gap-0.5 overflow-y-auto border-l border-black/8 pl-1.5 dark:border-white/10">
+            {stations.slice(0, 6).map((st) => {
+              const active = webRadio?.activeStationId === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => tuneStation(st)}
+                  className={`flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-[7.5px] leading-tight transition cursor-pointer ${
+                    active
+                      ? "bg-emerald-500/20 font-bold text-emerald-600 dark:text-emerald-300"
+                      : "hover:bg-black/6 dark:hover:bg-white/10"
+                  }`}
+                >
+                  <span
+                    style={{ backgroundColor: st.accentHex?.trim() || "#10b981" }}
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{st.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   }
@@ -541,7 +568,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
   // LAYOUT 3: 2x2+ (198x198 / 300x198 / 402x198 / 2x3) — Console stazioni
   // ---------------------------------------------------------------------------
   const gridCols = colSpan >= 4 ? 4 : colSpan >= 3 ? 3 : 2;
-  const maxStations = colSpan >= 4 ? 8 : colSpan >= 3 ? 6 : 4;
+  const maxStations = colSpan >= 3 ? 9 : 4;
   const shownStations = stations.slice(0, maxStations);
 
   return (
@@ -552,32 +579,32 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
       {backdropNode}
       {hoverGear}
 
-      {/* Header stazione attiva */}
-      <div className="relative z-10 flex min-w-0 items-center gap-2 pr-4">
+      {/* Top half Q1 (Logo) | Q2-Q3 (Info + Controlli, zero overlap sul logo) */}
+      <div className="relative z-10 flex min-w-0 items-center gap-2.5">
         <StationLogo
           station={activeStation}
-          sizeClass={colSpan >= 3 ? "h-[48px] w-[48px]" : "h-[40px] w-[40px]"}
-          roundedClass="rounded-xl"
-          textSizeClass="text-[12px]"
+          sizeClass={colSpan >= 3 ? "h-[78px] w-[78px]" : "h-[44px] w-[44px]"}
+          roundedClass="rounded-2xl"
+          textSizeClass="text-[18px]"
         />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1">
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/8 px-1.5 py-px text-[7px] font-bold uppercase dark:bg-white/12">
-              <span className={`h-1.5 w-1.5 rounded-full ${liveDotCls}`} />
-              {statusLabel}
-            </span>
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 self-stretch py-0.5 pr-4">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-1">
+              <span className="min-w-0 truncate text-[12px] font-extrabold leading-tight">
+                {stationName}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/8 px-1.5 py-px text-[7px] font-bold uppercase dark:bg-white/12">
+                <span className={`h-1.5 w-1.5 rounded-full ${liveDotCls}`} />
+                {statusLabel}
+              </span>
+            </div>
+            <div className="mt-0.5 truncate text-[9px] leading-tight opacity-65">
+              {errorMsg ? errorMsg : trackText}
+            </div>
           </div>
-          <div className="mt-0.5 truncate text-[11px] font-bold leading-tight">
-            {stationName}
-          </div>
-          <div className="mt-0.5 truncate text-[8.5px] leading-tight opacity-65">
-            {errorMsg ? errorMsg : trackText}
-          </div>
-        </div>
-      </div>
 
-      {/* Controlli principali */}
-      <div className="relative z-10 flex items-center justify-center gap-1.5">
+          {/* Controlli principali allineati in Q2-Q3 */}
+          <div className="flex items-center gap-1.5">
         <button
           type="button"
           disabled={stations.length < 2}
@@ -653,6 +680,8 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
             <rect x="6" y="6" width="12" height="12" rx="1.5" />
           </svg>
         </button>
+          </div>
+        </div>
       </div>
 
       {cardPrefs.showLiveLyrics && colSpan >= 3 && activeLyricText && (

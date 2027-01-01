@@ -65,6 +65,16 @@ export const WIDGET_GALLERY_META: Record<string, WidgetGalleryMeta> = {
     descKey: "gallery.desc.colorpicker",
     iconBg: "linear-gradient(135deg, #ec4899 0%, #8b5cf6 55%, #06b6d4 100%)",
   },
+  karaoke: {
+    category: "media",
+    descKey: "gallery.desc.karaoke",
+    iconBg: "linear-gradient(135deg, #f43f5e 0%, #a855f7 100%)",
+  },
+  launcher: {
+    category: "productivity",
+    descKey: "gallery.desc.launcher",
+    iconBg: "linear-gradient(135deg, #0ea5e9 0%, #10b981 100%)",
+  },
 };
 
 export function getWidgetGalleryCategory(
@@ -166,6 +176,22 @@ export const WidgetGalleryIconBadge: React.FC<{
           <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
             <path d="m2 22 1-1h3l9-9" />
             <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+          </svg>
+        );
+      case "karaoke":
+        return (
+          <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" x2="12" y1="19" y2="22" />
+          </svg>
+        );
+      case "launcher":
+        return (
+          <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+            <rect x="3" y="8" width="4" height="8" rx="1" />
+            <rect x="10" y="6" width="4" height="12" rx="1" />
+            <rect x="17" y="8" width="4" height="8" rx="1" />
           </svg>
         );
       default:
@@ -483,6 +509,50 @@ export const WidgetGalleryMiniPreview: React.FC<{ moduleId: string }> = ({
             <span>#0EA5E9</span>
             <span className="rounded bg-emerald-500/20 px-1 text-emerald-300">AA</span>
           </div>
+        </div>
+      );
+
+    case "karaoke":
+      return (
+        <div
+          aria-hidden="true"
+          className="flex h-[68px] w-full flex-col justify-between overflow-hidden rounded-xl bg-[#0b0b0f] p-1.5 ring-1 ring-inset ring-white/8"
+        >
+          <div className="flex items-center justify-between text-[6px] font-bold uppercase text-zinc-400">
+            <span className="rounded-full bg-fuchsia-500/20 px-1 text-fuchsia-300">Fill</span>
+            <span>⤢</span>
+          </div>
+          <div className="space-y-0.5 text-center leading-tight">
+            <div className="text-[7px] text-zinc-500">Nel blu dipinto</div>
+            <div className="text-[8.5px] font-extrabold text-fuchsia-300">di blu, felice</div>
+            <div className="text-[7px] text-zinc-500">di stare lassù</div>
+          </div>
+          <div className="flex items-center justify-center gap-1 text-[6px] text-zinc-500">
+            <span>-0.25s</span>
+            <span className="h-1 w-6 rounded-full bg-fuchsia-500/50" />
+            <span>+0.25s</span>
+          </div>
+        </div>
+      );
+
+    case "launcher":
+      return (
+        <div
+          aria-hidden="true"
+          className="flex h-[68px] w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl bg-[#0b0b0f] p-1.5 ring-1 ring-inset ring-white/8"
+        >
+          <div className="flex items-center gap-1">
+            <span className="text-[8px] text-zinc-500">‹</span>
+            {["#0ea5e9", "#10b981", "#f59e0b", "#6366f1", "#f43f5e"].map((bg) => (
+              <span
+                key={bg}
+                style={{ backgroundColor: bg }}
+                className="h-5 w-5 rounded-md opacity-90 shadow-xs"
+              />
+            ))}
+            <span className="text-[8px] text-zinc-500">›</span>
+          </div>
+          <span className="text-[6.5px] font-semibold text-zinc-400">VS Code · Explorer</span>
         </div>
       );
 

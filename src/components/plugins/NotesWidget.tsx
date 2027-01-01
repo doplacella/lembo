@@ -44,6 +44,8 @@ interface NotesExpandedCardProps {
   onDeleteItem: (id: string) => void;
   onClearCompleted: () => void;
   compact?: boolean;
+  colSpan?: number;
+  rowSpan?: number;
   cardPrefs?: NotesCardPrefs;
   editMode?: boolean;
   onOpenSettings?: (anchorRect: DOMRect | null) => void;
@@ -59,6 +61,8 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
   onDeleteItem,
   onClearCompleted,
   compact = false,
+  colSpan,
+  rowSpan,
   cardPrefs = DEFAULT_NOTES_CARD_PREFS,
   editMode = false,
   onOpenSettings,
@@ -77,6 +81,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
     setIsTodo(prefs.defaultIsTodo);
   }, [prefs.defaultIsTodo]);
   const [tagFilter, setTagFilter] = useState<"all" | NoteTag>("all");
+  const [quickOpen, setQuickOpen] = useState<boolean>(false);
   const [copiedList, setCopiedList] = useState(false);
 
   const baseItems = prefs.showCompleted
@@ -116,6 +121,82 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
     const idx = TAG_CYCLE.indexOf(cur);
     return TAG_CYCLE[(idx + 1) % TAG_CYCLE.length];
   };
+
+  if (colSpan === 1 && rowSpan === 1) {
+    return (
+      <div
+        ref={rootRef}
+        className="group/notes relative flex h-full min-h-0 w-full flex-col justify-between p-1.5"
+      >
+        {!editMode && onOpenSettings && (
+          <CardGearButton
+            title={t("notesPopover.title")}
+            hoverGroupClass="group-hover/notes:opacity-100"
+            onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+          />
+        )}
+        <div className={`flex items-center justify-between gap-1 ${onOpenSettings ? "pr-4" : ""}`}>
+          <span className="truncate text-[9.5px] font-extrabold leading-none">Note</span>
+          <span className="shrink-0 rounded bg-amber-400/20 px-1 py-px text-[8px] font-bold tabular-nums text-amber-300">
+            {pendingTodosCount}
+          </span>
+        </div>
+
+        <div className="my-1 min-h-0 flex-1 space-y-0.5 overflow-hidden">
+          {visibleItems.slice(0, 2).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                if (item.isTodo) onToggleDone(item.id);
+              }}
+              className="flex w-full items-center gap-1 rounded px-0.5 py-px text-left text-[8px] leading-tight hover:bg-black/6 dark:hover:bg-white/8 cursor-pointer"
+            >
+              <span className="shrink-0 opacity-75">
+                {item.isTodo ? (item.done ? "☑" : "☐") : "•"}
+              </span>
+              <span className={`truncate ${item.done ? "line-through opacity-50" : ""}`}>
+                {item.text}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {quickOpen ? (
+          <form
+            onSubmit={(e) => {
+              handleSubmit(e);
+              setQuickOpen(false);
+            }}
+            className="flex items-center gap-0.5"
+          >
+            <input
+              type="text"
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="..."
+              className="min-w-0 flex-1 rounded bg-black/8 px-1 py-0.5 text-[8.5px] outline-none dark:bg-white/10"
+            />
+            <button
+              type="submit"
+              className="rounded bg-amber-400/25 px-1 py-0.5 text-[8.5px] font-bold text-amber-300 cursor-pointer"
+            >
+              +
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setQuickOpen(true)}
+            className="w-full rounded-md bg-amber-400/18 py-0.5 text-[8px] font-bold text-amber-700 transition hover:bg-amber-400/28 dark:text-amber-300 cursor-pointer"
+          >
+            + Nota
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

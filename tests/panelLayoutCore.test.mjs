@@ -32,6 +32,7 @@ const {
   findClosestValidRect,
   findFirstFreeRect,
   findModuleLocation,
+  getAllowedSpansForModule,
   getModuleIdentity,
   getPlacedSingletonLocations,
   isCapabilityActive,
@@ -49,6 +50,7 @@ const {
   sanitizePanelLayoutsState,
   serializeActiveModulesKey,
   serializePanelLayoutsState,
+  stepModuleSpan,
 } = core;
 
 test("validates free-grid bounds, overlap detection, and module span rules beyond 2x2", () => {
@@ -67,20 +69,36 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.equal(isSpanSupportedForModule("clock", 3, 1), true);
   assert.equal(isSpanSupportedForModule("clock", 12, 3), true);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "clock").singleton, true);
+  assert.deepEqual(getAllowedSpansForModule("colorpicker"), ["1x1", "2x1", "2x2"]);
+  assert.deepEqual(getAllowedSpansForModule("pomodoro"), ["1x1", "2x1", "2x2", "2x3"]);
+  assert.deepEqual(getAllowedSpansForModule("notes"), ["1x1", "2x1", "2x2", "3x2"]);
+  assert.deepEqual(getAllowedSpansForModule("quicktoggles"), ["1x1", "2x1"]);
+  assert.deepEqual(getAllowedSpansForModule("webradio"), ["1x1", "2x1", "3x1", "3x2"]);
+  assert.deepEqual(getAllowedSpansForModule("media"), ["1x1", "2x1", "3x1", "3x2"]);
+  assert.deepEqual(getAllowedSpansForModule("karaoke"), ["2x1", "2x2", "3x1", "3x2", "4x2", "4x3"]);
+  assert.deepEqual(getAllowedSpansForModule("launcher"), ["1x1", "2x1", "3x1"]);
+
   assert.equal(isSpanSupportedForModule("pomodoro", 1, 1), true);
-  assert.equal(isSpanSupportedForModule("pomodoro", 2, 2), true);
-  assert.equal(isSpanSupportedForModule("colorpicker", 2, 3), true);
-  assert.equal(isSpanSupportedForModule("colorpicker", 2, 2), false);
-  assert.equal(isSpanSupportedForModule("notes", 2, 4), true);
-  assert.equal(isSpanSupportedForModule("notes", 2, 5), false);
+  assert.equal(isSpanSupportedForModule("pomodoro", 2, 3), true);
+  assert.equal(isSpanSupportedForModule("pomodoro", 3, 1), false);
+  assert.equal(isSpanSupportedForModule("colorpicker", 2, 2), true);
+  assert.equal(isSpanSupportedForModule("colorpicker", 2, 3), false);
+  assert.equal(isSpanSupportedForModule("notes", 3, 2), true);
+  assert.equal(isSpanSupportedForModule("notes", 2, 4), false);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "media").singleton, true);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "webradio").singleton, true);
+  assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "karaoke").singleton, true);
+  assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "launcher").singleton, true);
   assert.equal(isSpanSupportedForModule("media", 1, 1), true);
-  assert.equal(isSpanSupportedForModule("media", 2, 1), true);
   assert.equal(isSpanSupportedForModule("media", 3, 2), true);
-  assert.equal(isSpanSupportedForModule("webradio", 1, 1), true);
-  assert.equal(isSpanSupportedForModule("webradio", 1, 2), true);
-  assert.equal(isSpanSupportedForModule("webradio", 4, 2), true);
+  assert.equal(isSpanSupportedForModule("media", 4, 2), false);
+  assert.equal(isSpanSupportedForModule("webradio", 3, 1), true);
+  assert.equal(isSpanSupportedForModule("webradio", 1, 2), false);
+  assert.equal(isSpanSupportedForModule("webradio", 4, 2), false);
+  assert.deepEqual(stepModuleSpan("webradio", 3, 1, "row", 1, 4, 3), { colSpan: 3, rowSpan: 2 });
+  assert.deepEqual(stepModuleSpan("karaoke", 3, 2, "col", 1, 4, 3), { colSpan: 4, rowSpan: 2 });
+  assert.deepEqual(stepModuleSpan("launcher", 2, 1, "row", 1, 4, 3), null);
+  assert.deepEqual(stepModuleSpan("launcher", 2, 1, "col", 1, 4, 3), { colSpan: 3, rowSpan: 1 });
   assert.equal(clampGapPx(2), 4);
   assert.equal(clampGapPx(25), 14);
   assert.equal(clampGapPx(Number.NaN), 6);
@@ -107,11 +125,11 @@ test("computes dynamic vs fixed geometry for square 96x96 grids up to 8x4", () =
     icon: "grid",
     cols: 8,
     rows: 4,
-    items: [{ id: "notes", col: 0, row: 0, colSpan: 8, rowSpan: 4 }],
+    items: [{ id: "clock", col: 0, row: 0, colSpan: 8, rowSpan: 3 }],
   };
   const gBig = computePanelGeometry(big, { gapPx: 6, maxInnerWidth: 920 });
   assert.equal(gBig.widthPx, 838);
-  assert.equal(gBig.heightPx, 402);
+  assert.equal(gBig.heightPx, 300);
   assert.equal(gBig.clampedToMax, false);
 
   // 12x4 clamps cleanly on current 960px canvas (scroll) and expands natively on wide canvas (1360px)
@@ -121,7 +139,7 @@ test("computes dynamic vs fixed geometry for square 96x96 grids up to 8x4", () =
     icon: "grid",
     cols: 12,
     rows: 4,
-    items: [{ id: "notes", col: 0, row: 0, colSpan: 12, rowSpan: 4 }],
+    items: [{ id: "clock", col: 0, row: 0, colSpan: 12, rowSpan: 3 }],
   };
   const gWideClamped = computePanelGeometry(ultraWide, { gapPx: 6, maxInnerWidth: 920 });
   assert.equal(gWideClamped.innerWidthPx, 1246);
@@ -192,8 +210,8 @@ test("resizes modules freely (3x1, 2x3) with neighbor relocation and blocks on o
   }
 
   const rCp = resizeModuleWithRelocation(
-    { id: "p", title: "P", icon: "grid", cols: 2, rows: 2, items: [{ id: "notes", col: 0, row: 0, colSpan: 2, rowSpan: 2 }] },
-    "notes",
+    { id: "p", title: "P", icon: "grid", cols: 2, rows: 2, items: [{ id: "pomodoro", col: 0, row: 0, colSpan: 2, rowSpan: 2 }] },
+    "pomodoro",
     2,
     3,
     DEFAULT_MODULE_REGISTRY
@@ -392,7 +410,11 @@ test("sanitizes corrupt JSON, deduplicates singletons, and round-trips v2 safely
   const clean = sanitizePanelLayoutsState(dirty);
   assert.equal(clean.gapPx, 14);
   assert.equal(clean.widthMode, "dynamic");
+  // colorpicker legacy 2x3 clamps cleanly to 2x2 instead of vanishing
   assert.equal(clean.panels[0].items.length, 3);
+  assert.equal(clean.panels[0].items[1].id, "colorpicker");
+  assert.equal(clean.panels[0].items[1].colSpan, 2);
+  assert.equal(clean.panels[0].items[1].rowSpan, 2);
   assert.equal(clean.panels[0].items[2].id, "clock");
   assert.equal(clean.panels[0].items[2].instanceKey, "focus-ph-2-clock");
   assert.deepEqual(parsePanelLayoutsJson(serializePanelLayoutsState(clean)), clean);
@@ -442,6 +464,7 @@ test("computes deduplicated active capability IDs for Phase 4 on-demand sync", (
           { id: "clock", instanceKey: "c1", col: 0, row: 0, colSpan: 1, rowSpan: 1 },
           { id: "weather", col: 1, row: 0, colSpan: 1, rowSpan: 1 },
           { id: "media", col: 2, row: 0, colSpan: 2, rowSpan: 1 },
+          { id: "launcher", col: 4, row: 0, colSpan: 2, rowSpan: 1 },
         ],
       },
     ],
