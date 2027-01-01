@@ -861,42 +861,55 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
         </svg>
       </div>
 
-      {/* Vista alta 2x3: countdown centrato, barra progresso e 4 indicatori sessione */}
-      {rowSpan >= 3 && (
-        <div className="flex flex-col items-center gap-2 py-1">
-          <span className="text-[32px] font-extrabold leading-none tracking-tight tabular-nums text-[#b45309] dark:text-[#f59e0b]">
-            {displayClockText}
-          </span>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
-            <div
-              style={{
-                width: `${
-                  pomodoro.totalSeconds > 0
-                    ? Math.max(
-                        0,
-                        Math.min(
-                          100,
-                          ((pomodoro.totalSeconds - pomodoro.secondsLeft) / pomodoro.totalSeconds) * 100
-                        )
-                      ).toFixed(1)
-                    : "0"
-                }%`,
-              }}
-              className="h-full rounded-full bg-[#f59e0b] transition-[width] duration-300"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            {[0, 1, 2, 3].map((dot) => (
-              <span
-                key={dot}
-                className={`h-2.5 w-2.5 rounded-full ${
-                  dot < 2 ? "bg-[#f59e0b]" : "bg-black/12 dark:bg-white/18"
-                }`}
+      {/* Vista alta 2x3: countdown centrato, barra progresso e 4 indicatori reali */}
+      {rowSpan >= 3 && (() => {
+        const completed = Math.max(0, Math.floor(pomodoro.completedSessions || 0));
+        const cycleFilled = completed > 0 ? ((completed - 1) % 4) + 1 : 0;
+        const totalMins = completed * prefs.focusMinutes;
+        const summaryLabel = t("pomodoro.sessionsSummaryTitle", {
+          count: completed,
+          mins: totalMins,
+        });
+        return (
+          <div className="flex flex-col items-center gap-2 py-1">
+            <span className="text-[32px] font-extrabold leading-none tracking-tight tabular-nums text-[#b45309] dark:text-[#f59e0b]">
+              {displayClockText}
+            </span>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/12">
+              <div
+                style={{
+                  width: `${
+                    pomodoro.totalSeconds > 0
+                      ? Math.max(
+                          0,
+                          Math.min(
+                            100,
+                            ((pomodoro.totalSeconds - pomodoro.secondsLeft) / pomodoro.totalSeconds) * 100
+                          )
+                        ).toFixed(1)
+                      : "0"
+                  }%`,
+                }}
+                className="h-full rounded-full bg-[#f59e0b] transition-[width] duration-300"
               />
-            ))}
+            </div>
+            <div
+              title={summaryLabel}
+              aria-label={summaryLabel}
+              className="flex items-center gap-2"
+            >
+              {[0, 1, 2, 3].map((dot) => (
+                <span
+                  key={dot}
+                  className={`h-2.5 w-2.5 rounded-full transition-colors ${
+                    dot < cycleFilled ? "bg-[#f59e0b]" : "bg-black/12 dark:bg-white/18"
+                  }`}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Bottom row: Play/Pause · Audio · Reset  |  Countdown 25:00 */}
       <div className={`flex items-center gap-1.5 ${rowSpan >= 3 ? "justify-center" : "justify-between"}`}>
@@ -1015,6 +1028,33 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
           </span>
         )}
       </div>
+
+      {/* Riga inferiore di riepilogo SOLO in modalita' 2x2 */}
+      {colSpan === 2 && rowSpan === 2 && (() => {
+        const completed = Math.max(0, Math.floor(pomodoro.completedSessions || 0));
+        const cycleFilled = completed > 0 ? ((completed - 1) % 4) + 1 : 0;
+        const totalMins = completed * prefs.focusMinutes;
+        return (
+          <div
+            title={t("pomodoro.sessionsSummaryTitle", { count: completed, mins: totalMins })}
+            className="flex items-center justify-between gap-1.5 border-t border-black/6 pt-1 text-[8.5px] font-semibold leading-none text-zinc-600 tabular-nums dark:border-white/8 dark:text-zinc-400"
+          >
+            <span className="truncate">
+              {t("pomodoro.todaySummary", { count: completed, mins: totalMins })}
+            </span>
+            <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
+              {[0, 1, 2, 3].map((dot) => (
+                <span
+                  key={dot}
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    dot < cycleFilled ? "bg-[#f59e0b]" : "bg-black/14 dark:bg-white/20"
+                  }`}
+                />
+              ))}
+            </span>
+          </div>
+        );
+      })()}
     </div>
   );
 };

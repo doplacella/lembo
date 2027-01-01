@@ -136,7 +136,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
           />
         )}
         <div className={`flex items-center justify-between gap-1 ${onOpenSettings ? "pr-4" : ""}`}>
-          <span className="truncate text-[9.5px] font-extrabold leading-none">Note</span>
+          <span className="truncate text-[9.5px] font-extrabold leading-none">{t("notes.titleShort")}</span>
           <span className="shrink-0 rounded bg-amber-400/20 px-1 py-px text-[8px] font-bold tabular-nums text-amber-300">
             {pendingTodosCount}
           </span>
@@ -175,7 +175,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
               autoFocus
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="..."
+              placeholder={t("notes.newNotePlaceholder")}
               className="min-w-0 flex-1 rounded bg-black/8 px-1 py-0.5 text-[8.5px] outline-none dark:bg-white/10"
             />
             <button
@@ -191,7 +191,7 @@ export const NotesExpandedCard: React.FC<NotesExpandedCardProps> = ({
             onClick={() => setQuickOpen(true)}
             className="w-full rounded-md bg-amber-400/18 py-0.5 text-[8px] font-bold text-amber-700 transition hover:bg-amber-400/28 dark:text-amber-300 cursor-pointer"
           >
-            + Nota
+            {t("notes.quickAddBtn")}
           </button>
         )}
       </div>

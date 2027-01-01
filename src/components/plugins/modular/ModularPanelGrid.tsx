@@ -97,6 +97,8 @@ import {
 import {
   type BatteryCardPrefs,
   type ColorPickerCardPrefs,
+  type KaraokeCardPrefs,
+  type LauncherCardPrefs,
   type NotesCardPrefs,
   type PomodoroCardPrefs,
   type QuickTogglesCardPrefs,
@@ -104,6 +106,8 @@ import {
   type VolumeCardPrefs,
   loadBatteryCardPrefs,
   loadColorPickerCardPrefs,
+  loadKaraokeCardPrefs,
+  loadLauncherCardPrefs,
   loadNotesCardPrefs,
   loadPomodoroCardPrefs,
   loadQuickTogglesCardPrefs,
@@ -111,6 +115,8 @@ import {
   loadVolumeCardPrefs,
   saveBatteryCardPrefs,
   saveColorPickerCardPrefs,
+  saveKaraokeCardPrefs,
+  saveLauncherCardPrefs,
   saveNotesCardPrefs,
   savePomodoroCardPrefs,
   saveQuickTogglesCardPrefs,
@@ -191,6 +197,12 @@ const PomodoroSettingsPopover = lazy(() =>
 );
 const ColorPickerSettingsPopover = lazy(() =>
   import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.ColorPickerSettingsPopover }))
+);
+const KaraokeSettingsPopover = lazy(() =>
+  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.KaraokeSettingsPopover }))
+);
+const LauncherSettingsPopover = lazy(() =>
+  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.LauncherSettingsPopover }))
 );
 
 const MAGNET_PAD_PX = 40;
@@ -654,6 +666,8 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   });
   const [colorPickerClearSeq, setColorPickerClearSeq] = useState<number>(0);
   const [karaokePopoverOpen, setKaraokePopoverOpen] = useState<boolean>(false);
+  const [karaokeCardPrefs, setKaraokeCardPrefs] = useState<KaraokeCardPrefs>(loadKaraokeCardPrefs);
+  const [launcherCardPrefs, setLauncherCardPrefs] = useState<LauncherCardPrefs>(loadLauncherCardPrefs);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -1603,7 +1617,11 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             onTogglePlayPause={widgets.onMediaTogglePlayPause}
             onPrev={widgets.onMediaPrev}
             onNext={widgets.onMediaNext}
+            cardPrefs={karaokeCardPrefs}
             onUpdateMediaPrefs={widgets.onUpdateMediaPrefs}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
             onPopoverOpenChange={setKaraokePopoverOpen}
           />
         );
@@ -1613,7 +1631,11 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             colSpan={mod.colSpan}
             rowSpan={mod.rowSpan}
             items={widgets.customLauncherItems}
+            cardPrefs={launcherCardPrefs}
             editMode={editMode}
+            onOpenSettings={(anchorRect) =>
+              toggleWidgetSettingsPopover(modKey, anchorRect)
+            }
             onLaunch={widgets.onLaunchCustomTarget}
           />
         );
@@ -2619,6 +2641,52 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
               });
             }}
             onClearHistory={() => setColorPickerClearSeq((s) => s + 1)}
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "karaoke" && (
+          <KaraokeSettingsPopover
+            mediaPrefs={widgets.mediaPrefs}
+            cardPrefs={karaokeCardPrefs}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onUpdateMediaPrefs={widgets.onUpdateMediaPrefs}
+            onChangeCardPrefs={(patch) => {
+              setKaraokeCardPrefs((prev) => {
+                const next: KaraokeCardPrefs = { ...prev, ...patch };
+                saveKaraokeCardPrefs(next);
+                return next;
+              });
+            }}
+            onOpenFullSettings={
+              widgets.onOpenSectionSettings
+                ? () => widgets.onOpenSectionSettings?.("media")
+                : undefined
+            }
+            onClose={() => setOpenSettingsKey(null)}
+          />
+        )}
+      {activeSettingsMod &&
+        openSettingsKey &&
+        activeSettingsMod.id === "launcher" && (
+          <LauncherSettingsPopover
+            cardPrefs={launcherCardPrefs}
+            anchorRect={settingsAnchorRect}
+            panelRect={settingsPanelRect}
+            onChangeCardPrefs={(patch) => {
+              setLauncherCardPrefs((prev) => {
+                const next: LauncherCardPrefs = { ...prev, ...patch };
+                saveLauncherCardPrefs(next);
+                return next;
+              });
+            }}
+            onOpenFullSettings={
+              widgets.onOpenSectionSettings
+                ? () => widgets.onOpenSectionSettings?.("dashboard")
+                : undefined
+            }
             onClose={() => setOpenSettingsKey(null)}
           />
         )}

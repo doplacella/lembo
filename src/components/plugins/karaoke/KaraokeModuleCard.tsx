@@ -15,6 +15,11 @@ import {
   parseHexRgb,
 } from "../media/mediaCardTypes";
 import type { WebRadioController } from "../radio/webRadioCardTypes";
+import {
+  CardGearButton,
+  DEFAULT_KARAOKE_CARD_PREFS,
+  type KaraokeCardPrefs,
+} from "../utility/utilityCardTypes";
 import { KaraokePopover } from "./KaraokePopover";
 
 const EMPTY_LYRICS: LyricsPayload = {
@@ -41,6 +46,8 @@ export interface KaraokeModuleCardProps {
   onPrev?: () => void;
   onNext?: () => void;
   onUpdateMediaPrefs?: (next: MediaPreferences) => void;
+  cardPrefs?: KaraokeCardPrefs;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
   onPopoverOpenChange?: (open: boolean) => void;
 }
 
@@ -59,6 +66,8 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
   onPrev,
   onNext,
   onUpdateMediaPrefs,
+  cardPrefs = DEFAULT_KARAOKE_CARD_PREFS,
+  onOpenSettings,
   onPopoverOpenChange,
 }) => {
   const { t } = useI18n();
@@ -347,6 +356,14 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
     </div>
   );
 
+  const gearBtn = !editMode && onOpenSettings && (
+    <CardGearButton
+      title={t("karaokePopover.title")}
+      hoverGroupClass="group-hover/karaoke:opacity-100"
+      onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+    />
+  );
+
   const popoverPortal = popoverOpen && (
     <KaraokePopover
       title={titleText}
@@ -377,10 +394,11 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
     return (
       <div
         ref={setRootNode}
-        className="relative flex h-full min-h-0 w-full flex-col justify-between gap-1 overflow-hidden rounded-2xl p-1.5"
+        className="group/karaoke relative flex h-full min-h-0 w-full flex-col justify-between gap-1 overflow-hidden rounded-2xl p-1.5"
       >
         {backdrop}
-        <div className="relative z-10 flex items-center justify-between gap-1">
+        {gearBtn}
+        <div className={`relative z-10 flex items-center justify-between gap-1 ${onOpenSettings ? "pr-5" : ""}`}>
           {modePill}
           {popoverBtn}
         </div>
@@ -394,14 +412,17 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
     return (
       <div
         ref={setRootNode}
-        className="relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 overflow-hidden rounded-2xl p-2"
+        className="group/karaoke relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 overflow-hidden rounded-2xl p-2"
       >
         {backdrop}
-        <div className="relative z-10 flex items-center justify-between gap-1">
+        {gearBtn}
+        <div className={`relative z-10 flex items-center justify-between gap-1 ${onOpenSettings ? "pr-5" : ""}`}>
           <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate rounded-full bg-black/8 px-1.5 py-px text-[7px] font-bold uppercase opacity-75 dark:bg-white/12">
-              {sourceLabel}
-            </span>
+            {cardPrefs.showSourceBadge && (
+              <span className="truncate rounded-full bg-black/8 px-1.5 py-px text-[7px] font-bold uppercase opacity-75 dark:bg-white/12">
+                {sourceLabel}
+              </span>
+            )}
             {modePill}
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -444,12 +465,13 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
   return (
     <div
       ref={setRootNode}
-      className="relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 overflow-hidden rounded-2xl p-2"
+      className="group/karaoke relative flex h-full min-h-0 w-full flex-col justify-between gap-1.5 overflow-hidden rounded-2xl p-2"
     >
       {backdrop}
-      <div className="relative z-10 flex items-center justify-between gap-2">
+      {gearBtn}
+      <div className={`relative z-10 flex items-center justify-between gap-2 ${onOpenSettings ? "pr-5" : ""}`}>
         <div className="flex min-w-0 items-center gap-1.5">
-          {artSrc ? (
+          {cardPrefs.showMiniCover && (artSrc ? (
             <img
               src={artSrc}
               alt={titleText}
@@ -459,7 +481,7 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
             <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-black/10 text-[10px] dark:bg-white/10">
               ♪
             </div>
-          )}
+          ))}
           <div className="min-w-0">
             <div className="truncate text-[9.5px] font-bold leading-tight">{titleText}</div>
             <div className="truncate text-[7.5px] opacity-60 leading-tight">{artistText}</div>
@@ -473,6 +495,7 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
 
       {lyricsBody}
 
+      {cardPrefs.showSyncFooter && (
       <div className="relative z-10 flex items-center justify-between gap-1.5 border-t border-black/6 pt-1 text-[8px] font-bold dark:border-white/8">
         <div className="flex items-center gap-1">
           <button
@@ -493,9 +516,11 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
               </svg>
             )}
           </button>
-          <span className="rounded-full bg-black/6 px-1.5 py-px text-[7px] uppercase opacity-70 dark:bg-white/10">
-            {sourceLabel}
-          </span>
+          {cardPrefs.showSourceBadge && (
+            <span className="rounded-full bg-black/6 px-1.5 py-px text-[7px] uppercase opacity-70 dark:bg-white/10">
+              {sourceLabel}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-0.5 font-mono tabular-nums">
@@ -525,6 +550,7 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
           </button>
         </div>
       </div>
+      )}
 
       {popoverPortal}
     </div>

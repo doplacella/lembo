@@ -1877,6 +1877,18 @@ export const IT_MESSAGES = {
   "launcher.suggestedBadge": "Auto",
   "modGrid.karaokeTitle": "Karaoke",
   "modGrid.launcherTitle": "Launcher",
+  "karaokePopover.showMiniCover": "Mini cover (3×2+)",
+  "karaokePopover.showSource": "Badge sorgente",
+  "karaokePopover.showSyncFooter": "Barra sync e Play",
+  "karaokePopover.title": "Impostazioni Karaoke",
+  "launcherPopover.scrollTick": "Click tattile scorrimento",
+  "launcherPopover.showActiveLabel": "Nome app sotto le icone",
+  "launcherPopover.showSuggested": "Mostra app suggerite",
+  "launcherPopover.title": "Impostazioni Launcher",
+  "notes.quickAddBtn": "+ Nota",
+  "notes.titleShort": "Note",
+  "pomodoro.sessionsSummaryTitle": "Sessioni completate oggi: {count} ({mins} min)",
+  "pomodoro.todaySummary": "Oggi: {count} sess. · {mins} min",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

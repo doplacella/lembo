@@ -10,6 +10,7 @@ import {
   parseHexRgb,
   resolveModularMediaSource,
 } from "./mediaCardTypes";
+import { MiniEqualizer } from "./MiniEqualizer";
 
 export interface MediaModuleCardProps {
   colSpan: number;
@@ -414,8 +415,179 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
   // ---------------------------------------------------------------------------
   // LAYOUT 2A: 2C+ x 1R orizzontale (198x96 / 300x96 px)
   // ---------------------------------------------------------------------------
-  if (colSpan >= 2 && rowSpan === 1) {
-    const coverSize = colSpan >= 3 ? "h-[72px] w-[72px]" : "h-[64px] w-[64px]";
+  if (colSpan === 2 && rowSpan === 1) {
+    return (
+      <div
+        ref={setRootRef}
+        className="group/media relative flex h-full min-h-0 w-full flex-col justify-between overflow-hidden rounded-2xl px-2 py-1.5"
+      >
+        {backdropNode}
+        {hoverGear}
+
+        {/* Parte superiore: cover 56px | titolo + EQ + artista + seek (tempi sopra) */}
+        <div className="relative z-10 flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePlayPause}
+            aria-label={isPlaying ? t("media.pauseShort") : t("media.play")}
+            className="shrink-0 rounded-xl transition hover:opacity-92 active:scale-96 cursor-pointer"
+          >
+            <CoverThumb
+              src={artSrc}
+              alt={titleText}
+              sizeClass="h-[54px] w-[54px]"
+              accentHex={accentHex}
+            />
+          </button>
+
+          <div className="flex min-w-0 flex-1 flex-col justify-between self-stretch py-0.5">
+            <div className="min-w-0 pr-5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="min-w-0 truncate text-[10.5px] font-bold leading-tight">
+                  {titleText}
+                </span>
+                <MiniEqualizer
+                  playing={isPlaying}
+                  color={accentHex ?? "var(--wdi-accent)"}
+                />
+              </div>
+              <div className="truncate text-[8px] leading-tight opacity-65">
+                {artistText}
+              </div>
+            </div>
+
+            <div className="space-y-0.5">
+              <div className="flex items-center justify-between text-[7px] font-semibold leading-none tabular-nums opacity-60">
+                <span>{formatMediaTime(elapsedSec)}</span>
+                <span>{durationMs > 0 ? `-${formatMediaTime(remainingSec)}` : "--:--"}</span>
+              </div>
+              <div
+                onClick={handleSeekBarClick}
+                className={`h-1 w-full overflow-hidden rounded-full bg-black/12 dark:bg-white/14 ${
+                  durationMs > 0 ? "cursor-pointer" : ""
+                }`}
+              >
+                <div
+                  style={{
+                    width: `${progressPct.toFixed(1)}%`,
+                    backgroundColor: accentHex ?? "var(--wdi-accent)",
+                  }}
+                  className="h-full rounded-full transition-[width] duration-200"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Riga inferiore: 5 controlli compatti | badge Sorgente */}
+        <div className="relative z-10 flex items-center justify-between gap-1">
+          <div className="flex items-center gap-0.5">
+            {handleToggleShuffleClick && (
+              <button
+                type="button"
+                disabled={!activePayload}
+                onClick={handleToggleShuffleClick}
+                aria-pressed={shuffleActive}
+                title={t("mediaCard.shuffleShort")}
+                aria-label={t("mediaCard.shuffleShort")}
+                className={`flex h-5 w-5 items-center justify-center rounded-full transition disabled:opacity-35 cursor-pointer ${
+                  shuffleActive
+                    ? "bg-[var(--wdi-accent)]/20 text-[var(--wdi-accent)]"
+                    : "hover:bg-black/10 opacity-75 hover:opacity-100 dark:hover:bg-white/12"
+                }`}
+              >
+                <svg className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="2.1" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+                </svg>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!activePayload}
+              onClick={handlePrev}
+              title={t("media.prevTrackTitle")}
+              aria-label={t("media.prevTrackTitle")}
+              className="flex h-5 w-5 items-center justify-center rounded-full transition hover:bg-black/10 disabled:opacity-35 dark:hover:bg-white/12 cursor-pointer"
+            >
+              <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={handlePlayPause}
+              aria-label={isPlaying ? t("media.pauseShort") : t("media.play")}
+              style={accentHex ? { backgroundColor: accentHex } : undefined}
+              className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--wdi-accent)] text-white shadow-xs transition hover:opacity-92 active:scale-95 cursor-pointer"
+            >
+              {isPlaying ? (
+                <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
+                  <rect x="6" y="5" width="4" height="14" rx="1" />
+                  <rect x="14" y="5" width="4" height="14" rx="1" />
+                </svg>
+              ) : (
+                <svg className="h-3 w-3 translate-x-px" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              )}
+            </button>
+            <button
+              type="button"
+              disabled={!activePayload}
+              onClick={handleNext}
+              title={t("media.nextTrack")}
+              aria-label={t("media.nextTrack")}
+              className="flex h-5 w-5 items-center justify-center rounded-full transition hover:bg-black/10 disabled:opacity-35 dark:hover:bg-white/12 cursor-pointer"
+            >
+              <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+              </svg>
+            </button>
+            {isLocal && localMedia ? (
+              <button
+                type="button"
+                onClick={localMedia.cycleRepeat}
+                title={t("mediaCard.repeatShort")}
+                aria-label={t("mediaCard.repeatShort")}
+                className={`flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold transition cursor-pointer ${
+                  localMedia.repeatMode !== "off"
+                    ? "bg-[var(--wdi-accent)]/20 text-[var(--wdi-accent)]"
+                    : "opacity-75 hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/12"
+                }`}
+              >
+                {localMedia.repeatMode === "one"
+                  ? "1"
+                  : localMedia.repeatMode === "all"
+                  ? "∞"
+                  : "↻"}
+              </button>
+            ) : handleStopClick ? (
+              <button
+                type="button"
+                disabled={!activePayload}
+                onClick={handleStopClick}
+                title={t("media.stopPlayback")}
+                aria-label={t("media.stopPlayback")}
+                className="flex h-5 w-5 items-center justify-center rounded-full opacity-75 transition hover:bg-rose-500/20 hover:text-rose-500 hover:opacity-100 disabled:opacity-35 cursor-pointer"
+              >
+                <svg className="h-2.5 w-2.5" fill="currentColor" viewBox="0 0 24 24">
+                  <rect x="6" y="6" width="12" height="12" rx="1.5" />
+                </svg>
+              </button>
+            ) : null}
+          </div>
+
+          <span className="max-w-[58px] shrink-0 truncate rounded-full bg-black/8 px-1.5 py-px text-[6.5px] font-bold uppercase opacity-75 dark:bg-white/12">
+            {sourceLabel}
+          </span>
+        </div>
+
+        {dragOverlay}
+      </div>
+    );
+  }
+
+  if (colSpan >= 3 && rowSpan === 1) {
     return (
       <div
         ref={setRootRef}
@@ -433,19 +605,25 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
           <CoverThumb
             src={artSrc}
             alt={titleText}
-            sizeClass={coverSize}
+            sizeClass="h-[72px] w-[72px]"
             accentHex={accentHex}
           />
         </button>
 
         <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between self-stretch py-0.5">
-          <div className={`min-w-0 ${colSpan >= 3 ? "pr-6" : "pr-5"}`}>
+          <div className="min-w-0 pr-6">
             <div className="flex items-center justify-between gap-1.5">
               <span className="min-w-0 truncate text-[11px] font-bold leading-tight">
                 {titleText}
               </span>
-              <span className="shrink-0 rounded bg-black/8 px-1 py-px text-[7px] font-bold uppercase opacity-75 dark:bg-white/12">
-                {sourceLabel}
+              <span className="flex shrink-0 items-center gap-1.5">
+                <MiniEqualizer
+                  playing={isPlaying}
+                  color={accentHex ?? "var(--wdi-accent)"}
+                />
+                <span className="rounded bg-black/8 px-1 py-px text-[7px] font-bold uppercase opacity-75 dark:bg-white/12">
+                  {sourceLabel}
+                </span>
               </span>
             </div>
             <div className="truncate text-[8.5px] leading-tight opacity-65">
@@ -503,7 +681,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
               </button>
             </div>
 
-            {colSpan >= 3 && durationMs > 0 && (
+            {durationMs > 0 && (
               <span className="shrink-0 text-[7.5px] font-semibold tabular-nums opacity-60">
                 {formatMediaTime(elapsedSec)} / -{formatMediaTime(remainingSec)}
               </span>
@@ -685,7 +863,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
       : "lyrics";
 
   const isWideConsole = colSpan >= 3;
-  const maxQueueItems = isWideConsole ? 7 : 2;
+  const maxQueueItems = isWideConsole ? 8 : 2;
   const activeLyricLine =
     lyricIdx >= 0 && lyricIdx < activeLyrics.lines.length
       ? activeLyrics.lines[lyricIdx]

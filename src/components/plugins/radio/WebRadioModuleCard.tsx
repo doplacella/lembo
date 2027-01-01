@@ -6,6 +6,7 @@ import {
   getActiveLyricIndex,
   parseHexRgb,
 } from "../media/mediaCardTypes";
+import { MiniEqualizer } from "../media/MiniEqualizer";
 import {
   type WebRadioCardPrefs,
   type WebRadioController,
@@ -318,9 +319,10 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
                 <span className={`h-1.5 w-1.5 rounded-full ${liveDotCls}`} />
                 {statusLabel}
               </span>
-              <span className="truncate text-[11px] font-bold leading-tight">
+              <span className="min-w-0 flex-1 truncate text-[11px] font-bold leading-tight">
                 {stationName}
               </span>
+              {colSpan >= 3 && <MiniEqualizer playing={isPlaying} color={accentHex} />}
             </div>
             <div className="mt-1 truncate text-[9px] leading-tight opacity-65">
               {errorMsg ? errorMsg : trackText}
@@ -593,9 +595,12 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
               <span className="min-w-0 truncate text-[12px] font-extrabold leading-tight">
                 {stationName}
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/8 px-1.5 py-px text-[7px] font-bold uppercase dark:bg-white/12">
-                <span className={`h-1.5 w-1.5 rounded-full ${liveDotCls}`} />
-                {statusLabel}
+              <span className="flex shrink-0 items-center gap-1.5">
+                {colSpan >= 3 && <MiniEqualizer playing={isPlaying} color={accentHex} />}
+                <span className="inline-flex items-center gap-1 rounded-full bg-black/8 px-1.5 py-px text-[7px] font-bold uppercase dark:bg-white/12">
+                  <span className={`h-1.5 w-1.5 rounded-full ${liveDotCls}`} />
+                  {statusLabel}
+                </span>
               </span>
             </div>
             <div className="mt-0.5 truncate text-[9px] leading-tight opacity-65">

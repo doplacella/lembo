@@ -4,12 +4,19 @@ import { useI18n } from "../../../i18n";
 import { useLauncherIcons } from "../../../hooks/useLauncherIcons";
 import { playMagneticSnapTick } from "../../../hooks/usePanelLayoutState";
 import type { CustomLauncherItem, SuggestedLauncherApp } from "../../../types/plugins";
+import {
+  CardGearButton,
+  DEFAULT_LAUNCHER_CARD_PREFS,
+  type LauncherCardPrefs,
+} from "../utility/utilityCardTypes";
 
 export interface LauncherModuleCardProps {
   colSpan: number;
   rowSpan: number;
   items?: CustomLauncherItem[];
   editMode?: boolean;
+  cardPrefs?: LauncherCardPrefs;
+  onOpenSettings?: (anchorRect: DOMRect | null) => void;
   onLaunch?: (targetPath: string) => void;
 }
 
@@ -25,9 +32,12 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
   colSpan,
   items,
   editMode = false,
+  cardPrefs = DEFAULT_LAUNCHER_CARD_PREFS,
+  onOpenSettings,
   onLaunch,
 }) => {
   const { t } = useI18n();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [suggested, setSuggested] = useState<CustomLauncherItem[]>([]);
   const [activeIdx, setActiveIdx] = useState<number>(0);
   const [windowStart, setWindowStart] = useState<number>(0);
@@ -44,7 +54,7 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
   const hasCustom = Boolean(items && items.length > 0);
 
   useEffect(() => {
-    if (hasCustom) return;
+    if (hasCustom || !cardPrefs.showSuggestedFallback) return;
     let alive = true;
     invoke<SuggestedLauncherApp[]>("list_suggested_launcher_apps")
       .then((res) => {
@@ -62,11 +72,11 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
     return () => {
       alive = false;
     };
-  }, [hasCustom]);
+  }, [hasCustom, cardPrefs.showSuggestedFallback]);
 
   const effectiveItems = useMemo(
-    () => (hasCustom ? items ?? [] : suggested),
-    [hasCustom, items, suggested]
+    () => (hasCustom ? items ?? [] : cardPrefs.showSuggestedFallback ? suggested : []),
+    [hasCustom, items, cardPrefs.showSuggestedFallback, suggested]
   );
 
   const iconPaths = useMemo(
@@ -92,14 +102,26 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
     (delta: number) => {
       if (effectiveItems.length <= 1) return;
       setActiveIdx((prev) => modIndex(prev + delta, effectiveItems.length));
-      playMagneticSnapTick();
+      if (cardPrefs.enableScrollTick) playMagneticSnapTick();
     },
-    [effectiveItems.length]
+    [effectiveItems.length, cardPrefs.enableScrollTick]
+  );
+
+  const gearBtn = !editMode && onOpenSettings && (
+    <CardGearButton
+      title={t("launcherPopover.title")}
+      hoverGroupClass="group-hover/launcher:opacity-100"
+      onClick={() => onOpenSettings(rootRef.current?.getBoundingClientRect() ?? null)}
+    />
   );
 
   if (effectiveItems.length === 0) {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center rounded-2xl p-2 text-center">
+      <div
+        ref={rootRef}
+        className="group/launcher relative flex h-full w-full flex-col items-center justify-center rounded-2xl p-2 text-center"
+      >
+        {gearBtn}
         <span className="text-[9px] font-semibold opacity-60">
           {t("dashboard.noLauncherItems")}
         </span>
@@ -175,7 +197,7 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
         if (nextIdx !== lastSnapRef.current) {
           lastSnapRef.current = nextIdx;
           setActiveIdx(nextIdx);
-          playMagneticSnapTick();
+          if (cardPrefs.enableScrollTick) playMagneticSnapTick();
         }
       };
       const onUp = () => {
@@ -204,6 +226,7 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
 
     return (
       <div
+        ref={rootRef}
         role="region"
         aria-label={t("modGrid.launcherTitle")}
         tabIndex={0}
@@ -215,16 +238,19 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         title={t("launcher.dragHint")}
-        className="relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-2xl py-2 select-none touch-none"
+        className="group/launcher relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-2xl py-2 select-none touch-none"
       >
+        {gearBtn}
         <div className="relative h-[56px] w-full overflow-hidden">
           {effectiveItems.length > 1 && renderWheelTile(-1)}
           {renderWheelTile(0)}
           {effectiveItems.length > 1 && renderWheelTile(1)}
         </div>
-        <span className="max-w-full truncate px-1.5 text-[8px] font-bold leading-none opacity-75">
-          {activeItem.label}
-        </span>
+        {cardPrefs.showActiveLabel && (
+          <span className="mt-0.5 max-w-full truncate px-1.5 text-[8px] font-bold leading-none opacity-75">
+            {activeItem.label}
+          </span>
+        )}
       </div>
     );
   }
@@ -244,13 +270,14 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
     if (!canScroll) return;
     setWindowStart((prev) => {
       const next = Math.max(0, Math.min(maxStart, prev + delta));
-      if (next !== prev) playMagneticSnapTick();
+      if (next !== prev && cardPrefs.enableScrollTick) playMagneticSnapTick();
       return next;
     });
   };
 
   return (
     <div
+      ref={rootRef}
       role="region"
       aria-label={t("modGrid.launcherTitle")}
       onWheel={(e) => {
@@ -260,8 +287,9 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
           shiftRow(primary > 0 ? 1 : -1);
         }
       }}
-      className="flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl px-1.5 py-2"
+      className="group/launcher relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl px-1.5 py-2"
     >
+      {gearBtn}
       <div className="flex flex-1 items-center justify-between gap-0.5">
         <button
           type="button"
@@ -322,14 +350,16 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
         </button>
       </div>
 
-      <div className="flex items-center justify-center gap-1 pt-0.5 text-[8px] font-semibold leading-none opacity-70">
-        <span className="truncate">{activeFooter}</span>
-        {!hasCustom && (
-          <span className="shrink-0 rounded bg-black/8 px-1 py-px text-[6.5px] font-bold uppercase dark:bg-white/10">
-            {t("launcher.suggestedBadge")}
-          </span>
-        )}
-      </div>
+      {cardPrefs.showActiveLabel && (
+        <div className="flex items-center justify-center gap-1 pt-0.5 text-[8px] font-semibold leading-none opacity-70">
+          <span className="truncate">{activeFooter}</span>
+          {!hasCustom && (
+            <span className="shrink-0 rounded bg-black/8 px-1 py-px text-[6.5px] font-bold uppercase dark:bg-white/10">
+              {t("launcher.suggestedBadge")}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 };

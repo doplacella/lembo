@@ -15,6 +15,10 @@ export const POMODORO_CARD_PREFS_KEY = "wdi_pomodoro_card_prefs_v1";
 export const POMODORO_POPOVER_POS_KEY = "wdi_pomodoro_popover_pos_v1";
 export const COLORPICKER_CARD_PREFS_KEY = "wdi_colorpicker_card_prefs_v1";
 export const COLORPICKER_POPOVER_POS_KEY = "wdi_colorpicker_popover_pos_v1";
+export const KARAOKE_CARD_PREFS_KEY = "wdi_karaoke_card_prefs_v1";
+export const KARAOKE_SETTINGS_POPOVER_POS_KEY = "wdi_karaoke_settings_popover_pos_v1";
+export const LAUNCHER_CARD_PREFS_KEY = "wdi_launcher_card_prefs_v1";
+export const LAUNCHER_POPOVER_POS_KEY = "wdi_launcher_popover_pos_v1";
 
 export interface BatteryCardPrefs {
   showRemaining: boolean;
@@ -53,6 +57,18 @@ export interface ColorPickerCardPrefs {
   showRecentRow: boolean;
 }
 
+export interface KaraokeCardPrefs {
+  showSourceBadge: boolean;
+  showMiniCover: boolean;
+  showSyncFooter: boolean;
+}
+
+export interface LauncherCardPrefs {
+  showActiveLabel: boolean;
+  showSuggestedFallback: boolean;
+  enableScrollTick: boolean;
+}
+
 export const DEFAULT_BATTERY_CARD_PREFS: BatteryCardPrefs = {
   showRemaining: true,
   showProfileBadge: true,
@@ -88,6 +104,18 @@ export const DEFAULT_POMODORO_CARD_PREFS: PomodoroCardPrefs = {
 export const DEFAULT_COLORPICKER_CARD_PREFS: ColorPickerCardPrefs = {
   showWcagBadge: true,
   showRecentRow: true,
+};
+
+export const DEFAULT_KARAOKE_CARD_PREFS: KaraokeCardPrefs = {
+  showSourceBadge: true,
+  showMiniCover: true,
+  showSyncFooter: true,
+};
+
+export const DEFAULT_LAUNCHER_CARD_PREFS: LauncherCardPrefs = {
+  showActiveLabel: true,
+  showSuggestedFallback: true,
+  enableScrollTick: true,
 };
 
 export const ALL_QUICK_ACTION_IDS: readonly QuickActionTileId[] = [
@@ -237,6 +265,40 @@ export function loadColorPickerCardPrefs(): ColorPickerCardPrefs {
 
 export function saveColorPickerCardPrefs(next: ColorPickerCardPrefs): void {
   writeJsonRecord(COLORPICKER_CARD_PREFS_KEY, next);
+}
+
+export function loadKaraokeCardPrefs(): KaraokeCardPrefs {
+  const r = readJsonRecord(KARAOKE_CARD_PREFS_KEY);
+  return {
+    showSourceBadge: readBool(r, "showSourceBadge", DEFAULT_KARAOKE_CARD_PREFS.showSourceBadge),
+    showMiniCover: readBool(r, "showMiniCover", DEFAULT_KARAOKE_CARD_PREFS.showMiniCover),
+    showSyncFooter: readBool(r, "showSyncFooter", DEFAULT_KARAOKE_CARD_PREFS.showSyncFooter),
+  };
+}
+
+export function saveKaraokeCardPrefs(next: KaraokeCardPrefs): void {
+  writeJsonRecord(KARAOKE_CARD_PREFS_KEY, next);
+}
+
+export function loadLauncherCardPrefs(): LauncherCardPrefs {
+  const r = readJsonRecord(LAUNCHER_CARD_PREFS_KEY);
+  return {
+    showActiveLabel: readBool(r, "showActiveLabel", DEFAULT_LAUNCHER_CARD_PREFS.showActiveLabel),
+    showSuggestedFallback: readBool(
+      r,
+      "showSuggestedFallback",
+      DEFAULT_LAUNCHER_CARD_PREFS.showSuggestedFallback
+    ),
+    enableScrollTick: readBool(
+      r,
+      "enableScrollTick",
+      DEFAULT_LAUNCHER_CARD_PREFS.enableScrollTick
+    ),
+  };
+}
+
+export function saveLauncherCardPrefs(next: LauncherCardPrefs): void {
+  writeJsonRecord(LAUNCHER_CARD_PREFS_KEY, next);
 }
 
 export const CardGearButton: React.FC<{
