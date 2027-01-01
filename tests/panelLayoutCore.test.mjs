@@ -269,4 +269,27 @@ test("sanitizes corrupt JSON, deduplicates singletons, and round-trips v2 safely
   assert.equal(clean.panels[0].items[2].id, "clock");
   assert.equal(clean.panels[0].items[2].instanceKey, "focus-ph-2-clock");
   assert.deepEqual(parsePanelLayoutsJson(serializePanelLayoutsState(clean)), clean);
+
+  // Pannello legacy non-focus (es. "Oggi" da v1/v2 senza custom: true) viene recuperato sulla barra
+  const orphanV2 = {
+    version: 2,
+    gapPx: 6,
+    widthMode: "dynamic",
+    emptyPolicy: "collapse",
+    panels: [
+      { id: "focus", title: "Focus", icon: "layers", cols: 4, rows: 2, items: [] },
+      {
+        id: "oggi",
+        title: "Oggi",
+        icon: "clock",
+        cols: 4,
+        rows: 2,
+        items: [{ id: "weather", col: 0, row: 0, colSpan: 1, rowSpan: 1 }],
+      },
+    ],
+  };
+  const recovered = sanitizePanelLayoutsState(orphanV2);
+  assert.equal(recovered.panels[0].custom, undefined);
+  assert.equal(recovered.panels[1].custom, true);
+  assert.equal(recovered.panels[1].items[0].id, "weather");
 });

@@ -932,7 +932,8 @@ function migrateV1Panel(
   const panelId = rawPanel.id.trim().slice(0, 48);
   const title = sanitizePanelTitle(rawPanel.title, panelId);
   const icon = sanitizePanelIcon(rawPanel.icon);
-  const custom = rawPanel.custom === true;
+  // Qualsiasi pannello diverso da "focus" deve avere custom: true per essere visibile sulla barra
+  const custom = rawPanel.custom === true || panelId !== "focus";
 
   const rawPhs = Array.isArray(rawPanel.placeholders)
     ? rawPanel.placeholders.slice(0, 3)
@@ -1038,7 +1039,8 @@ export function sanitizePanelLayoutsState(
 
     const title = sanitizePanelTitle(rawPanel.title, panelId);
     const icon = sanitizePanelIcon(rawPanel.icon);
-    const custom = rawPanel.custom === true;
+    // Recupera eventuali pannelli legacy (es. "Oggi" migrato da v1) rimasti senza custom: true
+    const custom = rawPanel.custom === true || panelId !== "focus";
     const cols = clampGridCols(rawPanel.cols, 4);
     const rows = clampGridRows(rawPanel.rows, 2);
     const items: PlacedModule[] = [];
