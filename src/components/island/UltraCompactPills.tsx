@@ -43,6 +43,7 @@ export const UltraPrivacyPill: React.FC<{
   return (
     <button
       ref={slotRef}
+      data-ultra-privacy-pill="true"
       style={slotStyle}
       type="button"
       onClick={(e) => {
@@ -236,6 +237,7 @@ export const UltraMediaPill: React.FC<{
     return (
       <button
         ref={setCombinedRef}
+        data-ultra-pill-id="media"
         style={slotStyle}
         type="button"
         onClick={(e) => {
@@ -273,6 +275,7 @@ export const UltraMediaPill: React.FC<{
     return (
       <button
         ref={setCombinedRef}
+        data-ultra-pill-id="media"
         style={slotStyle}
         type="button"
         onClick={(e) => {
@@ -310,6 +313,7 @@ export const UltraMediaPill: React.FC<{
   return (
     <button
       ref={setCombinedRef}
+      data-ultra-pill-id="media"
       style={slotStyle}
       type="button"
       onClick={(e) => {
@@ -363,6 +367,7 @@ export const UltraPomodoroPill: React.FC<{
   return (
     <button
       ref={slotRef}
+      data-ultra-pill-id="pomodoro"
       style={slotStyle}
       type="button"
       onClick={(e) => {
@@ -420,6 +425,7 @@ export const UltraWeatherPill: React.FC<{
   return (
     <button
       ref={slotRef}
+      data-ultra-pill-id="weather"
       style={slotStyle}
       type="button"
       onClick={(e) => {
@@ -480,6 +486,7 @@ export const UltraGooglePills: React.FC<{
       {renderMail && (
         <button
           ref={mailSlotRef}
+          data-ultra-pill-id="mail"
           style={mailSlotStyle}
           type="button"
           onClick={(e) => {
@@ -505,6 +512,7 @@ export const UltraGooglePills: React.FC<{
       {nextEvent && (
         <button
           ref={calendarSlotRef}
+          data-ultra-pill-id="calendar"
           style={calendarSlotStyle}
           type="button"
           onClick={(e) => {
@@ -545,6 +553,7 @@ export const UltraWhatsAppPill: React.FC<{
   return (
     <button
       ref={slotRef}
+      data-ultra-pill-id="whatsapp"
       style={slotStyle}
       type="button"
       onClick={(e) => {
@@ -651,6 +660,7 @@ export const UltraBatteryPill: React.FC<{
   return (
     <button
       ref={setCombinedRef}
+      data-ultra-pill-id="battery"
       style={slotStyle}
       type="button"
       onClick={(e) => {
@@ -749,6 +759,7 @@ export const UltraDownloadsPill: React.FC<{
   return (
     <button
       ref={setCombinedRef}
+      data-ultra-pill-id="downloads"
       style={slotStyle}
       type="button"
       onClick={(e) => {

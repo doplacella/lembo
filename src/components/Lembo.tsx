@@ -484,6 +484,11 @@ export const Lembo: React.FC<{
     savePrefJson(WEATHER_PREFS_KEY, next);
   }, []);
 
+  const handleUpdateCompactPrefs = useCallback((next: CompactIndicatorsPreferences) => {
+    setCompactPrefs(next);
+    savePrefJson(COMPACT_INDICATORS_PREFS_KEY, next);
+  }, []);
+
   const handleReportBarWidth = useCallback((w: number) => {
     if (w > 0) lastBarWidthRef.current = w;
   }, []);
@@ -629,6 +634,7 @@ export const Lembo: React.FC<{
         onReportPillWidth={handleReportPillWidth}
         onFinishExpandToNormal={handleFinishExpandToNormal}
         onNotifyWheelToggleAttempt={handleNotifyWheelToggleAttempt}
+        onUpdateCompactPrefs={handleUpdateCompactPrefs}
       />
     );
   }

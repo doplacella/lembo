@@ -25,11 +25,14 @@ import {
 import { WDI_NOISE_DATA_URI } from "../../utils/noiseTexture";
 import {
   ULTRA_EXTENDED_SIDE_ORDER,
+  UltraPillLayoutPref,
   UltraSidePillId,
   UltraSlotId,
   getDefaultUltraSideOrder,
-  partitionUltraSidePills,
+  isUltraSidePillId,
+  resolveUltraSidePills,
 } from "../../utils/ultraLayout";
+import { useUltraPillDragReorder } from "../../hooks/useUltraPillDragReorder";
 import type { TelemetryTab } from "../plugins/SystemTelemetryWidget";
 import {
   BOTTOM_RADIUS,
@@ -88,6 +91,7 @@ export const UltraCompactPill: React.FC<{
     tab?: TelemetryTab
   ) => void;
   onNotifyWheelToggleAttempt: () => boolean;
+  onUpdateCompactPrefs?: (next: CompactIndicatorsPreferences) => void;
 }> = ({
   effectiveTheme,
   appearancePrefs,
@@ -115,6 +119,7 @@ export const UltraCompactPill: React.FC<{
   onReportPillWidth,
   onFinishExpandToNormal,
   onNotifyWheelToggleAttempt,
+  onUpdateCompactPrefs,
 }) => {
   const { t } = useI18n();
   const pillRef = useRef<HTMLDivElement>(null);
@@ -190,6 +195,12 @@ export const UltraCompactPill: React.FC<{
   liveHRef.current = liveH;
   const reportPillWidthRef = useRef(onReportPillWidth);
   reportPillWidthRef.current = onReportPillWidth;
+  const compactPrefsRef = useRef(compactPrefs);
+  compactPrefsRef.current = compactPrefs;
+  const [draftPillLayout, setDraftPillLayout] = useState<UltraPillLayoutPref | null>(null);
+  const effectivePillLayout = draftPillLayout ?? compactPrefs.customPillLayout ?? null;
+  const effectivePillLayoutRef = useRef<UltraPillLayoutPref | null>(effectivePillLayout);
+  effectivePillLayoutRef.current = effectivePillLayout;
   const finishExpandRef = useRef(onFinishExpandToNormal);
   finishExpandRef.current = onFinishExpandToNormal;
   const animationsEnabledRef = useRef(appearancePrefs.animationsEnabled);
@@ -466,9 +477,13 @@ export const UltraCompactPill: React.FC<{
       return Boolean(el && el.offsetWidth > 0);
     });
 
-    const { left, right } = hasCenter
-      ? partitionUltraSidePills(activeSideIds, expandW > 0)
-      : { left: activeSideIds, right: [] as UltraSidePillId[] };
+    const resolved = resolveUltraSidePills(
+      activeSideIds,
+      expandW > 0,
+      effectivePillLayoutRef.current
+    );
+    const left = hasCenter ? resolved.left : [...resolved.left, ...resolved.right];
+    const right = hasCenter ? resolved.right : ([] as UltraSidePillId[]);
 
     const leftTotalW = left.reduce((sum, id) => {
       const el = els[id];
@@ -555,19 +570,79 @@ export const UltraCompactPill: React.FC<{
     [scheduleMeasure]
   );
 
+  const handlePreviewPillLayout = useCallback((next: UltraPillLayoutPref) => {
+    effectivePillLayoutRef.current = next;
+    setDraftPillLayout(next);
+  }, []);
+
+  const handleCommitPillLayout = useCallback(
+    (next: UltraPillLayoutPref) => {
+      effectivePillLayoutRef.current = next;
+      setDraftPillLayout(null);
+      onUpdateCompactPrefs?.({
+        ...compactPrefsRef.current,
+        customPillLayout: next,
+      });
+    },
+    [onUpdateCompactPrefs]
+  );
+
+  const handlePillDragActivated = useCallback(() => {
+    resetWheelStretch(false);
+  }, [resetWheelStretch]);
+
+  const {
+    draggingPillId,
+    dragOffsetX,
+    beginPillDrag,
+    isPillDragActive,
+    consumeSuppressedClick,
+  } = useUltraPillDragReorder({
+    slotElsRef,
+    hasCenter: ultraLayout.hasCenter,
+    leftIds: ultraLayout.left,
+    rightIds: ultraLayout.right,
+    customLayout: effectivePillLayout,
+    includeExpandOnRight: true,
+    onPreviewLayout: handlePreviewPillLayout,
+    onCommitLayout: handleCommitPillLayout,
+    onDragActivated: handlePillDragActivated,
+    disabled: !onUpdateCompactPrefs || !compactPrefs.enabled,
+  });
+
+  useEffect(() => {
+    scheduleMeasure();
+  }, [effectivePillLayout, scheduleMeasure]);
+
   const getSideSlotStyle = (id: UltraSidePillId): React.CSSProperties => {
-    if (!ultraLayout.hasCenter) {
-      return { order: 10 + ULTRA_EXTENDED_SIDE_ORDER.indexOf(id) };
+    const baseOrder = (() => {
+      if (!ultraLayout.hasCenter) {
+        const flatIdx = ultraLayout.left.indexOf(id);
+        return flatIdx !== -1
+          ? 10 + flatIdx
+          : 10 + ULTRA_EXTENDED_SIDE_ORDER.indexOf(id);
+      }
+      const leftIdx = ultraLayout.left.indexOf(id);
+      if (leftIdx !== -1) {
+        return 10 + leftIdx;
+      }
+      const rightIdx = ultraLayout.right.indexOf(id);
+      if (rightIdx !== -1) {
+        return 60 + rightIdx;
+      }
+      return getDefaultUltraSideOrder(id);
+    })();
+    if (draggingPillId === id) {
+      return {
+        order: baseOrder,
+        position: "relative",
+        zIndex: 60,
+        transform: `translateX(${dragOffsetX.toFixed(1)}px) scale(1.06)`,
+        cursor: "grabbing",
+        transition: "none",
+      };
     }
-    const leftIdx = ultraLayout.left.indexOf(id);
-    if (leftIdx !== -1) {
-      return { order: 10 + leftIdx };
-    }
-    const rightIdx = ultraLayout.right.indexOf(id);
-    if (rightIdx !== -1) {
-      return { order: 60 + rightIdx };
-    }
-    return { order: getDefaultUltraSideOrder(id) };
+    return { order: baseOrder };
   };
 
   useEffect(() => {
@@ -906,6 +981,12 @@ export const UltraCompactPill: React.FC<{
         onUpdate={() => {
           syncPillFrameRef.current?.(false);
         }}
+        onClickCapture={(e) => {
+          if (consumeSuppressedClick() || isPillDragActive()) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }}
         onClick={() => beginSmoothExpandToNormal()}
         onPointerMove={(e) => {
           if (!(appearancePrefs.glassEffects ?? true)) return;
@@ -1220,6 +1301,14 @@ export const UltraCompactPill: React.FC<{
         <div className="flex h-full w-full items-center justify-center overflow-hidden">
           <motion.div
             ref={contentRef}
+            onPointerDown={(e) => {
+              if (e.button !== 0 || !onUpdateCompactPrefs || !compactPrefs.enabled) return;
+              if (!(e.target instanceof Element)) return;
+              const btn = e.target.closest("[data-ultra-pill-id]");
+              const rawId = btn?.getAttribute("data-ultra-pill-id");
+              if (!isUltraSidePillId(rawId)) return;
+              beginPillDrag(rawId, e.clientX);
+            }}
             initial={
               morphFromBar && appearancePrefs.animationsEnabled
                 ? { opacity: 0, scale: 0.9, y: -2, filter: "blur(1.5px)" }

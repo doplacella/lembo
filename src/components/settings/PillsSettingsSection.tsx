@@ -1,8 +1,14 @@
-import React from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import { useI18n } from "../../i18n";
 import { ToggleSwitch } from "./shared";
-import { UltraSidePillId, partitionUltraSidePills } from "../../utils/ultraLayout";
+import {
+  UltraPillLayoutPref,
+  UltraSidePillId,
+  UltraSlotId,
+  resolveUltraSidePills,
+} from "../../utils/ultraLayout";
+import { useUltraPillDragReorder } from "../../hooks/useUltraPillDragReorder";
 import type { SettingsSectionsContext } from "./context";
 
 export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = ({
@@ -19,13 +25,64 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
     connectGoogle,
   } = ctx;
 
-  if (activeSection !== "pills") return null;
-
   const isMailEnabled = compactPrefs.showUnreadMail ?? true;
   const isWhatsAppEnabled = Boolean(compactPrefs.showWhatsApp);
   const isCalendarEnabled = Boolean(compactPrefs.showCalendarEvent);
   const isBatteryEnabled = Boolean(compactPrefs.showBattery);
   const isDownloadsEnabled = compactPrefs.showDownloads ?? true;
+
+  const activePreviewIds: UltraSidePillId[] = [];
+  if (compactPrefs.showMedia) activePreviewIds.push("media");
+  if (compactPrefs.showPomodoro) activePreviewIds.push("pomodoro");
+  if (compactPrefs.showWeather) activePreviewIds.push("weather");
+  if (isMailEnabled) activePreviewIds.push("mail");
+  if (isCalendarEnabled) activePreviewIds.push("calendar");
+  if (isWhatsAppEnabled) activePreviewIds.push("whatsapp");
+  if (isBatteryEnabled) activePreviewIds.push("battery");
+  if (isDownloadsEnabled) activePreviewIds.push("downloads");
+
+  const previewSlotElsRef = useRef<Partial<Record<UltraSlotId, HTMLElement | null>>>({});
+  const [draftPreviewLayout, setDraftPreviewLayout] = useState<UltraPillLayoutPref | null>(null);
+  const effectivePreviewLayout = draftPreviewLayout ?? compactPrefs.customPillLayout ?? null;
+  const resolvedPreview = resolveUltraSidePills(
+    activePreviewIds,
+    false,
+    effectivePreviewLayout
+  );
+  const previewLeft = compactPrefs.showPrivacyLeds
+    ? resolvedPreview.left
+    : [...resolvedPreview.left, ...resolvedPreview.right];
+  const previewRight = compactPrefs.showPrivacyLeds ? resolvedPreview.right : [];
+
+  const handlePreviewLayout = useCallback((next: UltraPillLayoutPref) => {
+    setDraftPreviewLayout(next);
+  }, []);
+
+  const handleCommitPreviewLayout = useCallback(
+    (next: UltraPillLayoutPref) => {
+      setDraftPreviewLayout(null);
+      updateCompactPrefs({ customPillLayout: next });
+    },
+    [updateCompactPrefs]
+  );
+
+  const {
+    draggingPillId: draggingPreviewId,
+    dragOffsetX: previewDragOffsetX,
+    beginPillDrag: beginPreviewDrag,
+  } = useUltraPillDragReorder({
+    slotElsRef: previewSlotElsRef,
+    hasCenter: Boolean(compactPrefs.showPrivacyLeds),
+    leftIds: previewLeft,
+    rightIds: previewRight,
+    customLayout: effectivePreviewLayout,
+    includeExpandOnRight: false,
+    onPreviewLayout: handlePreviewLayout,
+    onCommitLayout: handleCommitPreviewLayout,
+    disabled: !compactPrefs.enabled,
+  });
+
+  if (activeSection !== "pills") return null;
 
   const primaryItems = [
     {
@@ -148,65 +205,77 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
           </button>
         </div>
 
-        <div className="flex items-center justify-center rounded-xl border border-dashed border-zinc-300/80 bg-zinc-100/70 px-3 py-3 dark:border-zinc-700/80 dark:bg-zinc-950/60">
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-zinc-300/80 bg-zinc-100/70 px-3 py-3 dark:border-zinc-700/80 dark:bg-zinc-950/60">
           {(() => {
-            const activePreviewIds: UltraSidePillId[] = [];
-            if (compactPrefs.showMedia) activePreviewIds.push("media");
-            if (compactPrefs.showPomodoro) activePreviewIds.push("pomodoro");
-            if (compactPrefs.showWeather) activePreviewIds.push("weather");
-            if (isMailEnabled) activePreviewIds.push("mail");
-            if (isCalendarEnabled) activePreviewIds.push("calendar");
-            if (isWhatsAppEnabled) activePreviewIds.push("whatsapp");
-            if (isBatteryEnabled) activePreviewIds.push("battery");
-            if (isDownloadsEnabled) activePreviewIds.push("downloads");
-
             const renderPreviewBadge = (id: UltraSidePillId) => {
+              const isDragging = draggingPreviewId === id;
+              const style: React.CSSProperties = isDragging
+                ? {
+                    position: "relative",
+                    zIndex: 40,
+                    transform: `translateX(${previewDragOffsetX.toFixed(1)}px) scale(1.06)`,
+                    cursor: "grabbing",
+                  }
+                : {};
+              const baseCls =
+                "shrink-0 select-none rounded-full px-1.5 py-0.5 cursor-grab active:cursor-grabbing";
+              const bind = {
+                ref: (el: HTMLElement | null) => {
+                  previewSlotElsRef.current[id] = el;
+                },
+                style,
+                onPointerDown: (e: React.PointerEvent<HTMLSpanElement>) => {
+                  if (e.button !== 0 || !compactPrefs.enabled) return;
+                  e.preventDefault();
+                  beginPreviewDrag(id, e.clientX);
+                },
+              };
               switch (id) {
                 case "media":
                   return (
-                    <span key={id} className="shrink-0 rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-emerald-200">
+                    <span key={id} {...bind} className={`${baseCls} bg-emerald-500/25 text-emerald-200`}>
                       {t("settings.pills.previewMedia")}
                     </span>
                   );
                 case "pomodoro":
                   return (
-                    <span key={id} className="shrink-0 rounded-full bg-rose-500/25 px-1.5 py-0.5 text-rose-200">
+                    <span key={id} {...bind} className={`${baseCls} bg-rose-500/25 text-rose-200`}>
                       24:10
                     </span>
                   );
                 case "weather":
                   return (
-                    <span key={id} className="shrink-0 rounded-full wdi-accent-chip px-1.5 py-0.5">
+                    <span key={id} {...bind} className={`${baseCls} wdi-accent-chip`}>
                       18°
                     </span>
                   );
                 case "mail":
                   return (
-                    <span key={id} className="shrink-0 rounded-full bg-white/15 px-1.5 py-0.5 text-zinc-100">
+                    <span key={id} {...bind} className={`${baseCls} bg-white/15 text-zinc-100`}>
                       ✉ 3
                     </span>
                   );
                 case "whatsapp":
                   return (
-                    <span key={id} className="shrink-0 rounded-full bg-emerald-500/25 px-1.5 py-0.5 text-emerald-200">
+                    <span key={id} {...bind} className={`${baseCls} bg-emerald-500/25 text-emerald-200`}>
                       WA 2
                     </span>
                   );
                 case "calendar":
                   return (
-                    <span key={id} className="shrink-0 rounded-full wdi-accent-chip px-1.5 py-0.5">
+                    <span key={id} {...bind} className={`${baseCls} wdi-accent-chip`}>
                       {t("settings.pills.previewCall")}
                     </span>
                   );
                 case "battery":
                   return (
-                    <span key={id} className="shrink-0 rounded-full wdi-accent-chip px-1.5 py-0.5">
+                    <span key={id} {...bind} className={`${baseCls} wdi-accent-chip`}>
                       82%
                     </span>
                   );
                 case "downloads":
                   return (
-                    <span key={id} className="shrink-0 rounded-full wdi-accent-chip px-1.5 py-0.5">
+                    <span key={id} {...bind} className={`${baseCls} wdi-accent-chip`}>
                       {t("settings.pills.previewDownload")}
                     </span>
                   );
@@ -222,13 +291,15 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
             }
 
             if (compactPrefs.showPrivacyLeds) {
-              const { left, right } = partitionUltraSidePills(activePreviewIds, false);
               return (
                 <div className="wdi-surface-dark grid max-w-full grid-cols-[1fr_auto_1fr] items-center gap-1.5 rounded-b-[14px] rounded-t-xs bg-zinc-900 px-3 py-1.5 text-[10px] font-bold text-white shadow-sm dark:bg-zinc-800">
                   <div className="flex items-center justify-end gap-1.5">
-                    {left.map(renderPreviewBadge)}
+                    {previewLeft.map(renderPreviewBadge)}
                   </div>
                   <span
+                    ref={(el) => {
+                      previewSlotElsRef.current.privacy = el;
+                    }}
                     title={t("settings.pills.previewLedTitle")}
                     className="flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-1.5 py-0.5"
                   >
@@ -236,7 +307,7 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                   </span>
                   <div className="flex items-center justify-start gap-1.5">
-                    {right.map(renderPreviewBadge)}
+                    {previewRight.map(renderPreviewBadge)}
                   </div>
                 </div>
               );
@@ -244,10 +315,29 @@ export const PillsSettingsSection: React.FC<{ ctx: SettingsSectionsContext }> = 
 
             return (
               <div className="wdi-surface-dark flex flex-wrap items-center justify-center gap-1.5 rounded-b-[14px] rounded-t-xs bg-zinc-900 px-3 py-1.5 text-[10px] font-bold text-white shadow-sm dark:bg-zinc-800">
-                {activePreviewIds.map(renderPreviewBadge)}
+                {previewLeft.map(renderPreviewBadge)}
               </div>
             );
           })()}
+
+          {compactPrefs.enabled && enabledCount > 0 && (
+            <div className="flex w-full items-center justify-between gap-2 pt-0.5 text-[10px]">
+              <span className="opacity-60">{t("settings.pills.dragHint")}</span>
+              {compactPrefs.customPillLayout ? (
+                <button
+                  type="button"
+                  onClick={() => updateCompactPrefs({ customPillLayout: null })}
+                  className="shrink-0 rounded-md bg-black/6 px-2 py-0.5 font-bold hover:bg-black/12 dark:bg-white/10 dark:hover:bg-white/18 cursor-pointer"
+                >
+                  {t("settings.pills.resetOrder")}
+                </button>
+              ) : (
+                <span className="shrink-0 rounded-md bg-black/4 px-1.5 py-0.5 font-semibold opacity-55 dark:bg-white/6">
+                  {t("settings.pills.autoOrderBadge")}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </section>
 

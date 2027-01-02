@@ -1894,6 +1894,9 @@ export const IT_MESSAGES = {
   "modGrid.autoCompactedToast": "Pannello compattato ({cols}×{rows})",
   "modGrid.autoExpandedToast": "Griglia espansa ({cols}×{rows})",
   "modGrid.maxGridReached": "Limite massimo griglia (12×4) raggiunto",
+  "settings.pills.autoOrderBadge": "Ordine automatico",
+  "settings.pills.dragHint": "Trascina le pillole qui o sulla barra per riordinarle",
+  "settings.pills.resetOrder": "Ripristina ordine",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

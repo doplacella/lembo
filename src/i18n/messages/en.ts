@@ -1896,4 +1896,7 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "modGrid.autoCompactedToast": "Panel compacted ({cols}×{rows})",
   "modGrid.autoExpandedToast": "Grid expanded ({cols}×{rows})",
   "modGrid.maxGridReached": "Maximum grid limit (12×4) reached",
+  "settings.pills.autoOrderBadge": "Auto order",
+  "settings.pills.dragHint": "Drag pills here or on the bar to reorder them",
+  "settings.pills.resetOrder": "Reset order",
 };

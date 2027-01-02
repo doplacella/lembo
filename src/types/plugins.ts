@@ -1,3 +1,5 @@
+import type { UltraPillLayoutPref } from "../utils/ultraLayout";
+
 export type PluginId =
   | "dashboard"
   | "spotlight"
@@ -100,6 +102,7 @@ export interface CompactIndicatorsPreferences {
   showCalendarEvent?: boolean;
   showBattery?: boolean;
   showDownloads?: boolean;
+  customPillLayout?: UltraPillLayoutPref | null;
 }
 
 export interface LiveActivityPreferences {
