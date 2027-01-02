@@ -39,6 +39,7 @@
     "src/utils/wavyPathCore.ts",
     "src/utils/bluetoothCore.ts",
     "src/utils/wifiCore.ts",
-    "src/utils/panelLayoutCore.ts"
+    "src/utils/panelLayoutCore.ts",
+    "src/utils/workspaceProfilesCore.ts"
   ]
 }

@@ -1924,4 +1924,13 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "messages.sentTgCopied": "Opened in Telegram · text copied",
   "messages.sentWa": "Opened in WhatsApp",
   "messages.switchPlatformTitle": "Switch platform (WA / TG)",
+  "profiles.applyPreset": "Apply preset",
+  "profiles.confirmPreset": "Confirm preset?",
+  "profiles.copiedToast": "Profile copied to {name}",
+  "profiles.copyToOther": "Copy → {target}",
+  "profiles.createdToast": "{name} profile created (customize freely)",
+  "profiles.heading": "Workspace Profile",
+  "profiles.presetAppliedToast": "{name} preset applied",
+  "profiles.scopeHint": "Layout · Dock · Pills",
+  "profiles.switchedToast": "{name} profile active",
 };

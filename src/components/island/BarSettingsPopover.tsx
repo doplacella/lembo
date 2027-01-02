@@ -16,6 +16,7 @@ import type {
   AppearancePreferences,
   BarBehaviorPreferences,
   BarSurfaceTheme,
+  DashboardProfile,
   ThemeMode,
 } from "../../types/plugins";
 
@@ -93,6 +94,10 @@ export interface BarSettingsPopoverProps {
   onUpdateAppearance: (patch: Partial<AppearancePreferences>) => void;
   onUpdateBarBehavior: (patch: Partial<BarBehaviorPreferences>) => void;
   onEnterUltraCompact: () => void;
+  activeWorkspaceProfile?: DashboardProfile;
+  onSwitchWorkspaceProfile?: (next: DashboardProfile) => void;
+  onApplyWorkspaceProfilePreset?: (profile: DashboardProfile) => void;
+  onCopyWorkspaceProfileToOther?: () => void;
   activeModulesCount?: number;
   totalModulesCount?: number;
   backendSyncActive?: boolean;
@@ -111,6 +116,10 @@ export const BarSettingsPopover: React.FC<BarSettingsPopoverProps> = ({
   onUpdateAppearance,
   onUpdateBarBehavior,
   onEnterUltraCompact,
+  activeWorkspaceProfile,
+  onSwitchWorkspaceProfile,
+  onApplyWorkspaceProfilePreset,
+  onCopyWorkspaceProfileToOther,
   onOpenFullSettings,
   onClose,
 }) => {
@@ -119,6 +128,7 @@ export const BarSettingsPopover: React.FC<BarSettingsPopoverProps> = ({
   const [sysSettings, setSysSettings] = useState<SystemSettingsPayload | null>(
     null
   );
+  const [confirmPresetArmed, setConfirmPresetArmed] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
@@ -562,6 +572,93 @@ export const BarSettingsPopover: React.FC<BarSettingsPopoverProps> = ({
         {/* TAB: SISTEMA */}
         {tab === "system" && (
           <div className="space-y-2.5">
+            {activeWorkspaceProfile && onSwitchWorkspaceProfile && (
+              <div className="space-y-2 rounded-xl bg-[#222224] p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold text-zinc-100">
+                    {t("profiles.heading")}
+                  </span>
+                  <span className="text-[8.5px] font-medium text-zinc-400">
+                    {t("profiles.scopeHint")}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-black/30 p-0.5">
+                  {(["work", "personal"] as const).map((pid) => {
+                    const active = activeWorkspaceProfile === pid;
+                    return (
+                      <button
+                        key={pid}
+                        type="button"
+                        onClick={() => {
+                          setConfirmPresetArmed(false);
+                          if (!active) onSwitchWorkspaceProfile(pid);
+                        }}
+                        className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-bold transition cursor-pointer ${
+                          active
+                            ? "bg-white/15 text-white shadow-xs"
+                            : "text-zinc-400 hover:text-zinc-100"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            pid === "work" ? "bg-sky-400" : "bg-emerald-400"
+                          }`}
+                        />
+                        <span>
+                          {pid === "work"
+                            ? t("settings.dashboard.profileWork")
+                            : t("settings.dashboard.profilePersonal")}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {(onApplyWorkspaceProfilePreset || onCopyWorkspaceProfileToOther) && (
+                  <div className="flex items-center gap-1.5">
+                    {onApplyWorkspaceProfilePreset && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!confirmPresetArmed) {
+                            setConfirmPresetArmed(true);
+                            window.setTimeout(() => setConfirmPresetArmed(false), 2600);
+                            return;
+                          }
+                          setConfirmPresetArmed(false);
+                          onApplyWorkspaceProfilePreset(activeWorkspaceProfile);
+                        }}
+                        className={`flex-1 rounded-lg px-2 py-1 text-[9.5px] font-semibold transition cursor-pointer ${
+                          confirmPresetArmed
+                            ? "bg-amber-500/25 text-amber-200"
+                            : "bg-white/8 text-zinc-200 hover:bg-white/14"
+                        }`}
+                      >
+                        {confirmPresetArmed
+                          ? t("profiles.confirmPreset")
+                          : t("profiles.applyPreset")}
+                      </button>
+                    )}
+                    {onCopyWorkspaceProfileToOther && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmPresetArmed(false);
+                          onCopyWorkspaceProfileToOther();
+                        }}
+                        className="flex-1 rounded-lg bg-white/8 px-2 py-1 text-[9.5px] font-semibold text-zinc-200 transition hover:bg-white/14 cursor-pointer"
+                      >
+                        {t("profiles.copyToOther", {
+                          target:
+                            activeWorkspaceProfile === "work"
+                              ? t("settings.dashboard.profilePersonal")
+                              : t("settings.dashboard.profileWork"),
+                        })}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="divide-y divide-white/8 overflow-hidden rounded-xl bg-[#222224]">
               <button
                 type="button"

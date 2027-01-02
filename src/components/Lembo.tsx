@@ -16,7 +16,9 @@ import {
   BAR_BEHAVIOR_PREFS_KEY,
   DEFAULT_BAR_BEHAVIOR_PREFS,
   COMPACT_INDICATORS_PREFS_KEY,
+  DASHBOARD_PREFS_KEY,
   DEFAULT_APPEARANCE_PREFS,
+  DEFAULT_DASHBOARD_PREFS,
   DEFAULT_COMPACT_INDICATORS_PREFS,
   DEFAULT_LIVE_ACTIVITY_PREFS,
   DEFAULT_MEDIA_PREFS,
@@ -45,6 +47,10 @@ import type { SystemHudEvent } from "./island/SystemHudStrip";
 import { UltraCompactPill } from "./island/UltraCompactPill";
 import { useI18n } from "../i18n";
 import { LemboActiveWorkspace } from "./island/LemboActiveWorkspace";
+import {
+  WORKSPACE_PROFILES_LOCAL_SYNC_EVENT,
+  updateStoredProfileCompactIndicators,
+} from "../utils/workspaceProfilesStorage";
 
 export const Lembo: React.FC<{
   effectiveTheme?: "light" | "dark";
@@ -468,9 +474,11 @@ export const Lembo: React.FC<{
       unlisten = fn;
     });
     window.addEventListener("storage", reloadSharedPrefs);
+    window.addEventListener(WORKSPACE_PROFILES_LOCAL_SYNC_EVENT, reloadSharedPrefs);
     return () => {
       if (unlisten) unlisten();
       window.removeEventListener("storage", reloadSharedPrefs);
+      window.removeEventListener(WORKSPACE_PROFILES_LOCAL_SYNC_EVENT, reloadSharedPrefs);
     };
   }, []);
 
@@ -487,6 +495,11 @@ export const Lembo: React.FC<{
   const handleUpdateCompactPrefs = useCallback((next: CompactIndicatorsPreferences) => {
     setCompactPrefs(next);
     savePrefJson(COMPACT_INDICATORS_PREFS_KEY, next);
+    const activeProfile = loadSavedJson(
+      DASHBOARD_PREFS_KEY,
+      DEFAULT_DASHBOARD_PREFS
+    ).activeProfile;
+    updateStoredProfileCompactIndicators(activeProfile, next);
   }, []);
 
   const handleReportBarWidth = useCallback((w: number) => {

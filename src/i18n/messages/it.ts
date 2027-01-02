@@ -1922,6 +1922,15 @@ export const IT_MESSAGES = {
   "messages.sentTgCopied": "Aperto su Telegram · testo copiato",
   "messages.sentWa": "Aperto su WhatsApp",
   "messages.switchPlatformTitle": "Cambia piattaforma (WA / TG)",
+  "profiles.applyPreset": "Applica preset",
+  "profiles.confirmPreset": "Conferma preset?",
+  "profiles.copiedToast": "Profilo copiato in {name}",
+  "profiles.copyToOther": "Copia → {target}",
+  "profiles.createdToast": "Profilo {name} creato (puoi personalizzarlo)",
+  "profiles.heading": "Profilo Workspace",
+  "profiles.presetAppliedToast": "Preset {name} applicato",
+  "profiles.scopeHint": "Layout · Dock · Pillole",
+  "profiles.switchedToast": "Profilo {name} attivo",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

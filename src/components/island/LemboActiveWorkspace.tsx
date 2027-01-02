@@ -33,7 +33,9 @@ import {
   BATTERY_PREFS_KEY,
   CALENDAR_PREFS_KEY,
   CLIPBOARD_PREFS_KEY,
+  COMPACT_INDICATORS_PREFS_KEY,
   DEFAULT_BATTERY_PREFS,
+  DEFAULT_COMPACT_INDICATORS_PREFS,
   DEFAULT_CALENDAR_PREFS,
   DEFAULT_CLIPBOARD_PREFS,
   CONTACTS_PREFS_KEY,
@@ -130,9 +132,28 @@ import {
 } from "../plugins/modular/ModularPanelGrid";
 import { EtchedDivider } from "../ui/EtchedDivider";
 import {
+  type PanelLayoutsState,
+  clonePanelLayoutsState,
   computePanelGeometry,
   createDefaultPanelLayoutsState,
+  sanitizePanelLayoutsState,
 } from "../../utils/panelLayoutCore";
+import {
+  type WorkspaceProfileId,
+  type WorkspaceProfileSnapshot,
+  applyPluginEntriesToCurrent,
+  buildRecommendedProfilePreset,
+  copyProfileInStore,
+  getOppositeWorkspaceProfile,
+  saveSnapshotIntoStore,
+  switchProfileInStore,
+  toProfilePluginEntries,
+} from "../../utils/workspaceProfilesCore";
+import {
+  dispatchLocalPrefsSync,
+  loadWorkspaceProfilesStore,
+  saveWorkspaceProfilesStore,
+} from "../../utils/workspaceProfilesStorage";
 import type { TelemetryTab } from "../plugins/SystemTelemetryWidget";
 import {
   BOTTOM_RADIUS,
@@ -312,6 +333,18 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const [dashboardPrefs, setDashboardPrefs] = useState<DashboardPreferences>(
     () => loadSavedJson(DASHBOARD_PREFS_KEY, DEFAULT_DASHBOARD_PREFS)
   );
+  const [profileToast, setProfileToast] = useState<string | null>(null);
+  const pluginsRef = useRef<PluginConfig[]>(plugins);
+  pluginsRef.current = plugins;
+  const dashboardPrefsRef = useRef<DashboardPreferences>(dashboardPrefs);
+  dashboardPrefsRef.current = dashboardPrefs;
+  const layoutsStateRef = useRef<PanelLayoutsState>(panelLayouts.layoutsState);
+  layoutsStateRef.current = panelLayouts.layoutsState;
+  const isApplyingProfileRef = useRef<boolean>(false);
+  const profileToastTimerRef = useRef<number | null>(null);
+  const switchWorkspaceProfileRef = useRef<
+    (target: WorkspaceProfileId, skipDashSave?: boolean) => void
+  >(() => {});
   const [quickActionsPrefs, setQuickActionsPrefs] =
     useState<QuickActionsPreferences>(() =>
       loadSavedJson(QUICKACTIONS_PREFS_KEY, DEFAULT_QUICKACTIONS_PREFS)
@@ -899,10 +932,227 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     };
   }, [clearLiveActivityTimer]);
 
+  const showProfileToast = useCallback((msg: string) => {
+    setProfileToast(msg);
+    if (profileToastTimerRef.current !== null) {
+      window.clearTimeout(profileToastTimerRef.current);
+    }
+    profileToastTimerRef.current = window.setTimeout(() => {
+      profileToastTimerRef.current = null;
+      setProfileToast(null);
+    }, 2000);
+  }, []);
+
+  const captureLiveProfileSnapshot = useCallback((): WorkspaceProfileSnapshot => {
+    return {
+      panelLayouts: clonePanelLayoutsState(layoutsStateRef.current),
+      plugins: toProfilePluginEntries(pluginsRef.current),
+      compactIndicators: loadSavedJson(
+        COMPACT_INDICATORS_PREFS_KEY,
+        DEFAULT_COMPACT_INDICATORS_PREFS
+      ),
+      updatedAtMs: Date.now(),
+    };
+  }, []);
+
+  const syncLiveIntoActiveProfile = useCallback(
+    (overrides?: Partial<WorkspaceProfileSnapshot>) => {
+      if (isApplyingProfileRef.current) return;
+      const curProfile = dashboardPrefsRef.current.activeProfile;
+      const store = loadWorkspaceProfilesStore(curProfile);
+      const snap: WorkspaceProfileSnapshot = {
+        ...captureLiveProfileSnapshot(),
+        ...overrides,
+      };
+      const nextStore = saveSnapshotIntoStore(store, curProfile, snap);
+      nextStore.activeProfile = curProfile;
+      saveWorkspaceProfilesStore(nextStore);
+    },
+    [captureLiveProfileSnapshot]
+  );
+
+  const applyProfileSnapshot = useCallback(
+    (
+      targetProfile: WorkspaceProfileId,
+      snapshot: WorkspaceProfileSnapshot,
+      toastText: string,
+      skipDashSave = false
+    ) => {
+      isApplyingProfileRef.current = true;
+      try {
+        const sanitizedPanels = sanitizePanelLayoutsState(snapshot.panelLayouts);
+        layoutsStateRef.current = sanitizedPanels;
+        panelLayouts.updateLayoutsState(sanitizedPanels);
+
+        const nextPlugins = applyPluginEntriesToCurrent(
+          snapshot.plugins,
+          pluginsRef.current
+        );
+        pluginsRef.current = nextPlugins;
+        setPlugins(nextPlugins);
+        savePluginsList(nextPlugins);
+
+        savePrefJson(COMPACT_INDICATORS_PREFS_KEY, snapshot.compactIndicators);
+        dispatchLocalPrefsSync();
+
+        if (!skipDashSave) {
+          const nextDash: DashboardPreferences = {
+            ...dashboardPrefsRef.current,
+            activeProfile: targetProfile,
+          };
+          dashboardPrefsRef.current = nextDash;
+          setDashboardPrefs(nextDash);
+          savePrefJson(DASHBOARD_PREFS_KEY, nextDash);
+        }
+
+        setFocusEditMode(false);
+        setHoveredPlugin((cur) =>
+          cur && !nextPlugins.some((p) => p.id === cur && p.enabled) ? null : cur
+        );
+        setPinnedPlugin((cur) =>
+          cur && !nextPlugins.some((p) => p.id === cur && p.enabled) ? null : cur
+        );
+        setActiveCustomPanelId((cur) =>
+          cur && !sanitizedPanels.panels.some((p) => p.id === cur) ? null : cur
+        );
+        setIsBarWidthResizing(true);
+        if (barWidthResizeTimerRef.current !== null) {
+          window.clearTimeout(barWidthResizeTimerRef.current);
+        }
+        barWidthResizeTimerRef.current = window.setTimeout(() => {
+          barWidthResizeTimerRef.current = null;
+          setIsBarWidthResizing(false);
+        }, 280);
+
+        panelLayouts.playSnapTick();
+        showProfileToast(toastText);
+      } finally {
+        isApplyingProfileRef.current = false;
+      }
+    },
+    [panelLayouts.updateLayoutsState, panelLayouts.playSnapTick, showProfileToast]
+  );
+
+  const switchWorkspaceProfile = useCallback(
+    (targetProfile: WorkspaceProfileId, skipDashSave = false) => {
+      const prevProfile = dashboardPrefsRef.current.activeProfile;
+      if (targetProfile === prevProfile) return;
+      const store = loadWorkspaceProfilesStore(prevProfile);
+      const { store: nextStore, targetSnapshot, createdFresh } =
+        switchProfileInStore(
+          store,
+          prevProfile,
+          targetProfile,
+          captureLiveProfileSnapshot()
+        );
+      saveWorkspaceProfilesStore(nextStore);
+      const label =
+        targetProfile === "work"
+          ? t("settings.dashboard.profileWork")
+          : t("settings.dashboard.profilePersonal");
+      applyProfileSnapshot(
+        targetProfile,
+        targetSnapshot,
+        createdFresh
+          ? t("profiles.createdToast", { name: label })
+          : t("profiles.switchedToast", { name: label }),
+        skipDashSave
+      );
+    },
+    [applyProfileSnapshot, captureLiveProfileSnapshot, t]
+  );
+  switchWorkspaceProfileRef.current = switchWorkspaceProfile;
+
+  const handleApplyWorkspacePreset = useCallback(
+    (profileId: WorkspaceProfileId) => {
+      const preset = buildRecommendedProfilePreset(profileId);
+      const store = loadWorkspaceProfilesStore(dashboardPrefsRef.current.activeProfile);
+      const nextStore = saveSnapshotIntoStore(store, profileId, preset);
+      saveWorkspaceProfilesStore(nextStore);
+      const label =
+        profileId === "work"
+          ? t("settings.dashboard.profileWork")
+          : t("settings.dashboard.profilePersonal");
+      if (profileId === dashboardPrefsRef.current.activeProfile) {
+        applyProfileSnapshot(
+          profileId,
+          preset,
+          t("profiles.presetAppliedToast", { name: label })
+        );
+      } else {
+        showProfileToast(t("profiles.presetAppliedToast", { name: label }));
+      }
+    },
+    [applyProfileSnapshot, showProfileToast, t]
+  );
+
+  const handleCopyWorkspaceProfileToOther = useCallback(() => {
+    const curProfile = dashboardPrefsRef.current.activeProfile;
+    const otherProfile = getOppositeWorkspaceProfile(curProfile);
+    const store = loadWorkspaceProfilesStore(curProfile);
+    const nextStore = copyProfileInStore(
+      store,
+      curProfile,
+      otherProfile,
+      captureLiveProfileSnapshot()
+    );
+    saveWorkspaceProfilesStore(nextStore);
+    const targetLabel =
+      otherProfile === "work"
+        ? t("settings.dashboard.profileWork")
+        : t("settings.dashboard.profilePersonal");
+    panelLayouts.playSnapTick();
+    showProfileToast(t("profiles.copiedToast", { name: targetLabel }));
+  }, [captureLiveProfileSnapshot, panelLayouts.playSnapTick, showProfileToast, t]);
+
+  const handleUpdateLayoutsStateWithProfile = useCallback(
+    (next: PanelLayoutsState) => {
+      const clean = sanitizePanelLayoutsState(next);
+      layoutsStateRef.current = clean;
+      panelLayouts.updateLayoutsState(clean);
+      syncLiveIntoActiveProfile({ panelLayouts: clean });
+    },
+    [panelLayouts.updateLayoutsState, syncLiveIntoActiveProfile]
+  );
+
+  const handleResetFocusLayoutWithProfile = useCallback(() => {
+    const defaults = createDefaultPanelLayoutsState();
+    const next = clonePanelLayoutsState(layoutsStateRef.current);
+    next.gapPx = defaults.gapPx;
+    next.widthMode = defaults.widthMode;
+    next.emptyPolicy = defaults.emptyPolicy;
+    const idx = next.panels.findIndex((p) => p.id === "focus");
+    if (idx !== -1) {
+      next.panels[idx] = defaults.panels[0];
+    } else {
+      next.panels.unshift(defaults.panels[0]);
+    }
+    handleUpdateLayoutsStateWithProfile(next);
+  }, [handleUpdateLayoutsStateWithProfile]);
+
+  const handleSavePluginsWithProfile = useCallback(
+    (nextPlugins: PluginConfig[]) => {
+      pluginsRef.current = nextPlugins;
+      savePluginsList(nextPlugins);
+      syncLiveIntoActiveProfile({ plugins: toProfilePluginEntries(nextPlugins) });
+    },
+    [syncLiveIntoActiveProfile]
+  );
+
   // Ricarica preferenze quando cambiano nella finestra Impostazioni
   useEffect(() => {
     const reloadAllPrefs = () => {
+      if (isApplyingProfileRef.current) return;
+      const nextDash = loadSavedJson(DASHBOARD_PREFS_KEY, DEFAULT_DASHBOARD_PREFS);
+      if (nextDash.activeProfile !== dashboardPrefsRef.current.activeProfile) {
+        dashboardPrefsRef.current = nextDash;
+        setDashboardPrefs(nextDash);
+        switchWorkspaceProfileRef.current(nextDash.activeProfile, true);
+        return;
+      }
+
       const nextPlugins = loadSavedPlugins();
+      pluginsRef.current = nextPlugins;
       setPlugins(nextPlugins);
       setHoveredPlugin((cur) =>
         cur && !nextPlugins.some((p) => p.id === cur && p.enabled) ? null : cur
@@ -944,9 +1194,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       setBarBehaviorPrefs(
         loadSavedJson(BAR_BEHAVIOR_PREFS_KEY, DEFAULT_BAR_BEHAVIOR_PREFS)
       );
-      setDashboardPrefs(
-        loadSavedJson(DASHBOARD_PREFS_KEY, DEFAULT_DASHBOARD_PREFS)
-      );
+      dashboardPrefsRef.current = nextDash;
+      setDashboardPrefs(nextDash);
       setQuickActionsPrefs(
         loadSavedJson(QUICKACTIONS_PREFS_KEY, DEFAULT_QUICKACTIONS_PREFS)
       );
@@ -954,6 +1203,18 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         loadSavedJson(TRANSLATOR_PREFS_KEY, DEFAULT_TRANSLATOR_PREFS)
       );
       setNewsPrefs(loadSavedJson(NEWS_PREFS_KEY, DEFAULT_NEWS_PREFS));
+      const store = loadWorkspaceProfilesStore(nextDash.activeProfile);
+      const synced = saveSnapshotIntoStore(store, nextDash.activeProfile, {
+        panelLayouts: clonePanelLayoutsState(layoutsStateRef.current),
+        plugins: toProfilePluginEntries(nextPlugins),
+        compactIndicators: loadSavedJson(
+          COMPACT_INDICATORS_PREFS_KEY,
+          DEFAULT_COMPACT_INDICATORS_PREFS
+        ),
+        updatedAtMs: Date.now(),
+      });
+      synced.activeProfile = nextDash.activeProfile;
+      saveWorkspaceProfilesStore(synced);
     };
 
     let unlisten: (() => void) | undefined;
@@ -999,7 +1260,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   } = useBarDragReorder({
     plugins,
     onSetPlugins: setPlugins,
-    onSavePlugins: savePluginsList,
+    onSavePlugins: handleSavePluginsWithProfile,
     onDragActivated: () => {
       clearCloseTimer();
       clearLiveActivityTimer();
@@ -1235,6 +1496,10 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       if (barWidthResizeTimerRef.current !== null) {
         window.clearTimeout(barWidthResizeTimerRef.current);
         barWidthResizeTimerRef.current = null;
+      }
+      if (profileToastTimerRef.current !== null) {
+        window.clearTimeout(profileToastTimerRef.current);
+        profileToastTimerRef.current = null;
       }
     };
   }, []);
@@ -2680,6 +2945,29 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             />
           )}
 
+        {profileToast &&
+          !systemHud &&
+          !isDragOverBar &&
+          !isCollapsingToUltra &&
+          !isEnteringFromUltra && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-no-panel-swipe="true"
+              style={{ top: overlayTopOffsetCss }}
+              className="pointer-events-none absolute left-1/2 z-40 flex w-max max-w-72 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-black/10 bg-white/95 px-3 py-1 text-[10px] font-bold text-zinc-900 shadow-lg backdrop-blur-md dark:border-white/15 dark:bg-zinc-900/95 dark:text-zinc-100"
+            >
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  dashboardPrefs.activeProfile === "work"
+                    ? "bg-sky-500"
+                    : "bg-emerald-500"
+                }`}
+              />
+              <span className="truncate">{profileToast}</span>
+            </div>
+          )}
+
         {isDockDetached && (
           <div
             aria-hidden="true"
@@ -2753,7 +3041,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 panelId={activeCustomPanelObj.id}
                 widgets={modularWidgetsBundle}
                 layoutsState={panelLayouts.layoutsState}
-                onChangeLayoutsState={panelLayouts.updateLayoutsState}
+                onChangeLayoutsState={handleUpdateLayoutsStateWithProfile}
                 onSwitchToPanel={handleSwitchModularPanel}
                 onDragHoverBarPanel={setDragHoverBarPanelId}
                 forceClosePopoverSeq={forceClosePopoverSeq}
@@ -2789,8 +3077,23 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               dashboardProps={{
                 prefs: dashboardPrefs,
                 onUpdatePrefs: (patch) => {
+                  if (
+                    patch.activeProfile &&
+                    patch.activeProfile !== dashboardPrefsRef.current.activeProfile
+                  ) {
+                    const { activeProfile: targetProf, ...rest } = patch;
+                    if (Object.keys(rest).length > 0) {
+                      const merged = { ...dashboardPrefsRef.current, ...rest };
+                      dashboardPrefsRef.current = merged;
+                      setDashboardPrefs(merged);
+                      savePrefJson(DASHBOARD_PREFS_KEY, merged);
+                    }
+                    switchWorkspaceProfile(targetProf);
+                    return;
+                  }
                   setDashboardPrefs((prev) => {
                     const next = { ...prev, ...patch };
+                    dashboardPrefsRef.current = next;
                     savePrefJson(DASHBOARD_PREFS_KEY, next);
                     return next;
                   });
@@ -3120,8 +3423,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               notesProps={{
                 ...modularWidgetsBundle,
                 layoutsState: panelLayouts.layoutsState,
-                onChangeLayoutsState: panelLayouts.updateLayoutsState,
-                onResetFocusLayout: panelLayouts.resetFocusPanelLayout,
+                onChangeLayoutsState: handleUpdateLayoutsStateWithProfile,
+                onResetFocusLayout: handleResetFocusLayoutWithProfile,
                 onSwitchToPanel: handleSwitchModularPanel,
                 onDragHoverBarPanel: setDragHoverBarPanelId,
                 forceClosePopoverSeq,
@@ -3338,6 +3641,14 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           totalModulesCount={activeModulesSync.totalCount}
           backendSyncActive={activeModulesSync.backendSyncActive}
           onEnterUltraCompact={() => beginSmoothCollapseToUltra()}
+          activeWorkspaceProfile={dashboardPrefs.activeProfile}
+          onSwitchWorkspaceProfile={(nextProfile) => {
+            switchWorkspaceProfile(nextProfile);
+          }}
+          onApplyWorkspaceProfilePreset={(prof) => {
+            handleApplyWorkspacePreset(prof);
+          }}
+          onCopyWorkspaceProfileToOther={handleCopyWorkspaceProfileToOther}
           onOpenFullSettings={(sec) => openSettings(sec ?? "bar")}
           onClose={() => setBarSettingsOpen(false)}
         />
