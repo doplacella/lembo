@@ -79,12 +79,6 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "media.settings.edgeProgressBarTitle": "Bottom-edge media progress bar",
   "media.settings.edgeProgressBarDesc": "Show a sleek luminous progress filament along the bottom edge of the notch while media plays (off by default).",
 
-  "tray.spotlight": "Quick Search (Spotlight)",
-  "tray.toggleCompact": "Toggle Ultra-compact Mode",
-  "tray.settings": "Lembo Settings...",
-  "tray.about": "Guide & About...",
-  "tray.quit": "Quit Lembo",
-
   "ui.loadingPanel": "Loading panel",
 
   "island.ultra.activeTitle": "Expand bar",

@@ -190,31 +190,31 @@ const WebRadioSettingsPopover = lazy(() =>
   import("../radio/WebRadioSettingsPopover").then((m) => ({ default: m.WebRadioSettingsPopover }))
 );
 const BatterySettingsPopover = lazy(() =>
-  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.BatterySettingsPopover }))
+  import("../utility/popovers/BatterySettingsPopover").then((m) => ({ default: m.BatterySettingsPopover }))
 );
 const SysMonSettingsPopover = lazy(() =>
-  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.SysMonSettingsPopover }))
+  import("../utility/popovers/SysMonSettingsPopover").then((m) => ({ default: m.SysMonSettingsPopover }))
 );
 const VolumeSettingsPopover = lazy(() =>
-  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.VolumeSettingsPopover }))
+  import("../utility/popovers/VolumeSettingsPopover").then((m) => ({ default: m.VolumeSettingsPopover }))
 );
 const QuickTogglesSettingsPopover = lazy(() =>
-  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.QuickTogglesSettingsPopover }))
+  import("../utility/popovers/QuickTogglesSettingsPopover").then((m) => ({ default: m.QuickTogglesSettingsPopover }))
 );
 const NotesSettingsPopover = lazy(() =>
-  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.NotesSettingsPopover }))
+  import("../utility/popovers/NotesSettingsPopover").then((m) => ({ default: m.NotesSettingsPopover }))
 );
 const PomodoroSettingsPopover = lazy(() =>
-  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.PomodoroSettingsPopover }))
+  import("../utility/popovers/PomodoroSettingsPopover").then((m) => ({ default: m.PomodoroSettingsPopover }))
 );
 const ColorPickerSettingsPopover = lazy(() =>
-  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.ColorPickerSettingsPopover }))
+  import("../utility/popovers/ColorPickerSettingsPopover").then((m) => ({ default: m.ColorPickerSettingsPopover }))
 );
 const KaraokeSettingsPopover = lazy(() =>
-  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.KaraokeSettingsPopover }))
+  import("../utility/popovers/KaraokeSettingsPopover").then((m) => ({ default: m.KaraokeSettingsPopover }))
 );
 const LauncherSettingsPopover = lazy(() =>
-  import("../utility/UtilitySettingsPopovers").then((m) => ({ default: m.LauncherSettingsPopover }))
+  import("../utility/popovers/LauncherSettingsPopover").then((m) => ({ default: m.LauncherSettingsPopover }))
 );
 
 const MAGNET_PAD_PX = 40;

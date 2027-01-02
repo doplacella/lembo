@@ -77,12 +77,6 @@ export const IT_MESSAGES = {
   "media.settings.edgeProgressBarTitle": "Barra avanzamento media sul bordo inferiore",
   "media.settings.edgeProgressBarDesc": "Mostra un sottile filamento luminoso lungo il bordo della notch durante la riproduzione (disattivato per default).",
 
-  "tray.spotlight": "Ricerca Rapida (Spotlight)",
-  "tray.toggleCompact": "Attiva / Disattiva Modalità Ultra-compatta",
-  "tray.settings": "Impostazioni Lembo...",
-  "tray.about": "Guida & Info (About)...",
-  "tray.quit": "Chiudi Lembo",
-
   "ui.loadingPanel": "Caricamento pannello",
 
   "island.ultra.activeTitle": "Espandi barra",
