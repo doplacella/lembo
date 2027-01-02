@@ -34,8 +34,8 @@ export const DEFAULT_HOTKEY_BINDINGS: HotkeyBindings = {
 export function useSystemSettings() {
   const [settings, setSettings] = useState<SystemSettingsPayload>({
     autostart: false,
-    startInUltraCompact: false,
-    ultraCompactActive: false,
+    startInUltraCompact: true,
+    ultraCompactActive: true,
     hideInFullscreen: true,
     globalHotkeysEnabled: true,
     hotkeyBindings: DEFAULT_HOTKEY_BINDINGS,

@@ -38,6 +38,8 @@ interface UseIslandMorphEngineParams {
   viewportWidth: number;
   isCollapsingToUltra: boolean;
   isEnteringFromUltra: boolean;
+  expandedTopOffsetPx?: number;
+  onSyncFrame?: () => void;
   setViewportWidth: Dispatch<SetStateAction<number>>;
   setLiveHeight: Dispatch<SetStateAction<number>>;
   setLiveWidth: Dispatch<SetStateAction<number>>;
@@ -67,6 +69,8 @@ export function useIslandMorphEngine({
   viewportWidth,
   isCollapsingToUltra,
   isEnteringFromUltra,
+  expandedTopOffsetPx = COLLAPSED_HEIGHT,
+  onSyncFrame,
   setViewportWidth,
   setLiveHeight,
   setLiveWidth,
@@ -76,6 +80,10 @@ export function useIslandMorphEngine({
     width: number;
     height: number;
   }>({ x: -1, width: -1, height: -1 });
+  const onSyncFrameRef = useRef<(() => void) | undefined>(onSyncFrame);
+  onSyncFrameRef.current = onSyncFrame;
+  const expandedTopOffsetRef = useRef<number>(expandedTopOffsetPx);
+  expandedTopOffsetRef.current = expandedTopOffsetPx;
   const lastSentBackdropRef = useRef<LastSentBackdropState>({
     x: -1,
     width: -1,
@@ -141,7 +149,7 @@ export function useIslandMorphEngine({
     if (expandedClipRef.current) {
       expandedClipRef.current.style.maxHeight = `${Math.max(
         0,
-        roundedH - COLLAPSED_HEIGHT
+        roundedH - expandedTopOffsetRef.current
       )}px`;
     }
 
@@ -264,6 +272,8 @@ export function useIslandMorphEngine({
       }
     }
 
+    onSyncFrameRef.current?.();
+
     if (settled || forceCommitState) {
       setLiveHeight((prev) =>
         Math.abs(prev - roundedH) >= 1 ? roundedH : prev
@@ -283,7 +293,7 @@ export function useIslandMorphEngine({
     if (expandedClipRef.current) {
       expandedClipRef.current.style.maxHeight = `${Math.max(
         0,
-        lastLiveGeomRef.current.svgH - COLLAPSED_HEIGHT
+        lastLiveGeomRef.current.svgH - expandedTopOffsetRef.current
       )}px`;
     }
   });
@@ -339,6 +349,7 @@ export function useIslandMorphEngine({
     viewportWidth,
     appearancePrefs.barZoom,
     appearancePrefs.barZoomAuto,
+    expandedTopOffsetPx,
     isAnimatingGeomRef,
     setViewportWidth,
     syncLiveFrameRef,

@@ -10,6 +10,7 @@ interface IslandOverflowDrawerProps {
   overflowBarPlugins: PluginConfig[];
   contentMotion: ReturnType<typeof getContentMotionProps>;
   setExpandedInnerEl: (el: HTMLDivElement | null) => void;
+  hideTopDivider?: boolean;
   onSelectPlugin: (pluginId: PluginId) => void;
   iconData: Omit<React.ComponentProps<typeof PluginIcon>, "id" | "isHighlighted">;
 }
@@ -18,6 +19,7 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
   overflowBarPlugins,
   contentMotion,
   setExpandedInnerEl,
+  hideTopDivider = false,
   onSelectPlugin,
   iconData,
 }) => {
@@ -31,7 +33,7 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
       transition={contentMotion.transition}
       className="px-3.5 pb-3 pt-1"
     >
-      <EtchedDivider className="mb-2" />
+      {!hideTopDivider && <EtchedDivider className="mb-2" />}
       <div className="grid grid-cols-4 gap-1.5">
         {overflowBarPlugins.map((plugin) => (
           <button

@@ -639,6 +639,18 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   const [isDraggingFromGrid, setIsDraggingFromGrid] = useState<boolean>(false);
   const [galleryOpen, setGalleryOpen] = useState<boolean>(false);
   const [galleryPanelRect, setGalleryPanelRect] = useState<DOMRect | null>(null);
+  const measurePanelWithDetachedDock = useCallback((panelEl: HTMLElement | null): DOMRect | null => {
+    if (!panelEl) return null;
+    const p = panelEl.getBoundingClientRect();
+    const dockEl = typeof document !== "undefined"
+      ? document.querySelector<HTMLElement>("[data-wdi-detached-dock='true']")
+      : null;
+    if (!dockEl) return p;
+    const d = dockEl.getBoundingClientRect();
+    if (d.width <= 0 || d.height <= 0) return p;
+    const bottom = Math.max(p.bottom, d.bottom);
+    return new DOMRect(p.left, p.top, p.width, Math.max(p.height, bottom - p.top));
+  }, []);
   const [galleryGapPx, setGalleryGapPx] = useState<GalleryGapPx>(() => {
     try {
       const raw = Number(localStorage.getItem("wdi_gallery_gap_px_v1"));
@@ -759,7 +771,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
         gridRef.current;
       if (panelEl) {
-        setSettingsPanelRect(panelEl.getBoundingClientRect());
+        setSettingsPanelRect(measurePanelWithDetachedDock(panelEl));
       }
       const cardEl = gridRef.current?.querySelector<HTMLElement>(
         `[data-module-card-key="${openSettingsKey}"]`
@@ -775,7 +787,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", refreshRects);
     };
-  }, [openSettingsKey, galleryOpen, editMode, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
+  }, [openSettingsKey, galleryOpen, editMode, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy, measurePanelWithDetachedDock]);
 
   // Traccia la posizione del pannello per ancorare la Galleria Widget staccata sotto la notch
   useEffect(() => {
@@ -788,7 +800,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
         gridRef.current;
       if (panelEl) {
-        setGalleryPanelRect(panelEl.getBoundingClientRect());
+        setGalleryPanelRect(measurePanelWithDetachedDock(panelEl));
       }
     };
     updatePanelRect();
@@ -796,18 +808,23 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     const panelEl =
       (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
       gridRef.current;
+    const dockEl =
+      typeof document !== "undefined"
+        ? document.querySelector<HTMLElement>("[data-wdi-detached-dock='true']")
+        : null;
     const ro =
-      panelEl && typeof ResizeObserver !== "undefined"
+      (panelEl || dockEl) && typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(updatePanelRect)
         : null;
     if (ro && panelEl) ro.observe(panelEl);
+    if (ro && dockEl) ro.observe(dockEl);
     window.addEventListener("resize", updatePanelRect);
     return () => {
       window.cancelAnimationFrame(rafId);
       ro?.disconnect();
       window.removeEventListener("resize", updatePanelRect);
     };
-  }, [editMode, galleryOpen, panel.cols, panel.rows, panel.items.length, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy, viewportWidth]);
+  }, [editMode, galleryOpen, panel.cols, panel.rows, panel.items.length, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy, viewportWidth, measurePanelWithDetachedDock]);
 
   useEffect(() => {
     return () => {
@@ -825,10 +842,10 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         (gridRef.current?.closest("[data-wdi-notch-root='true']") as HTMLElement | null) ??
         gridRef.current;
       setSettingsAnchorRect(anchorRect);
-      setSettingsPanelRect(panelEl ? panelEl.getBoundingClientRect() : anchorRect);
+      setSettingsPanelRect(panelEl ? measurePanelWithDetachedDock(panelEl) : anchorRect);
       setOpenSettingsKey(modKey);
     },
-    [openSettingsKey]
+    [openSettingsKey, measurePanelWithDetachedDock]
   );
 
   const getClockPrefs = useCallback(

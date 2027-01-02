@@ -128,6 +128,7 @@ export interface IslandExpandedPanelProps {
   activePlugin: PluginId;
   contentMotion: ReturnType<typeof getContentMotionProps>;
   setExpandedInnerEl: (el: HTMLDivElement | null) => void;
+  hideTopDivider?: boolean;
   dashboardProps: React.ComponentProps<typeof DashboardExpandedCard>;
   mediaProps: React.ComponentProps<typeof MediaExpandedCard>;
   spotlightProps: React.ComponentProps<typeof SpotlightExpandedCard>;
@@ -152,6 +153,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
   activePlugin,
   contentMotion,
   setExpandedInnerEl,
+  hideTopDivider = false,
   dashboardProps,
   mediaProps,
   spotlightProps,
@@ -180,7 +182,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
       transition={contentMotion.transition}
       className="w-full px-3.5 pb-3.5 pt-0.5"
     >
-      <EtchedDivider className="mb-2" />
+      {!hideTopDivider && <EtchedDivider className="mb-2" />}
 
       <PanelErrorBoundary panelName={activePlugin} resetKey={activePlugin}>
         <Suspense fallback={<PanelLoadingFallback />}>

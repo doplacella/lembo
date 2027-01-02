@@ -1,4 +1,6 @@
-use crate::hit_test::{is_point_in_drag_hit_box, SharedHitBox, SharedWindowTransform};
+use crate::hit_test::{
+    is_point_in_drag_hit_box, SharedDockHitBox, SharedHitBox, SharedWindowTransform,
+};
 use crate::plugins::dropshelf::append_paths_internal;
 use crate::plugins::local_media::add_paths_internal as add_local_media_paths_internal;
 use crate::{apply_widgets_paused_state, is_widgets_paused};
@@ -126,16 +128,21 @@ fn emit_drag_over_for_target(app: &AppHandle, target: u8) {
 fn is_drag_position_inside(
     position: PhysicalPosition<f64>,
     hit_box: &SharedHitBox,
+    dock_hit_box: &SharedDockHitBox,
     transform: &SharedWindowTransform,
 ) -> bool {
     let rect = *hit_box.lock().unwrap();
+    let dock_rect = *dock_hit_box.lock().unwrap();
     let tf = *transform.lock().unwrap();
     let scale = if tf.scale_factor.is_finite() && tf.scale_factor > 0.0 {
         tf.scale_factor
     } else {
         1.0
     };
-    is_point_in_drag_hit_box(position.x / scale, position.y / scale, rect)
+    let rel_x = position.x / scale;
+    let rel_y = position.y / scale;
+    is_point_in_drag_hit_box(rel_x, rel_y, rect)
+        || dock_rect.is_some_and(|dock| is_point_in_drag_hit_box(rel_x, rel_y, dock))
 }
 
 fn finish_drag_ultra_restore_on_main(app: &AppHandle, my_gen: u64) {
@@ -297,11 +304,12 @@ pub(crate) fn handle_main_drag_drop_event(
     app: &AppHandle,
     drag_event: &DragDropEvent,
     hit_box: &SharedHitBox,
+    dock_hit_box: &SharedDockHitBox,
     transform: &SharedWindowTransform,
 ) {
     match drag_event {
         DragDropEvent::Enter { position, .. } => {
-            let inside = is_drag_position_inside(*position, hit_box, transform);
+            let inside = is_drag_position_inside(*position, hit_box, dock_hit_box, transform);
             if !inside {
                 let restore_gen = {
                     let mut session = lock_drag_session();
@@ -344,7 +352,7 @@ pub(crate) fn handle_main_drag_drop_event(
             }
         }
         DragDropEvent::Over { position } => {
-            let inside = is_drag_position_inside(*position, hit_box, transform);
+            let inside = is_drag_position_inside(*position, hit_box, dock_hit_box, transform);
             let (was_inside, woke_from_ultra, restore_gen) = {
                 let mut session = lock_drag_session();
                 let prev_inside = session.inside_bar;
@@ -389,7 +397,7 @@ pub(crate) fn handle_main_drag_drop_event(
             }
         }
         DragDropEvent::Drop { paths, position } => {
-            let inside = is_drag_position_inside(*position, hit_box, transform);
+            let inside = is_drag_position_inside(*position, hit_box, dock_hit_box, transform);
             let was_paused = is_widgets_paused();
             let (prev_woke, prev_wake_ms) = {
                 let mut session = lock_drag_session();

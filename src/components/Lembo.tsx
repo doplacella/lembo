@@ -56,7 +56,7 @@ export const Lembo: React.FC<{
     document.documentElement.classList.contains("dark")
       ? "dark"
       : "light");
-  const [ultraCompact, setUltraCompact] = useState<boolean>(false);
+  const [ultraCompact, setUltraCompact] = useState<boolean>(true);
   const [pendingPluginAfterWake, setPendingPluginAfterWake] =
     useState<PluginId | null>(null);
   const [pendingTelemetryTabAfterWake, setPendingTelemetryTabAfterWake] =
@@ -70,7 +70,7 @@ export const Lembo: React.FC<{
   const latestBackendUltraRef = useRef<boolean | null>(null);
   const expandOriginRef = useRef<"user" | "backend">("user");
   const collapseOriginRef = useRef<"user" | "backend">("user");
-  const ultraCompactRef = useRef<boolean>(false);
+  const ultraCompactRef = useRef<boolean>(true);
   ultraCompactRef.current = ultraCompact;
   const [externalCollapseSeq, setExternalCollapseSeq] = useState<number>(0);
   const [externalExpandSeq, setExternalExpandSeq] = useState<number>(0);

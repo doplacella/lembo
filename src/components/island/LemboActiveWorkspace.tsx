@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -161,6 +161,10 @@ import { useIslandLiveActivities } from "./hooks/useIslandLiveActivities";
 import { useIslandActiveTelemetry } from "./hooks/useIslandActiveTelemetry";
 import { useIslandMorphEngine } from "./hooks/useIslandMorphEngine";
 import { useIslandBottomProgress } from "./hooks/useIslandBottomProgress";
+
+const DETACHED_PANEL_TOP_PAD_PX = 8;
+const DETACHED_DOCK_GAP_PX = 12;
+const DETACHED_DOCK_HEIGHT_PX = 40;
 
 export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   effectiveTheme,
@@ -609,6 +613,10 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const activeEarRRef = useRef<number>(EAR_RADIUS);
   const backdropDomRef = useRef<NotchBackdropDomHandle | null>(null);
   const expandedClipRef = useRef<HTMLDivElement>(null);
+  const detachedDockWrapperRef = useRef<HTMLDivElement>(null);
+  const isDockDetachedRef = useRef<boolean>(false);
+  const lastSentDockBoundsRef = useRef<string>("");
+  const reportDetachedDockBoundsRef = useRef<() => void>(() => {});
   const panelSwipeCooldownRef = useRef<number>(0);
   const panelWheelAccumRef = useRef<number>(0);
   const panelWheelResetTimerRef = useRef<number | null>(null);
@@ -704,6 +712,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     setOverflowOpen(false);
     setHoveredPlugin(null);
     setPinnedPlugin(null);
+    setActiveCustomPanelId(null);
     setLiveActivityPlugin(null);
     if (notchSpotlightRafRef.current !== null) {
       window.cancelAnimationFrame(notchSpotlightRafRef.current);
@@ -1005,7 +1014,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       setHoveredPlugin(null);
       setLiveActivityPlugin(null);
       setOverflowOpen(false);
-    }, 180);
+    }, isDockDetachedRef.current ? 260 : 180);
   };
 
   const handleIconEnter = (id: PluginId) => {
@@ -1342,20 +1351,78 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         maxInnerWidth: Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8),
       }).widthPx
     : collapsedWidth;
+  const hasExpandedPanelNow = Boolean(
+    activePlugin || activeCustomPanelObj || isOverflowDrawerVisible
+  );
+  const isDockDetached =
+    hasExpandedPanelNow && !isCollapsingToUltra && !isEnteringFromUltra;
+  isDockDetachedRef.current = isDockDetached;
+  const expandedTopOffsetPx = isDockDetached
+    ? DETACHED_PANEL_TOP_PAD_PX
+    : COLLAPSED_HEIGHT;
+  const overlayTopOffsetCss = isDockDetached
+    ? `calc(100% + ${DETACHED_DOCK_GAP_PX + DETACHED_DOCK_HEIGHT_PX + 10}px)`
+    : "calc(100% + 10px)";
+  const dropBadgeTopOffsetCss = isDockDetached
+    ? `calc(100% + ${DETACHED_DOCK_GAP_PX + DETACHED_DOCK_HEIGHT_PX + 8}px)`
+    : "calc(100% + 8px)";
+
   const targetWidth = isCollapsingToUltra
     ? safeCollapseW
     : activePlugin
-    ? Math.max(collapsedWidth, getTabWidth(activePlugin))
+    ? isDockDetached
+      ? Math.max(260, getTabWidth(activePlugin))
+      : Math.max(collapsedWidth, getTabWidth(activePlugin))
     : activeCustomPanelObj
-    ? Math.max(collapsedWidth, customPanelWidth)
+    ? isDockDetached
+      ? Math.max(124, customPanelWidth)
+      : Math.max(collapsedWidth, customPanelWidth)
     : isOverflowDrawerVisible
-    ? Math.max(collapsedWidth, 300)
+    ? isDockDetached
+      ? 300
+      : Math.max(collapsedWidth, 300)
     : collapsedWidth;
   const targetHeight = isCollapsingToUltra
     ? ULTRA_COMPACT_HEIGHT
-    : (activePlugin || activeCustomPanelObj || isOverflowDrawerVisible) && contentHeight > 0
-    ? COLLAPSED_HEIGHT + contentHeight
+    : hasExpandedPanelNow && contentHeight > 0
+    ? Math.max(COLLAPSED_HEIGHT, expandedTopOffsetPx + contentHeight)
     : COLLAPSED_HEIGHT;
+
+  reportDetachedDockBoundsRef.current = () => {
+    if (!isDockDetachedRef.current) {
+      if (lastSentDockBoundsRef.current !== "") {
+        lastSentDockBoundsRef.current = "";
+        invoke("update_dock_interactive_bounds", { rect: null }).catch(() => {});
+      }
+      return;
+    }
+    const dockEl = detachedDockWrapperRef.current;
+    if (!dockEl) return;
+    const r = dockEl.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    const next = {
+      x: Math.round(r.left),
+      y: Math.round(r.top),
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+      earWidth: 0,
+    };
+    const key = `${next.x},${next.y},${next.width},${next.height}`;
+    if (lastSentDockBoundsRef.current === key) return;
+    lastSentDockBoundsRef.current = key;
+    invoke("update_dock_interactive_bounds", { rect: next }).catch(() => {});
+  };
+
+  useLayoutEffect(() => {
+    reportDetachedDockBoundsRef.current();
+  }, [isDockDetached, iconsRowWidth, viewportWidth, targetHeight]);
+
+  useEffect(() => {
+    return () => {
+      lastSentDockBoundsRef.current = "";
+      invoke("update_dock_interactive_bounds", { rect: null }).catch(() => {});
+    };
+  }, []);
 
   const handleTelemetryRadioMeta = useCallback(
     (active: boolean) => {
@@ -1419,6 +1486,10 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       viewportWidth,
       isCollapsingToUltra,
       isEnteringFromUltra,
+      expandedTopOffsetPx,
+      onSyncFrame: () => {
+        reportDetachedDockBoundsRef.current();
+      },
       setViewportWidth,
       setLiveHeight,
       setLiveWidth,
@@ -2060,12 +2131,41 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         />
 
 
-        {/* RIGA SUPERIORE DELLE ICONE */}
+        {/* RIGA ICONE: ancorata in alto a riposo, staccata sotto il pannello quando espanso */}
         <div
-          className={`relative flex w-full shrink-0 items-center justify-center ${
-            isCollapsingToUltra || isEnteringFromUltra ? "overflow-hidden" : ""
-          }`}
-          style={{ height: safeH < COLLAPSED_HEIGHT ? safeH : COLLAPSED_HEIGHT }}
+          ref={detachedDockWrapperRef}
+          data-wdi-detached-dock={isDockDetached ? "true" : undefined}
+          className={
+            isDockDetached
+              ? `absolute left-1/2 z-40 flex w-max -translate-x-1/2 items-center justify-center rounded-full border backdrop-blur-xl transition-shadow duration-200 ${
+                  iconsRowWidth > Math.max(200, viewportWidth - 24)
+                    ? "overflow-x-auto overflow-y-hidden"
+                    : "overflow-visible"
+                } ${isDragOverBar ? "ring-2 ring-[var(--wdi-accent)]" : ""}`
+              : `relative flex w-full shrink-0 items-center justify-center ${
+                  isCollapsingToUltra || isEnteringFromUltra ? "overflow-hidden" : ""
+                }`
+          }
+          style={
+            isDockDetached
+              ? {
+                  top: `calc(100% + ${DETACHED_DOCK_GAP_PX}px)`,
+                  height: `${DETACHED_DOCK_HEIGHT_PX}px`,
+                  maxWidth: `${Math.max(200, viewportWidth - 24)}px`,
+                  backgroundColor: hexToRgba(
+                    surfaceVisuals.fillColor,
+                    Math.max(0.86, surfaceVisuals.fillOpacity)
+                  ),
+                  borderColor: hexToRgba(
+                    surfaceVisuals.strokeColor,
+                    surfaceVisuals.isDarkSurface ? 0.24 : 0.22
+                  ),
+                  boxShadow: surfaceVisuals.isDarkSurface
+                    ? "0 12px 30px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.08)"
+                    : "0 10px 26px rgba(15,23,42,0.18), inset 0 1px 0 rgba(255,255,255,0.65)",
+                }
+              : { height: safeH < COLLAPSED_HEIGHT ? safeH : COLLAPSED_HEIGHT }
+          }
         >
           <motion.div
             ref={iconsRowRef}
@@ -2463,7 +2563,19 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               setHoveredPlugin(null);
               setForceClosePopoverSeq((s) => s + 1);
               setBarAnchorRect(e.currentTarget.getBoundingClientRect());
-              setBarPanelRect(notchRef.current?.getBoundingClientRect() ?? null);
+              const panelRectNow = notchRef.current?.getBoundingClientRect() ?? null;
+              const dockRectNow = isDockDetached
+                ? detachedDockWrapperRef.current?.getBoundingClientRect() ?? null
+                : null;
+              if (panelRectNow && dockRectNow && dockRectNow.width > 0 && dockRectNow.height > 0) {
+                const left = Math.min(panelRectNow.left, dockRectNow.left);
+                const top = Math.min(panelRectNow.top, dockRectNow.top);
+                const right = Math.max(panelRectNow.right, dockRectNow.right);
+                const bottom = Math.max(panelRectNow.bottom, dockRectNow.bottom);
+                setBarPanelRect(new DOMRect(left, top, right - left, bottom - top));
+              } else {
+                setBarPanelRect(panelRectNow);
+              }
               setBarSettingsOpen(true);
             }}
             className="wdi-icon-chip group flex h-7 w-7 items-center justify-center rounded-full text-zinc-900 transition-all cursor-pointer hover:bg-black/10 dark:text-white dark:hover:bg-white/15"
@@ -2516,7 +2628,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 : { duration: 0 }
             }
             style={{
-              top: "calc(100% + 8px)",
+              top: dropBadgeTopOffsetCss,
               borderColor: hexToRgba(accentMeta.hex, 0.85),
             }}
             className="pointer-events-none absolute left-1/2 z-40 flex w-max max-w-68 -translate-x-1/2 items-center gap-1.5 rounded-full border border-dashed bg-white/95 px-3 py-1 text-[10px] font-bold text-zinc-900 shadow-lg dark:bg-zinc-900/95 dark:text-zinc-100"
@@ -2549,15 +2661,24 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             <SystemHudStrip
               hud={systemHud}
               variant="overlay"
+              topOffsetCss={overlayTopOffsetCss}
               animationsEnabled={appearancePrefs.animationsEnabled}
             />
           )}
+
+        {isDockDetached && (
+          <div
+            aria-hidden="true"
+            style={{ height: `${DETACHED_PANEL_TOP_PAD_PX}px` }}
+            className="w-full shrink-0"
+          />
+        )}
 
         {/* CONTENUTO DEL PLUGIN ESPANSO SINCRONIZZATO ALL'APERTURA DELLA LINGUETTA */}
         <div
           ref={expandedClipRef}
           style={{
-            maxHeight: Math.max(0, liveHeight - COLLAPSED_HEIGHT),
+            maxHeight: Math.max(0, liveHeight - expandedTopOffsetPx),
           }}
           className="w-full overflow-hidden rounded-b-[28px]"
         >
@@ -2566,6 +2687,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               overflowBarPlugins={overflowBarPlugins}
               contentMotion={contentMotion}
               setExpandedInnerEl={setExpandedInnerEl}
+              hideTopDivider={isDockDetached}
               onSelectPlugin={(pluginId) => {
                 setOverflowOpen(false);
                 clearLiveActivityTimer();
@@ -2612,7 +2734,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                   : "pb-3.5"
               }`}
             >
-              <EtchedDivider className="mb-2" />
+              {!isDockDetached && <EtchedDivider className="mb-2" />}
               <ModularPanelGrid
                 panelId={activeCustomPanelObj.id}
                 widgets={modularWidgetsBundle}
@@ -2649,6 +2771,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               activePlugin={activePlugin}
               contentMotion={panelSwitchMotion}
               setExpandedInnerEl={setExpandedInnerEl}
+              hideTopDivider={isDockDetached}
               dashboardProps={{
                 prefs: dashboardPrefs,
                 onUpdatePrefs: (patch) => {

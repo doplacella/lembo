@@ -43,9 +43,17 @@ pub struct WindowTransform {
 }
 
 pub type SharedHitBox = Arc<Mutex<LogicalRect>>;
+pub type SharedDockHitBox = Arc<Mutex<Option<LogicalRect>>>;
 pub type SharedPopoverHitBox = Arc<Mutex<Option<LogicalRect>>>;
 pub type SharedGalleryHitBox = Arc<Mutex<Option<LogicalRect>>>;
 pub type SharedWindowTransform = Arc<Mutex<WindowTransform>>;
+
+#[derive(Debug, Clone, Copy, Default)]
+struct OverlayHitBoxes {
+    dock: Option<LogicalRect>,
+    popover: Option<LogicalRect>,
+    gallery: Option<LogicalRect>,
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 struct ForegroundSnapshot {
@@ -260,12 +268,35 @@ fn evaluate_cursor_hit_with_popover(
     )
 }
 
+#[cfg(test)]
 fn evaluate_cursor_hit_with_overlays(
     rel_x: f64,
     rel_y: f64,
     rect: LogicalRect,
     popover_rect: Option<LogicalRect>,
     gallery_rect: Option<LogicalRect>,
+    is_left_button_down: bool,
+    drag_started_outside: bool,
+) -> (bool, u64) {
+    evaluate_cursor_hit_with_all_overlays(
+        rel_x,
+        rel_y,
+        rect,
+        OverlayHitBoxes {
+            dock: None,
+            popover: popover_rect,
+            gallery: gallery_rect,
+        },
+        is_left_button_down,
+        drag_started_outside,
+    )
+}
+
+fn evaluate_cursor_hit_with_all_overlays(
+    rel_x: f64,
+    rel_y: f64,
+    rect: LogicalRect,
+    overlays: OverlayHitBoxes,
     is_left_button_down: bool,
     drag_started_outside: bool,
 ) -> (bool, u64) {
@@ -280,28 +311,51 @@ fn evaluate_cursor_hit_with_overlays(
         return (true, 16);
     }
 
-    // I drag esterni (file OLE) non devono mai agganciare un popover di impostazioni flottante
-    if !rel_x.is_finite() || !rel_y.is_finite() || (is_left_button_down && drag_started_outside) {
-        return (false, main_sleep_ms);
-    }
-
+    let valid_cursor = rel_x.is_finite() && rel_y.is_finite();
+    let is_external_drag = is_left_button_down && drag_started_outside;
     let (pad_x, pad_y) = if is_left_button_down {
         (INTERNAL_HOLD_PAD_X, INTERNAL_HOLD_PAD_Y)
     } else {
         (HOVER_HIT_PAD_X, HOVER_HIT_PAD_Y)
     };
 
-    let mut inside_overlay = false;
     let mut max_bottom = rect.y + rect.height;
 
-    if let Some(pop) = popover_rect.filter(|r| is_valid_rect(*r)) {
+    // La dock principale staccata intercetta hover, clic, drag interni e drag file esterni (OLE)
+    if let Some(dock) = overlays.dock.filter(|r| is_valid_rect(*r)) {
+        let inside_dock = if !valid_cursor {
+            false
+        } else if is_external_drag {
+            is_point_in_drag_hit_box(rel_x, rel_y, dock)
+        } else {
+            is_point_in_rect_with_pad(rel_x, rel_y, dock, pad_x, pad_y, pad_y)
+        };
+        if inside_dock {
+            return (true, 16);
+        }
+        max_bottom = max_bottom.max(dock.y + dock.height);
+    }
+
+    // I drag esterni (file OLE) non devono mai agganciare popover o galleria widget flottanti
+    if !valid_cursor || is_external_drag {
+        let sleep_ms = if valid_cursor && rel_y <= (max_bottom + 140.0) {
+            16
+        } else {
+            main_sleep_ms
+        };
+        return (false, sleep_ms);
+    }
+
+    let mut inside_overlay = false;
+
+    if let Some(pop) = overlays.popover.filter(|r| is_valid_rect(*r)) {
         if is_point_in_rect_with_pad(rel_x, rel_y, pop, pad_x, pad_y, pad_y) {
             inside_overlay = true;
         }
         max_bottom = max_bottom.max(pop.y + pop.height);
     }
 
-    if let Some(gal) = gallery_rect.filter(|r| is_valid_rect(*r)) {
+    if let Some(gal) = overlays.gallery.filter(|r| is_valid_rect(*r)) {
         if is_point_in_rect_with_pad(rel_x, rel_y, gal, pad_x, pad_y, pad_y) {
             inside_overlay = true;
         }
@@ -422,6 +476,7 @@ fn reassert_window_topmost(window: &WebviewWindow, hwnd_raw: isize) {
 pub fn spawn_cursor_hit_tester(
     window: WebviewWindow,
     hit_box: SharedHitBox,
+    dock_hit_box: SharedDockHitBox,
     popover_hit_box: SharedPopoverHitBox,
     gallery_hit_box: SharedGalleryHitBox,
     transform: SharedWindowTransform,
@@ -510,6 +565,7 @@ pub fn spawn_cursor_hit_tester(
             let rel_y = (cursor.y - origin_y) as f64 / scale;
 
             let rect = *hit_box.lock().unwrap();
+            let dock_rect = *dock_hit_box.lock().unwrap();
             let popover_rect = *popover_hit_box.lock().unwrap();
             let gallery_rect = *gallery_hit_box.lock().unwrap();
             let is_left_button_down =
@@ -521,12 +577,15 @@ pub fn spawn_cursor_hit_tester(
             }
             prev_left_button_down = is_left_button_down;
 
-            let (inside, next_sleep_ms) = evaluate_cursor_hit_with_overlays(
+            let (inside, next_sleep_ms) = evaluate_cursor_hit_with_all_overlays(
                 rel_x,
                 rel_y,
                 rect,
-                popover_rect,
-                gallery_rect,
+                OverlayHitBoxes {
+                    dock: dock_rect,
+                    popover: popover_rect,
+                    gallery: gallery_rect,
+                },
                 is_left_button_down,
                 drag_started_outside,
             );
@@ -955,6 +1014,55 @@ mod tests {
         assert_eq!(
             evaluate_cursor_hit_with_overlays(680.0, 400.0, bar, None, gallery, true, false),
             (true, 16)
+        );
+    }
+
+    #[test]
+    fn evaluates_detached_dock_hit_box_including_external_drag() {
+        let panel = LogicalRect {
+            x: 340.0,
+            y: 0.0,
+            width: 680.0,
+            height: 220.0,
+            ear_width: 16.0,
+        };
+        let dock = Some(LogicalRect {
+            x: 420.0,
+            y: 232.0,
+            width: 520.0,
+            height: 40.0,
+            ear_width: 0.0,
+        });
+        let overlays = OverlayHitBoxes {
+            dock,
+            popover: None,
+            gallery: None,
+        };
+
+        // Hover dentro la dock staccata -> intercettato
+        assert_eq!(
+            evaluate_cursor_hit_with_all_overlays(680.0, 250.0, panel, overlays, false, false),
+            (true, 16)
+        );
+        // Gap trasparente di 12 px (y = 226) a riposo -> click-through
+        assert_eq!(
+            evaluate_cursor_hit_with_all_overlays(680.0, 226.0, panel, overlays, false, false),
+            (false, 16)
+        );
+        // Drag interno sul gap (6px hold pannello + 6px hold dock) -> continuità senza drop
+        assert_eq!(
+            evaluate_cursor_hit_with_all_overlays(680.0, 226.0, panel, overlays, true, false),
+            (true, 16)
+        );
+        // Drag file esterno (OLE) sopra la dock staccata -> intercettato
+        assert_eq!(
+            evaluate_cursor_hit_with_all_overlays(680.0, 250.0, panel, overlays, true, true),
+            (true, 16)
+        );
+        // Fuori orizzontalmente dalla dock -> click-through
+        assert_eq!(
+            evaluate_cursor_hit_with_all_overlays(360.0, 250.0, panel, overlays, false, false),
+            (false, 16)
         );
     }
 }

@@ -109,8 +109,15 @@ export const SystemHudStrip: React.FC<{
   hud: SystemHudEvent;
   variant?: "notch" | "overlay";
   animationsEnabled: boolean;
+  topOffsetCss?: string;
   setExpandedInnerEl?: (el: HTMLDivElement | null) => void;
-}> = ({ hud, variant = "overlay", animationsEnabled, setExpandedInnerEl }) => {
+}> = ({
+  hud,
+  variant = "overlay",
+  animationsEnabled,
+  topOffsetCss = "calc(100% + 10px)",
+  setExpandedInnerEl,
+}) => {
   const { t } = useI18n();
   const hasBar =
     typeof hud.valuePercent === "number" && Number.isFinite(hud.valuePercent);
@@ -159,7 +166,7 @@ export const SystemHudStrip: React.FC<{
         key={hud.id}
         role="status"
         aria-live="polite"
-        style={{ top: "calc(100% + 10px)" }}
+        style={{ top: topOffsetCss }}
         initial={animationsEnabled ? { opacity: 0, y: -4, scale: 0.96 } : false}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={

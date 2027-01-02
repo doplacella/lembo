@@ -28,8 +28,8 @@ use drag_session::{
 };
 use energy_saver::{read_energy_saver_threshold_payload, EnergySaverThresholdPayload};
 use hit_test::{
-    set_hide_in_fullscreen, spawn_cursor_hit_tester, LogicalRect, SharedGalleryHitBox,
-    SharedHitBox, SharedPopoverHitBox, SharedWindowTransform, WindowTransform,
+    set_hide_in_fullscreen, spawn_cursor_hit_tester, LogicalRect, SharedDockHitBox,
+    SharedGalleryHitBox, SharedHitBox, SharedPopoverHitBox, SharedWindowTransform, WindowTransform,
 };
 use hotkeys::{
     get_hotkey_bindings, is_hotkeys_enabled, set_hotkey_bindings, set_hotkeys_enabled,
@@ -255,7 +255,7 @@ fn default_true() -> bool {
 #[serde(rename_all = "camelCase")]
 struct PersistedSettings {
     preferred_monitor_id: Option<String>,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     start_in_ultra_compact: bool,
     #[serde(default = "default_true")]
     hide_in_fullscreen: bool,
@@ -273,7 +273,7 @@ impl Default for PersistedSettings {
     fn default() -> Self {
         Self {
             preferred_monitor_id: None,
-            start_in_ultra_compact: false,
+            start_in_ultra_compact: true,
             hide_in_fullscreen: true,
             global_hotkeys_enabled: true,
             hotkey_bindings: HotkeyBindings::default(),
@@ -311,6 +311,7 @@ pub struct SystemSettingsPayload {
 
 struct AppState {
     hit_box: SharedHitBox,
+    dock_hit_box: SharedDockHitBox,
     popover_hit_box: SharedPopoverHitBox,
     gallery_hit_box: SharedGalleryHitBox,
     transform: SharedWindowTransform,
@@ -759,6 +760,13 @@ fn update_interactive_bounds(rect: LogicalRect, state: State<'_, AppState>) {
 }
 
 #[tauri::command]
+fn update_dock_interactive_bounds(rect: Option<LogicalRect>, state: State<'_, AppState>) {
+    if let Ok(mut bounds) = state.dock_hit_box.lock() {
+        *bounds = rect;
+    }
+}
+
+#[tauri::command]
 fn update_popover_interactive_bounds(rect: Option<LogicalRect>, state: State<'_, AppState>) {
     if let Ok(mut bounds) = state.popover_hit_box.lock() {
         *bounds = rect;
@@ -827,6 +835,7 @@ pub fn run() {
         ear_width: 0.0,
     }));
 
+    let initial_dock_hit_box: SharedDockHitBox = Arc::new(Mutex::new(None));
     let initial_popover_hit_box: SharedPopoverHitBox = Arc::new(Mutex::new(None));
     let initial_gallery_hit_box: SharedGalleryHitBox = Arc::new(Mutex::new(None));
 
@@ -845,6 +854,7 @@ pub fn run() {
             get_notch_acrylic_status,
             update_notch_backdrop_geometry,
             update_interactive_bounds,
+            update_dock_interactive_bounds,
             update_popover_interactive_bounds,
             update_gallery_interactive_bounds,
             sync_active_modules,
@@ -1073,6 +1083,7 @@ pub fn run() {
 
             app.manage(AppState {
                 hit_box: initial_hit_box.clone(),
+                dock_hit_box: initial_dock_hit_box.clone(),
                 popover_hit_box: initial_popover_hit_box.clone(),
                 gallery_hit_box: initial_gallery_hit_box.clone(),
                 transform: initial_transform.clone(),
@@ -1160,6 +1171,7 @@ pub fn run() {
             spawn_cursor_hit_tester(
                 window.clone(),
                 initial_hit_box.clone(),
+                initial_dock_hit_box.clone(),
                 initial_popover_hit_box.clone(),
                 initial_gallery_hit_box.clone(),
                 initial_transform.clone(),
@@ -1199,7 +1211,13 @@ pub fn run() {
                 let Some(state) = app.try_state::<AppState>() else {
                     return;
                 };
-                handle_main_drag_drop_event(app, drag_event, &state.hit_box, &state.transform);
+                handle_main_drag_drop_event(
+                    app,
+                    drag_event,
+                    &state.hit_box,
+                    &state.dock_hit_box,
+                    &state.transform,
+                );
             }
             _ => {}
         })
