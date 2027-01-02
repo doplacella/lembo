@@ -3,17 +3,18 @@ use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{Manager, WebviewWindow};
+use tauri::{Emitter, Manager, WebviewWindow};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO,
     MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetWindowPos, GWL_EXSTYLE, GWL_STYLE,
-    HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_CAPTION, WS_EX_TOPMOST, WS_THICKFRAME,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetWindowPos, WindowFromPoint,
+    GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WS_CAPTION,
+    WS_EX_TOPMOST, WS_THICKFRAME,
 };
 
 const WS_MAXIMIZE_BIT: u32 = 0x0100_0000;
@@ -47,6 +48,72 @@ pub type SharedDockHitBox = Arc<Mutex<Option<LogicalRect>>>;
 pub type SharedPopoverHitBox = Arc<Mutex<Option<LogicalRect>>>;
 pub type SharedGalleryHitBox = Arc<Mutex<Option<LogicalRect>>>;
 pub type SharedWindowTransform = Arc<Mutex<WindowTransform>>;
+
+#[derive(Debug, Clone, Copy)]
+struct OutsideClickSample {
+    now: Instant,
+    button_down: bool,
+    inside: bool,
+    same_process_target: bool,
+    has_drag_session: bool,
+    widgets_paused: bool,
+    hidden_for_fullscreen: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct OutsideClickTracker {
+    prev_button_down: bool,
+    pending_outside_click: bool,
+    last_emit_at: Option<Instant>,
+}
+
+impl OutsideClickTracker {
+    fn reset(&mut self, button_down: bool) {
+        self.prev_button_down = button_down;
+        self.pending_outside_click = false;
+    }
+
+    fn update(&mut self, sample: OutsideClickSample) -> bool {
+        if sample.widgets_paused || sample.hidden_for_fullscreen {
+            self.reset(sample.button_down);
+            return false;
+        }
+
+        let pressed_now = sample.button_down && !self.prev_button_down;
+        let released_now = !sample.button_down && self.prev_button_down;
+        self.prev_button_down = sample.button_down;
+
+        if sample.inside || sample.has_drag_session {
+            self.pending_outside_click = false;
+            return false;
+        }
+
+        if pressed_now {
+            self.pending_outside_click = !sample.same_process_target;
+            return false;
+        }
+
+        if released_now && self.pending_outside_click {
+            self.pending_outside_click = false;
+            if sample.same_process_target {
+                return false;
+            }
+            let cooled_down = match self.last_emit_at {
+                None => true,
+                Some(prev) => {
+                    sample.now.saturating_duration_since(prev)
+                        >= Duration::from_millis(OUTSIDE_CLICK_COOLDOWN_MS)
+                }
+            };
+            if cooled_down {
+                self.last_emit_at = Some(sample.now);
+                return true;
+            }
+        }
+
+        false
+    }
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 struct OverlayHitBoxes {
@@ -126,6 +193,7 @@ const HOVER_HIT_TOP_PAD: f64 = 2.0;
 const INTERNAL_HOLD_PAD_X: f64 = 6.0;
 const INTERNAL_HOLD_PAD_Y: f64 = 6.0;
 const INTERNAL_HOLD_TOP_PAD: f64 = 4.0;
+const OUTSIDE_CLICK_COOLDOWN_MS: u64 = 350;
 
 const DRAG_HIT_PAD_X: f64 = 0.0;
 const DRAG_HIT_PAD_Y: f64 = 2.0;
@@ -451,6 +519,16 @@ unsafe fn inspect_foreground_window(
     }
 }
 
+unsafe fn is_point_on_own_process_window(pt: POINT) -> bool {
+    let hwnd = WindowFromPoint(pt);
+    if hwnd.0.is_null() {
+        return false;
+    }
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    pid != 0 && pid == std::process::id()
+}
+
 fn reassert_window_topmost(window: &WebviewWindow, hwnd_raw: isize) {
     if hwnd_raw == 0 {
         return;
@@ -489,6 +567,7 @@ pub fn spawn_cursor_hit_tester(
         let mut drag_exit_since: Option<Instant> = None;
         let mut drag_release_since: Option<Instant> = None;
         let mut tracker = TopmostTracker::default();
+        let mut outside_tracker = OutsideClickTracker::default();
         let mut last_fs_check = Instant::now();
         let mut sleep_ms = 16u64;
 
@@ -534,6 +613,7 @@ pub fn spawn_cursor_hit_tester(
             }
 
             if hidden_for_fullscreen {
+                outside_tracker.reset(false);
                 continue;
             }
 
@@ -570,6 +650,9 @@ pub fn spawn_cursor_hit_tester(
             let gallery_rect = *gallery_hit_box.lock().unwrap();
             let is_left_button_down =
                 unsafe { (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 };
+            let is_right_button_down =
+                unsafe { (GetAsyncKeyState(VK_RBUTTON.0 as i32) as u16 & 0x8000) != 0 };
+            let any_button_down = is_left_button_down || is_right_button_down;
             if is_left_button_down && !prev_left_button_down {
                 drag_started_outside = currently_ignoring;
             } else if !is_left_button_down {
@@ -636,8 +719,38 @@ pub fn spawn_cursor_hit_tester(
                 DragFallbackAction::None => {}
             }
 
-            // Cadenza adattiva: 16ms vicino alla barra o con drag attivo in corso
-            sleep_ms = if has_drag_session { 16 } else { next_sleep_ms };
+            let widgets_paused = crate::is_widgets_paused();
+            let check_own_window = !widgets_paused
+                && !has_drag_session
+                && !inside
+                && ((any_button_down && !outside_tracker.prev_button_down)
+                    || (!any_button_down
+                        && outside_tracker.prev_button_down
+                        && outside_tracker.pending_outside_click));
+            let same_process_target = if check_own_window {
+                unsafe { is_point_on_own_process_window(cursor) }
+            } else {
+                false
+            };
+
+            if outside_tracker.update(OutsideClickSample {
+                now: Instant::now(),
+                button_down: any_button_down,
+                inside,
+                same_process_target,
+                has_drag_session,
+                widgets_paused,
+                hidden_for_fullscreen,
+            }) {
+                let _ = window.emit("system:outside-click", ());
+            }
+
+            // Cadenza adattiva: 16ms finché la barra è aperta o con drag attivo in corso
+            sleep_ms = if has_drag_session || !widgets_paused {
+                16
+            } else {
+                next_sleep_ms
+            };
         }
     });
 }
@@ -1064,5 +1177,57 @@ mod tests {
             evaluate_cursor_hit_with_all_overlays(360.0, 250.0, panel, overlays, false, false),
             (false, 16)
         );
+    }
+
+    #[test]
+    fn detects_outside_desktop_click_with_guards_and_cooldown() {
+        let base = Instant::now();
+        let sample =
+            |ms: u64, down: bool, inside: bool, same_proc: bool, drag: bool, paused: bool| {
+                OutsideClickSample {
+                    now: base + Duration::from_millis(ms),
+                    button_down: down,
+                    inside,
+                    same_process_target: same_proc,
+                    has_drag_session: drag,
+                    widgets_paused: paused,
+                    hidden_for_fullscreen: false,
+                }
+            };
+
+        let mut tr = OutsideClickTracker::default();
+
+        // Click normale sul desktop: press fuori + release fuori -> emette
+        assert!(!tr.update(sample(0, true, false, false, false, false)));
+        assert!(tr.update(sample(70, false, false, false, false, false)));
+
+        // Cooldown: secondo click ravvicinato entro 350ms ignorato
+        assert!(!tr.update(sample(150, true, false, false, false, false)));
+        assert!(!tr.update(sample(220, false, false, false, false, false)));
+
+        // Dopo cooldown -> emette nuovamente
+        assert!(!tr.update(sample(450, true, false, false, false, false)));
+        assert!(tr.update(sample(520, false, false, false, false, false)));
+
+        // Click su finestra dello stesso processo (Impostazioni / Color Picker) -> ignorato
+        assert!(!tr.update(sample(1000, true, false, true, false, false)));
+        assert!(!tr.update(sample(1080, false, false, true, false, false)));
+
+        // Press iniziato dentro la barra e rilasciato fuori -> ignorato
+        assert!(!tr.update(sample(1500, true, true, false, false, false)));
+        assert!(!tr.update(sample(1580, false, false, false, false, false)));
+
+        // Press iniziato fuori ma trascinato dentro la barra (drag file OLE) -> ignorato
+        assert!(!tr.update(sample(2000, true, false, false, false, false)));
+        assert!(!tr.update(sample(2050, true, true, false, true, false)));
+        assert!(!tr.update(sample(2120, false, false, false, false, false)));
+
+        // Già in modalità Ultra-compatta -> ignorato
+        assert!(!tr.update(sample(2500, true, false, false, false, true)));
+        assert!(!tr.update(sample(2580, false, false, false, false, true)));
+
+        // Press fuori ma rilasciato sopra una finestra dello stesso processo -> ignorato
+        assert!(!tr.update(sample(3000, true, false, false, false, false)));
+        assert!(!tr.update(sample(3060, false, false, true, false, false)));
     }
 }

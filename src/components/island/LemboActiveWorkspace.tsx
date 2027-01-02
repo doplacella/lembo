@@ -743,6 +743,9 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       closeTimerRef.current = null;
     }
     clearLiveActivityTimer();
+    setFocusEditMode(false);
+    setWidgetSettingsOpen(false);
+    setBarSettingsOpen(false);
     setOverflowOpen(false);
     setHoveredPlugin(null);
     setPinnedPlugin(null);
@@ -1270,13 +1273,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   });
 
   const scheduleCloseExpanded = () => {
-    if (isDragActivated() || focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) return;
+    // I pannelli aperti restano visibili finché l'utente non clicca su un altro punto del desktop
     clearCloseTimer();
-    closeTimerRef.current = window.setTimeout(() => {
-      setHoveredPlugin(null);
-      setLiveActivityPlugin(null);
-      setOverflowOpen(false);
-    }, isDockDetachedRef.current ? 260 : 180);
   };
 
   const handleIconEnter = (id: PluginId) => {
@@ -2290,15 +2288,10 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   return (
     <div
       className="relative flex h-screen w-screen items-start justify-center pt-0 m-0"
-      onClick={() => {
-        if (focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) return;
-        dragOpenedClipboardRef.current = false;
-        suppressHoverUntilRef.current = 0;
-        if (hoveredPlugin) setHoveredPlugin(null);
-        if (pinnedPlugin) setPinnedPlugin(null);
-        if (liveActivityPlugin) setLiveActivityPlugin(null);
-        if (overflowOpen) setOverflowOpen(false);
-        if (activeCustomPanelId) setActiveCustomPanelId(null);
+      onClick={(e) => {
+        // Ignora i clic provenienti dai portal (popover impostazioni / galleria widget)
+        if (e.target !== e.currentTarget) return;
+        beginSmoothCollapseToUltra();
       }}
     >
       <motion.div
@@ -2661,7 +2654,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               aria-label={t("bar.overflowAria")}
               onMouseEnter={() => {
                 clearCloseTimer();
-                setHoveredPlugin(null);
               }}
               onClick={(e) => {
                 e.stopPropagation();
@@ -2697,7 +2689,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                     onMouseEnter={() => {
                       if (pinnedPluginRef.current || activeCustomPanelId) return;
                       clearCloseTimer();
-                      setHoveredPlugin(null);
                     }}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -2738,7 +2729,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             aria-label={t("bar.ultraCompact")}
             onMouseEnter={() => {
               clearCloseTimer();
-              setHoveredPlugin(null);
             }}
             onClick={(e) => {
               e.stopPropagation();
@@ -2782,7 +2772,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             }
             onMouseEnter={() => {
               clearCloseTimer();
-              setHoveredPlugin(null);
             }}
             onClick={(e) => {
               e.stopPropagation();
@@ -2825,7 +2814,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             aria-label={t("barPopover.title")}
             onMouseEnter={() => {
               clearCloseTimer();
-              setHoveredPlugin(null);
             }}
             onClick={(e) => {
               e.stopPropagation();
@@ -2839,7 +2827,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 return;
               }
               clearCloseTimer();
-              setHoveredPlugin(null);
               setForceClosePopoverSeq((s) => s + 1);
               setBarAnchorRect(e.currentTarget.getBoundingClientRect());
               const panelRectNow = notchRef.current?.getBoundingClientRect() ?? null;

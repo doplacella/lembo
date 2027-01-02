@@ -362,6 +362,7 @@ export const Lembo: React.FC<{
     let unlistenUltra: (() => void) | undefined;
     let unlistenHotkeyToggle: (() => void) | undefined;
     let unlistenHotkeyPlugin: (() => void) | undefined;
+    let unlistenOutsideClick: (() => void) | undefined;
 
     invoke<SystemSettingsPayload>("get_system_settings")
       .then((sys) => {
@@ -439,10 +440,20 @@ export const Lembo: React.FC<{
       unlistenHotkeyPlugin = fn;
     });
 
+    listen("system:outside-click", () => {
+      if (!ultraCompactRef.current) {
+        collapseOriginRef.current = "user";
+        setExternalCollapseSeq((s) => s + 1);
+      }
+    }).then((fn) => {
+      unlistenOutsideClick = fn;
+    });
+
     return () => {
       if (unlistenUltra) unlistenUltra();
       if (unlistenHotkeyToggle) unlistenHotkeyToggle();
       if (unlistenHotkeyPlugin) unlistenHotkeyPlugin();
+      if (unlistenOutsideClick) unlistenOutsideClick();
     };
   }, []);
 
