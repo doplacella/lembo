@@ -520,7 +520,7 @@ export const WidgetGalleryMiniPreview: React.FC<{ moduleId: string }> = ({
         >
           <div className="flex items-center justify-between text-[6px] font-bold uppercase text-zinc-400">
             <span className="rounded-full bg-fuchsia-500/20 px-1 text-fuchsia-300">Fill</span>
-            <span>⤢</span>
+            <span>♪</span>
           </div>
           <div className="space-y-0.5 text-center leading-tight">
             <div className="text-[7px] text-zinc-500">Nel blu dipinto</div>

@@ -655,16 +655,6 @@ export const QuickTogglesSettingsPopover: React.FC<
               <span>{t("quickTogglesPopover.tileTheme")}</span>
               <PopoverToggleSwitch checked={cardPrefs.showThemeToggle} />
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                onChangeCardPrefs({ compactLabels: !cardPrefs.compactLabels })
-              }
-              className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-[10.5px] font-medium text-zinc-100 hover:bg-white/5 cursor-pointer"
-            >
-              <span>{t("quickTogglesPopover.compactLabels")}</span>
-              <PopoverToggleSwitch checked={cardPrefs.compactLabels} />
-            </button>
           </div>
         </div>
 

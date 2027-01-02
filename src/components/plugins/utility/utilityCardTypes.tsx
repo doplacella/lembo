@@ -40,7 +40,6 @@ export interface QuickTogglesCardPrefs {
   showTerminalShortcut: boolean;
   showReadingModeToggle: boolean;
   showThemeToggle: boolean;
-  compactLabels: boolean;
 }
 
 export interface NotesCardPrefs {
@@ -92,7 +91,6 @@ export const DEFAULT_QUICKTOGGLES_CARD_PREFS: QuickTogglesCardPrefs = {
   showTerminalShortcut: true,
   showReadingModeToggle: true,
   showThemeToggle: true,
-  compactLabels: false,
 };
 
 export const DEFAULT_NOTES_CARD_PREFS: NotesCardPrefs = {
@@ -224,11 +222,6 @@ export function loadQuickTogglesCardPrefs(): QuickTogglesCardPrefs {
       r,
       "showThemeToggle",
       DEFAULT_QUICKTOGGLES_CARD_PREFS.showThemeToggle
-    ),
-    compactLabels: readBool(
-      r,
-      "compactLabels",
-      DEFAULT_QUICKTOGGLES_CARD_PREFS.compactLabels
     ),
   };
 }

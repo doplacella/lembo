@@ -367,23 +367,47 @@ export const ColorPickerPanel: React.FC<{
     return (
       <div
         ref={rootRef}
-        className="group/colorpicker relative flex h-full w-full flex-col items-center justify-between p-2"
+        className="group/colorpicker relative flex h-full w-full flex-col items-center justify-between p-1.5 pt-2.5"
       >
         {gearBtn}
-        <button
-          type="button"
-          onClick={() => void copyFormatted(activeHex, "hex")}
-          title={t("colorPicker.previewCopyTitle", { hex: activeHex })}
-          aria-label={t("colorPicker.previewCopyTitle", { hex: activeHex })}
-          style={{ backgroundColor: activeHex, color: wcag.bestText }}
-          className="flex h-[58px] w-[58px] items-center justify-center rounded-xl text-[12px] font-extrabold shadow-sm ring-1 ring-inset ring-white/22 transition hover:scale-104 active:scale-96 cursor-pointer"
-        >
-          Aa
-        </button>
-        <div className="flex w-full items-center justify-between gap-1 font-mono leading-none">
-          <span className="truncate text-[8.5px] font-extrabold uppercase">{activeHex}</span>
+        <div className="grid w-full flex-1 grid-cols-2 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void copyFormatted(activeHex, "hex")}
+            title={t("colorPicker.previewCopyTitle", { hex: activeHex })}
+            aria-label={t("colorPicker.previewCopyTitle", { hex: activeHex })}
+            style={{ backgroundColor: activeHex, color: wcag.bestText }}
+            className="flex h-[48px] w-full items-center justify-center rounded-xl text-[11px] font-extrabold shadow-sm ring-1 ring-inset ring-white/22 transition hover:scale-[1.03] active:scale-95 cursor-pointer"
+          >
+            Aa
+          </button>
+          <button
+            type="button"
+            disabled={isPicking}
+            onClick={() => void handlePickFromScreen()}
+            title={t("colorPicker.eyedropperTitle")}
+            aria-label={t("colorPicker.eyedropper")}
+            className="wdi-accent-soft wdi-accent-soft-hover flex h-[48px] w-full items-center justify-center rounded-xl transition hover:scale-[1.03] active:scale-95 disabled:opacity-60 cursor-pointer"
+          >
+            <svg
+              className="wdi-accent-icon h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              viewBox="0 0 24 24"
+            >
+              <path d="m2 22 1-1h3l9-9" />
+              <path d="M3 21v-3l9-9" />
+              <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
+            </svg>
+          </button>
+        </div>
+        <div className="mt-1 flex w-full items-center justify-between gap-1 font-mono leading-none">
+          <span className="truncate text-[8px] font-extrabold uppercase">{activeHex}</span>
           {cardPrefs.showWcagBadge && (
-            <span className={`shrink-0 rounded px-1 py-px text-[7px] font-bold ${wcagBadgeCls}`}>
+            <span className={`shrink-0 rounded px-1 py-px text-[6.5px] font-bold ${wcagBadgeCls}`}>
               {badgeText}
             </span>
           )}

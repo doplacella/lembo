@@ -86,6 +86,8 @@ pub struct BatteryPayload {
 struct StoredBrightnessConfig {
     software_active: bool,
     software_percent: u8,
+    #[serde(default)]
+    reading_mode: bool,
 }
 
 impl Default for StoredBrightnessConfig {
@@ -93,6 +95,7 @@ impl Default for StoredBrightnessConfig {
         Self {
             software_active: false,
             software_percent: 100,
+            reading_mode: false,
         }
     }
 }
@@ -571,6 +574,7 @@ pub fn init_battery(app: AppHandle) -> BatteryState {
         initial_cfg.software_active && initial_cfg.software_percent < 100,
         Ordering::SeqCst,
     );
+    READING_MODE_ACTIVE.store(initial_cfg.reading_mode, Ordering::SeqCst);
 
     let initial_cached = if initial_cfg.software_active && initial_cfg.software_percent < 100 {
         Some(initial_cfg.software_percent)
@@ -591,6 +595,14 @@ pub fn init_battery(app: AppHandle) -> BatteryState {
         let mut ddcci_supported: Option<bool> = None;
         let mut pending_software_restore =
             initial_cfg.software_active && initial_cfg.software_percent < 100;
+        if initial_cfg.reading_mode {
+            let start_pct = if initial_cfg.software_active && initial_cfg.software_percent < 100 {
+                initial_cfg.software_percent
+            } else {
+                100
+            };
+            let _ = apply_gamma_ramp_to_monitors(start_pct, true);
+        }
         let mut last_bright_poll = Instant::now() - Duration::from_secs(120);
         let mut last_probe_retry = Instant::now();
 
@@ -657,7 +669,10 @@ pub fn init_battery(app: AppHandle) -> BatteryState {
                         }
                         save_brightness_config(
                             &config_path_clone,
-                            &StoredBrightnessConfig::default(),
+                            &StoredBrightnessConfig {
+                                reading_mode: READING_MODE_ACTIVE.load(Ordering::SeqCst),
+                                ..StoredBrightnessConfig::default()
+                            },
                         );
                         pending_software_restore = false;
                     }
@@ -707,7 +722,7 @@ pub fn get_reading_mode() -> bool {
 }
 
 #[tauri::command]
-pub fn set_reading_mode(enabled: bool) -> Result<bool, String> {
+pub fn set_reading_mode(enabled: bool, state: State<'_, BatteryState>) -> Result<bool, String> {
     let pct = if SOFTWARE_BRIGHTNESS_ACTIVE.load(Ordering::SeqCst) {
         SOFTWARE_BRIGHTNESS_PERCENT.load(Ordering::SeqCst)
     } else {
@@ -717,6 +732,9 @@ pub fn set_reading_mode(enabled: bool) -> Result<bool, String> {
         apply_gamma_ramp_to_monitors(pct, enabled)?;
     }
     READING_MODE_ACTIVE.store(enabled, Ordering::SeqCst);
+    let mut cfg = load_brightness_config(&state.config_path);
+    cfg.reading_mode = enabled;
+    save_brightness_config(&state.config_path, &cfg);
     Ok(enabled)
 }
 
@@ -785,6 +803,7 @@ pub fn set_monitor_brightness(
                 &StoredBrightnessConfig {
                     software_active: clamped < 100,
                     software_percent: clamped,
+                    reading_mode: READING_MODE_ACTIVE.load(Ordering::SeqCst),
                 },
             );
         } else {
@@ -792,7 +811,13 @@ pub fn set_monitor_brightness(
             if SOFTWARE_BRIGHTNESS_ACTIVE.load(Ordering::SeqCst) {
                 let _ = apply_software_gamma_brightness(100);
             }
-            save_brightness_config(&state.config_path, &StoredBrightnessConfig::default());
+            save_brightness_config(
+                &state.config_path,
+                &StoredBrightnessConfig {
+                    reading_mode: READING_MODE_ACTIVE.load(Ordering::SeqCst),
+                    ..StoredBrightnessConfig::default()
+                },
+            );
         }
     }
 
@@ -832,23 +857,46 @@ mod tests {
             &StoredBrightnessConfig {
                 software_active: true,
                 software_percent: 140,
+                reading_mode: true,
             },
         );
         let loaded_clamped = load_brightness_config(&path);
         assert_eq!(loaded_clamped.software_percent, 100);
         assert!(!loaded_clamped.software_active);
+        assert!(loaded_clamped.reading_mode);
 
         save_brightness_config(
             &path,
             &StoredBrightnessConfig {
                 software_active: true,
                 software_percent: 60,
+                reading_mode: false,
             },
         );
         let loaded_active = load_brightness_config(&path);
         assert_eq!(loaded_active.software_percent, 60);
         assert!(loaded_active.software_active);
+        assert!(!loaded_active.reading_mode);
 
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_brightness_config_defaults_reading_mode_for_legacy_json() {
+        let unique = format!(
+            "wdi_battery_legacy_test_{}_{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        );
+        let path = std::env::temp_dir().join(unique);
+        let _ = fs::write(&path, r#"{"softwareActive":true,"softwarePercent":75}"#);
+        let loaded = load_brightness_config(&path);
+        assert!(loaded.software_active);
+        assert_eq!(loaded.software_percent, 75);
+        assert!(!loaded.reading_mode);
         let _ = fs::remove_file(&path);
     }
 

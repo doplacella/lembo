@@ -294,6 +294,8 @@ export interface ModularWidgetsBundle {
   onToggleAppMute?: (pid: number) => void;
   quickActionsPrefs?: QuickActionsPreferences;
   onUpdateQuickActionsPrefs?: (patch: Partial<QuickActionsPreferences>) => void;
+  quickActionError?: string | null;
+  quickBusyAction?: string | null;
   onRefreshQuickActions?: () => void;
   onEmptyRecycleBin?: () => void;
   onUpdateNotesPrefs?: (patch: Partial<NotesPreferences>) => void;
@@ -672,7 +674,6 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     }
   });
   const [colorPickerClearSeq, setColorPickerClearSeq] = useState<number>(0);
-  const [karaokePopoverOpen, setKaraokePopoverOpen] = useState<boolean>(false);
   const [karaokeCardPrefs, setKaraokeCardPrefs] = useState<KaraokeCardPrefs>(loadKaraokeCardPrefs);
   const [launcherCardPrefs, setLauncherCardPrefs] = useState<LauncherCardPrefs>(loadLauncherCardPrefs);
 
@@ -746,7 +747,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
   }, [openSettingsKey, panel.items]);
 
   useEffect(() => {
-    onWidgetSettingsOpenChangeRef.current?.(Boolean(openSettingsKey || karaokePopoverOpen || (editMode && galleryOpen)));
+    onWidgetSettingsOpenChangeRef.current?.(Boolean(openSettingsKey || (editMode && galleryOpen)));
     if (!openSettingsKey) {
       setSettingsAnchorRect(null);
       setSettingsPanelRect(null);
@@ -773,7 +774,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", refreshRects);
     };
-  }, [openSettingsKey, karaokePopoverOpen, galleryOpen, editMode, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
+  }, [openSettingsKey, galleryOpen, editMode, panel.items, layoutsState.gapPx, layoutsState.widthMode, layoutsState.emptyPolicy]);
 
   // Traccia la posizione del pannello per ancorare la Galleria Widget staccata sotto la notch
   useEffect(() => {
@@ -1533,6 +1534,9 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             onToggleWifi={() => widgets.onToggleWifi?.()}
             onToggleBluetooth={() => widgets.onToggleBluetooth?.()}
             onToggleAirplaneMode={() => widgets.onToggleAirplaneMode?.()}
+            actionError={widgets.quickActionError}
+            busyAction={widgets.quickBusyAction}
+            onRefreshQuickActions={widgets.onRefreshQuickActions}
             onToggleReadingMode={widgets.onToggleReadingMode}
             onToggleTheme={widgets.onToggleTheme}
             onEmptyRecycleBin={widgets.onEmptyRecycleBin}
@@ -1631,13 +1635,10 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             onPrev={widgets.onMediaPrev}
             onNext={widgets.onMediaNext}
             cardPrefs={karaokeCardPrefs}
-            externalSettingsOpen={Boolean(openSettingsKey)}
             onUpdateMediaPrefs={widgets.onUpdateMediaPrefs}
             onOpenSettings={(anchorRect) =>
               toggleWidgetSettingsPopover(modKey, anchorRect)
             }
-            onCloseSettings={() => setOpenSettingsKey(null)}
-            onPopoverOpenChange={setKaraokePopoverOpen}
           />
         );
       case "launcher":

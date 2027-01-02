@@ -1044,6 +1044,9 @@ export const QuickTogglesModuleCard: React.FC<{
   cardPrefs?: QuickTogglesCardPrefs;
   effectiveTheme?: "light" | "dark";
   readingMode?: boolean;
+  actionError?: string | null;
+  busyAction?: string | null;
+  onRefreshQuickActions?: () => void;
   editMode?: boolean;
   onToggleWifi: () => void;
   onToggleBluetooth: () => void;
@@ -1060,6 +1063,9 @@ export const QuickTogglesModuleCard: React.FC<{
   cardPrefs = DEFAULT_QUICKTOGGLES_CARD_PREFS,
   effectiveTheme = "dark",
   readingMode = false,
+  actionError = null,
+  busyAction = null,
+  onRefreshQuickActions,
   editMode = false,
   onToggleWifi,
   onToggleBluetooth,
@@ -1072,8 +1078,15 @@ export const QuickTogglesModuleCard: React.FC<{
 }) => {
   const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const refreshRef = React.useRef(onRefreshQuickActions);
+  refreshRef.current = onRefreshQuickActions;
   const [confirmBin, setConfirmBin] = React.useState<boolean>(false);
   const isDarkTheme = effectiveTheme === "dark";
+
+  // Aggiorna sempre lo stato radio reale al mount del widget nel pannello modulare
+  React.useEffect(() => {
+    refreshRef.current?.();
+  }, []);
 
   const gear = !editMode && onOpenSettings && (
     <CardGearButton
@@ -1096,28 +1109,50 @@ export const QuickTogglesModuleCard: React.FC<{
 
   const buildTile = (id: QuickActionTileId): SwitchSpec => {
     switch (id) {
-      case "wifi":
+      case "wifi": {
+        const unavailable = quickActions?.wifiAvailable === false;
+        const baseLabel = t("quickTogglesPopover.tileWifi");
         return {
           id,
-          label: t("quickTogglesPopover.tileWifi"),
+          label:
+            actionError && busyAction === null && unavailable
+              ? `${baseLabel} · ${actionError}`
+              : unavailable
+              ? `${baseLabel} · ${t("quickactions.missing")}`
+              : baseLabel,
           active: Boolean(quickActions?.wifiEnabled),
-          disabled: quickActions?.wifiAvailable === false,
-          onClick: onToggleWifi,
+          disabled: busyAction === "wifi",
+          onClick: () => {
+            if (unavailable) refreshRef.current?.();
+            onToggleWifi();
+          },
         };
-      case "bluetooth":
+      }
+      case "bluetooth": {
+        const unavailable = quickActions?.bluetoothAvailable === false;
+        const baseLabel = t("quickTogglesPopover.tileBt");
         return {
           id,
-          label: t("quickTogglesPopover.tileBt"),
+          label:
+            actionError && busyAction === null && unavailable
+              ? `${baseLabel} · ${actionError}`
+              : unavailable
+              ? `${baseLabel} · ${t("quickactions.missing")}`
+              : baseLabel,
           active: Boolean(quickActions?.bluetoothEnabled),
-          disabled: quickActions?.bluetoothAvailable === false,
-          onClick: onToggleBluetooth,
+          disabled: busyAction === "bluetooth",
+          onClick: () => {
+            if (unavailable) refreshRef.current?.();
+            onToggleBluetooth();
+          },
         };
+      }
       case "airplane":
         return {
           id,
           label: t("modGrid.airplaneShort"),
           active: Boolean(quickActions?.airplaneModeActive),
-          disabled: false,
+          disabled: busyAction === "airplane",
           onClick: onToggleAirplaneMode,
         };
       case "display_off":
@@ -1196,9 +1231,9 @@ export const QuickTogglesModuleCard: React.FC<{
     }
   };
 
-  const extraTiles: SwitchSpec[] = [];
+  const pinnedExtras: SwitchSpec[] = [];
   if (cardPrefs.showReadingModeToggle) {
-    extraTiles.push({
+    pinnedExtras.push({
       id: "reading_mode",
       label: t("quickTogglesPopover.tileReadingMode"),
       active: readingMode,
@@ -1207,7 +1242,7 @@ export const QuickTogglesModuleCard: React.FC<{
     });
   }
   if (cardPrefs.showThemeToggle) {
-    extraTiles.push({
+    pinnedExtras.push({
       id: "theme_toggle",
       label: isDarkTheme
         ? t("quickTogglesPopover.themeToLight")
@@ -1217,8 +1252,9 @@ export const QuickTogglesModuleCard: React.FC<{
       onClick: () => onToggleTheme?.(),
     });
   }
+  const trailingExtras: SwitchSpec[] = [];
   if (cardPrefs.showTerminalShortcut && !enabledIds.includes("terminal")) {
-    extraTiles.push({
+    trailingExtras.push({
       id: "terminal",
       label: t("modGrid.terminalShort"),
       active: false,
@@ -1227,11 +1263,13 @@ export const QuickTogglesModuleCard: React.FC<{
     });
   }
 
+  // Su 1x1 (4 slot) Terminale resta in coda così Wi-Fi e Bluetooth non vengono scalzati
   const maxSwitches = colSpan === 1 ? 4 : 6;
-  const baseLimit = Math.max(0, maxSwitches - extraTiles.length);
+  const baseLimit = Math.max(0, maxSwitches - pinnedExtras.length);
   const switches = [
     ...enabledIds.slice(0, baseLimit).map(buildTile),
-    ...extraTiles,
+    ...pinnedExtras,
+    ...trailingExtras,
   ].slice(0, maxSwitches);
 
   const isCompact = colSpan === 1;
@@ -1245,7 +1283,10 @@ export const QuickTogglesModuleCard: React.FC<{
   return (
     <div
       ref={rootRef}
-      className="group/qtoggles relative flex h-full min-h-0 w-full items-center justify-center p-1.5"
+      title={actionError ?? undefined}
+      className={`group/qtoggles relative flex h-full min-h-0 w-full items-center justify-center p-1.5 ${
+        actionError ? "ring-1 ring-inset ring-rose-500/45 rounded-2xl" : ""
+      }`}
     >
       {gear}
       <div className={`flex h-full w-full items-center justify-center ${gapCls}`}>

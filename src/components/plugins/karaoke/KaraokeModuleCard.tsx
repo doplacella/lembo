@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useI18n } from "../../../i18n";
 import { useCoverAccent, useIsDarkSurface } from "../../../hooks/useCoverAccent";
 import type { LocalMediaController } from "../../../hooks/useLocalMedia";
 import type {
-  KaraokeFontSize,
   KaraokeHighlightMode,
   LyricsPayload,
   MediaPayload,
@@ -20,7 +19,6 @@ import {
   DEFAULT_KARAOKE_CARD_PREFS,
   type KaraokeCardPrefs,
 } from "../utility/utilityCardTypes";
-import { KaraokePopover } from "./KaraokePopover";
 
 const EMPTY_LYRICS: LyricsPayload = {
   trackKey: "",
@@ -47,10 +45,7 @@ export interface KaraokeModuleCardProps {
   onNext?: () => void;
   onUpdateMediaPrefs?: (next: MediaPreferences) => void;
   cardPrefs?: KaraokeCardPrefs;
-  externalSettingsOpen?: boolean;
   onOpenSettings?: (anchorRect: DOMRect | null) => void;
-  onCloseSettings?: () => void;
-  onPopoverOpenChange?: (open: boolean) => void;
 }
 
 export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
@@ -65,31 +60,15 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
   lastActiveSource,
   editMode = false,
   onTogglePlayPause,
-  onPrev,
-  onNext,
   onUpdateMediaPrefs,
   cardPrefs = DEFAULT_KARAOKE_CARD_PREFS,
-  externalSettingsOpen = false,
   onOpenSettings,
-  onCloseSettings,
-  onPopoverOpenChange,
 }) => {
   const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
-  const [popoverOpen, setPopoverOpen] = useState<boolean>(false);
-  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
-
   const highlightMode: KaraokeHighlightMode = mediaPrefs?.karaokeHighlightMode ?? "fill";
-  const fontSize: KaraokeFontSize = mediaPrefs?.karaokeFontSize ?? "md";
   const offsetMs: number = mediaPrefs?.lyricsOffsetMs ?? 0;
-
-  useEffect(() => {
-    onPopoverOpenChange?.(popoverOpen);
-    return () => {
-      onPopoverOpenChange?.(false);
-    };
-  }, [popoverOpen, onPopoverOpenChange]);
 
   const setRootNode = (el: HTMLDivElement | null) => {
     rootRef.current = el;
@@ -218,41 +197,7 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
     onTogglePlayPause?.();
   };
 
-  const handlePrev = () => {
-    if (resolvedSource === "local" && localMedia) {
-      localMedia.prevTrack();
-      return;
-    }
-    if (resolvedSource === "radio" && webRadio) {
-      webRadio.skipStation(-1);
-      return;
-    }
-    onPrev?.();
-  };
 
-  const handleNext = () => {
-    if (resolvedSource === "local" && localMedia) {
-      localMedia.nextTrack();
-      return;
-    }
-    if (resolvedSource === "radio" && webRadio) {
-      webRadio.skipStation(1);
-      return;
-    }
-    onNext?.();
-  };
-
-  const openPopover = () => {
-    onCloseSettings?.();
-    setAnchorRect(rootRef.current?.getBoundingClientRect() ?? null);
-    setPopoverOpen(true);
-  };
-
-  const handleClosePopover = useCallback(() => {
-    setPopoverOpen(false);
-  }, []);
-
-  const isWide = colSpan >= 3;
   const isTall = rowSpan >= 2;
   const maxLines =
     rowSpan >= 3 ? 7 : rowSpan === 2 ? (colSpan >= 4 ? 5 : 4) : colSpan >= 3 ? 3 : 2;
@@ -293,20 +238,6 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
       className="shrink-0 rounded-full bg-black/8 px-1.5 py-px text-[7.5px] font-bold uppercase tracking-wide transition hover:bg-black/14 dark:bg-white/12 dark:hover:bg-white/20 cursor-pointer"
     >
       {highlightMode === "fill" ? "Fill" : "Glow"}
-    </button>
-  );
-
-  const popoverBtn = (
-    <button
-      type="button"
-      disabled={editMode}
-      onClick={openPopover}
-      title={t("karaoke.openPopover")}
-      aria-label={t("karaoke.openPopover")}
-      className="flex shrink-0 items-center gap-0.5 rounded-full bg-black/8 px-1.5 py-px text-[7.5px] font-bold transition hover:bg-black/14 disabled:opacity-40 dark:bg-white/12 dark:hover:bg-white/20 cursor-pointer"
-    >
-      {isWide && <span>Popover</span>}
-      <span aria-hidden="true">⤢</span>
     </button>
   );
 
@@ -373,33 +304,6 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
     />
   );
 
-  const popoverPortal = popoverOpen && (
-    <KaraokePopover
-      title={titleText}
-      artist={artistText}
-      sourceLabel={sourceLabel}
-      isPlaying={isPlaying}
-      lyrics={activeLyrics}
-      positionMs={positionMs}
-      offsetMs={offsetMs}
-      highlightMode={highlightMode}
-      fontSize={fontSize}
-      accentHex={accentHex}
-      anchorRect={anchorRect}
-      onTogglePlayPause={handleTogglePlay}
-      onPrev={handlePrev}
-      onNext={handleNext}
-      onChangeMode={(m) => patchPrefs({ karaokeHighlightMode: m })}
-      onChangeFontSize={(s) => patchPrefs({ karaokeFontSize: s })}
-      onAdjustOffset={(d) =>
-        patchPrefs({ lyricsOffsetMs: Math.max(-15000, Math.min(15000, offsetMs + d)) })
-      }
-      reassertBoundsKey={externalSettingsOpen}
-      onResetOffset={() => patchPrefs({ lyricsOffsetMs: 0 })}
-      onClose={handleClosePopover}
-    />
-  );
-
   if (rowSpan === 1) {
     return (
       <div
@@ -410,10 +314,11 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
         {gearBtn}
         <div className={`relative z-10 flex items-center justify-between gap-1 ${onOpenSettings ? "pr-5" : ""}`}>
           {modePill}
-          {popoverBtn}
+          <span className="truncate rounded-full bg-black/6 px-1.5 py-px text-[6.5px] font-bold uppercase opacity-70 dark:bg-white/10">
+            {sourceLabel}
+          </span>
         </div>
         {lyricsBody}
-        {popoverPortal}
       </div>
     );
   }
@@ -454,20 +359,9 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
                 </svg>
               )}
             </button>
-            <button
-              type="button"
-              disabled={editMode}
-              onClick={openPopover}
-              title={t("karaoke.openPopover")}
-              aria-label={t("karaoke.openPopover")}
-              className="flex h-5 w-5 items-center justify-center rounded-md bg-black/8 text-[10px] font-bold hover:bg-black/14 disabled:opacity-40 dark:bg-white/12 cursor-pointer"
-            >
-              ⤢
-            </button>
           </div>
         </div>
         {lyricsBody}
-        {popoverPortal}
       </div>
     );
   }
@@ -499,7 +393,6 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {modePill}
-          {popoverBtn}
         </div>
       </div>
 
@@ -562,7 +455,6 @@ export const KaraokeModuleCard: React.FC<KaraokeModuleCardProps> = ({
       </div>
       )}
 
-      {popoverPortal}
     </div>
   );
 };

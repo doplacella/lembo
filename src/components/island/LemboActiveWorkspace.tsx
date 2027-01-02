@@ -1725,6 +1725,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         return next;
       });
     },
+    quickActionError,
+    quickBusyAction,
     onRefreshQuickActions: refreshQuickActions,
     onEmptyRecycleBin: emptyRecycleBin,
     onUpdateNotesPrefs: (patch) => {
