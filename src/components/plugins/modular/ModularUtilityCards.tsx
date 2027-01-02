@@ -798,6 +798,7 @@ export const VolumeModuleCard: React.FC<{
         </span>
         <div className="flex min-h-0 w-full flex-1 items-center justify-center">
           <input
+            data-no-panel-swipe="true"
             type="range"
             min={0}
             max={100}
@@ -854,6 +855,7 @@ export const VolumeModuleCard: React.FC<{
 
       <div className="flex items-center gap-2">
         <input
+          data-no-panel-swipe="true"
           type="range"
           min={0}
           max={100}
@@ -899,6 +901,7 @@ export const VolumeModuleCard: React.FC<{
                 </div>
                 {onSetAppVolumePercent && (
                   <input
+                    data-no-panel-swipe="true"
                     type="range"
                     min={0}
                     max={100}

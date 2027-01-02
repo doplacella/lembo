@@ -331,6 +331,7 @@ export const WebRadioModuleCard: React.FC<WebRadioModuleCardProps> = ({
 
           {webRadio?.isFiniteActive && webRadio.finiteDurationMs > 0 && (
             <div
+              data-no-panel-swipe="true"
               onClick={(e) => {
                 if (!webRadio.finiteCanSeek) return;
                 const r = e.currentTarget.getBoundingClientRect();

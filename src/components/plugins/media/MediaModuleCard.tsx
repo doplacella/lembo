@@ -462,6 +462,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
                 <span>{durationMs > 0 ? `-${formatMediaTime(remainingSec)}` : "--:--"}</span>
               </div>
               <div
+                data-no-panel-swipe="true"
                 onClick={handleSeekBarClick}
                 className={`h-1 w-full overflow-hidden rounded-full bg-black/12 dark:bg-white/14 ${
                   durationMs > 0 ? "cursor-pointer" : ""
@@ -689,6 +690,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
           </div>
 
           <div
+            data-no-panel-swipe="true"
             onClick={handleSeekBarClick}
             className={`h-1.5 w-full overflow-hidden rounded-full bg-black/12 dark:bg-white/14 ${
               durationMs > 0 ? "cursor-pointer" : ""
@@ -755,6 +757,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
 
         <div className="relative z-10 w-full space-y-1">
           <div
+            data-no-panel-swipe="true"
             onClick={handleSeekBarClick}
             className={`h-1.5 w-full overflow-hidden rounded-full bg-black/12 dark:bg-white/14 ${
               durationMs > 0 ? "cursor-pointer" : ""
@@ -982,6 +985,7 @@ export const MediaModuleCard: React.FC<MediaModuleCardProps> = ({
 
       <div className="space-y-1">
         <div
+          data-no-panel-swipe="true"
           onClick={handleSeekBarClick}
           className={`h-1.5 w-full overflow-hidden rounded-full bg-black/12 dark:bg-white/14 ${
             durationMs > 0 ? "cursor-pointer" : ""

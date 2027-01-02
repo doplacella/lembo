@@ -78,11 +78,35 @@ export type LayoutMutationReason =
   | "protected"
   | "not-empty";
 
+export interface ResizeModuleOptions {
+  /** Spinge i vicini nella direzione di espansione preservando ordine/riga (default: true). */
+  directionalPush?: boolean;
+  /** Espande automaticamente cols/rows fino a MAX_GRID_COLS x MAX_GRID_ROWS (default: true). */
+  autoGrow?: boolean;
+  /** Rimuove automaticamente colonne/righe completamente vuote dopo il resize (default: true). */
+  autoCompact?: boolean;
+}
+
+export interface CompactTracksOptions {
+  minCols?: number;
+  minRows?: number;
+}
+
+export interface CompactTracksResult {
+  panel: PanelLayout;
+  removedCols: number;
+  removedRows: number;
+}
+
 export interface PanelMutationResult {
   ok: boolean;
   reason?: LayoutMutationReason;
   panel: PanelLayout;
   movedNeighborIds: string[];
+  expandedCols?: number;
+  expandedRows?: number;
+  compactedCols?: number;
+  compactedRows?: number;
 }
 
 export interface StateMutationResult {
@@ -806,34 +830,243 @@ function backtrackRelocate(
 }
 
 /**
- * Ridimensiona un modulo su griglia libera `(col, row, colSpan, rowSpan)` spostando
- * automaticamente gli eventuali vicini in collisione dentro i limiti `cols x rows`.
- * Se non esiste soluzione valida senza rimozioni, restituisce `no-space` lasciando tutto intatto.
+ * Elimina colonne e righe completamente vuote dal pannello, spostando gli item
+ * residui a sinistra/in alto senza alterare `colSpan`, `rowSpan` né l'ordine relativo.
  */
-export function resizeModuleWithRelocation(
+export function compactPanelTracks(
   panel: PanelLayout,
-  moduleKey: string,
-  nextColSpan: number,
-  nextRowSpan: number,
-  registry?: readonly ModuleRegistryEntry[]
-): PanelMutationResult {
-  const targetIdx = panel.items.findIndex((i) => getModuleIdentity(i) === moduleKey);
-  if (targetIdx === -1) {
-    return { ok: false, reason: "not-found", panel, movedNeighborIds: [] };
-  }
-  const current = panel.items[targetIdx];
-  if (registry && !isSpanSupportedForModule(current.id, nextColSpan, nextRowSpan, registry)) {
-    return { ok: false, reason: "invalid-span", panel, movedNeighborIds: [] };
-  }
-  if (nextColSpan > panel.cols || nextRowSpan > panel.rows) {
-    return { ok: false, reason: "no-space", panel, movedNeighborIds: [] };
-  }
-  if (current.colSpan === nextColSpan && current.rowSpan === nextRowSpan) {
-    return { ok: true, panel: clonePanel(panel), movedNeighborIds: [] };
+  options: CompactTracksOptions = {}
+): CompactTracksResult {
+  const minCols = clampGridCols(options.minCols ?? MIN_GRID_COLS, MIN_GRID_COLS);
+  const minRows = clampGridRows(options.minRows ?? MIN_GRID_ROWS, MIN_GRID_ROWS);
+
+  if (panel.items.length === 0) {
+    const nextCols = Math.max(MIN_GRID_COLS, Math.min(panel.cols, minCols));
+    const nextRows = Math.max(MIN_GRID_ROWS, Math.min(panel.rows, minRows));
+    return {
+      panel: {
+        ...clonePanel(panel),
+        cols: nextCols,
+        rows: nextRows,
+        items: [],
+      },
+      removedCols: Math.max(0, panel.cols - nextCols),
+      removedRows: Math.max(0, panel.rows - nextRows),
+    };
   }
 
-  const maxAnchorCol = panel.cols - nextColSpan;
-  const maxAnchorRow = panel.rows - nextRowSpan;
+  const bounds = getOccupiedBounds(panel);
+  const colMap = new Map<number, number>();
+  bounds.colIndices.forEach((origCol, compactIdx) => {
+    colMap.set(origCol, compactIdx);
+  });
+  const rowMap = new Map<number, number>();
+  bounds.rowIndices.forEach((origRow, compactIdx) => {
+    rowMap.set(origRow, compactIdx);
+  });
+
+  const compactedItems: PlacedModule[] = panel.items.map((item) => ({
+    ...item,
+    col: colMap.get(item.col) ?? item.col,
+    row: rowMap.get(item.row) ?? item.row,
+  }));
+
+  const nextCols = Math.max(
+    MIN_GRID_COLS,
+    Math.min(MAX_GRID_COLS, Math.max(minCols, bounds.colIndices.length))
+  );
+  const nextRows = Math.max(
+    MIN_GRID_ROWS,
+    Math.min(MAX_GRID_ROWS, Math.max(minRows, bounds.rowIndices.length))
+  );
+
+  // Evita di allargare il pannello oltre max(panel.cols/rows, tracce occupate)
+  const finalCols = Math.max(
+    MIN_GRID_COLS,
+    Math.min(Math.max(panel.cols, bounds.colIndices.length), nextCols)
+  );
+  const finalRows = Math.max(
+    MIN_GRID_ROWS,
+    Math.min(Math.max(panel.rows, bounds.rowIndices.length), nextRows)
+  );
+
+  return {
+    panel: {
+      ...clonePanel(panel),
+      cols: finalCols,
+      rows: finalRows,
+      items: compactedItems,
+    },
+    removedCols: Math.max(0, panel.cols - finalCols),
+    removedRows: Math.max(0, panel.rows - finalRows),
+  };
+}
+
+type PushDirection = "right" | "down";
+
+function hasAnyOverlap(items: readonly PlacedModule[]): boolean {
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      if (rectsOverlap(items[i], items[j])) return true;
+    }
+  }
+  return false;
+}
+
+function directionalPushRelocate(
+  panel: PanelLayout,
+  targetIdx: number,
+  nextColSpan: number,
+  nextRowSpan: number,
+  mode: "auto" | "right" | "down",
+  autoGrow: boolean
+): PanelLayout | null {
+  const current = panel.items[targetIdx];
+  const dCol = nextColSpan - current.colSpan;
+  const dRow = nextRowSpan - current.rowSpan;
+  const maxCols = autoGrow ? MAX_GRID_COLS : panel.cols;
+  const maxRows = autoGrow ? MAX_GRID_ROWS : panel.rows;
+
+  if (current.col + nextColSpan > maxCols || current.row + nextRowSpan > maxRows) {
+    return null;
+  }
+
+  const origByKey = new Map<string, PlacedModule>();
+  for (const item of panel.items) {
+    origByKey.set(getModuleIdentity(item), item);
+  }
+
+  const items: PlacedModule[] = panel.items.map((item, idx) =>
+    idx === targetIdx
+      ? { ...item, colSpan: nextColSpan, rowSpan: nextRowSpan }
+      : { ...item }
+  );
+
+  const targetKey = getModuleIdentity(current);
+  const itemDirs = new Map<string, PushDirection>();
+  const pickDirForTargetCollision = (victim: PlacedModule): PushDirection => {
+    if (mode === "right") return "right";
+    if (mode === "down") return "down";
+    const orig = origByKey.get(getModuleIdentity(victim)) ?? victim;
+    const startedBelow = orig.row >= current.row + current.rowSpan;
+    const startedRight = orig.col >= current.col + current.colSpan;
+    if (startedBelow && !startedRight && dRow > 0) return "down";
+    if (startedRight && !startedBelow && dCol > 0) return "right";
+    if (dCol >= dRow && dCol > 0) return "right";
+    return dRow > 0 ? "down" : "right";
+  };
+
+  const maxIterations = Math.max(16, items.length * (maxCols + maxRows) * 2);
+  let settled = false;
+
+  for (let iter = 0; iter < maxIterations; iter++) {
+    let changed = false;
+
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i];
+        const b = items[j];
+        if (!rectsOverlap(a, b)) continue;
+
+        const keyA = getModuleIdentity(a);
+        const keyB = getModuleIdentity(b);
+        let blocker: PlacedModule;
+        let victim: PlacedModule;
+        let dir: PushDirection;
+
+        if (keyA === targetKey) {
+          blocker = a;
+          victim = b;
+          dir = itemDirs.get(keyB) ?? pickDirForTargetCollision(victim);
+        } else if (keyB === targetKey) {
+          blocker = b;
+          victim = a;
+          dir = itemDirs.get(keyA) ?? pickDirForTargetCollision(victim);
+        } else {
+          const origA = origByKey.get(keyA) ?? a;
+          const origB = origByKey.get(keyB) ?? b;
+          const dirA = itemDirs.get(keyA);
+          const dirB = itemDirs.get(keyB);
+          dir = mode === "auto" ? (dirA ?? dirB ?? (dCol >= dRow ? "right" : "down")) : mode;
+
+          if (dir === "right") {
+            const aBefore =
+              origA.col < origB.col ||
+              (origA.col === origB.col && origA.row < origB.row) ||
+              (origA.col === origB.col && origA.row === origB.row && keyA < keyB);
+            blocker = aBefore ? a : b;
+            victim = aBefore ? b : a;
+          } else {
+            const aBefore =
+              origA.row < origB.row ||
+              (origA.row === origB.row && origA.col < origB.col) ||
+              (origA.row === origB.row && origA.col === origB.col && keyA < keyB);
+            blocker = aBefore ? a : b;
+            victim = aBefore ? b : a;
+          }
+        }
+
+        const victimKey = getModuleIdentity(victim);
+        itemDirs.set(victimKey, dir);
+
+        if (dir === "right") {
+          const nextCol = blocker.col + blocker.colSpan;
+          if (nextCol + victim.colSpan > maxCols) return null;
+          if (nextCol > victim.col) {
+            victim.col = nextCol;
+            changed = true;
+          } else {
+            return null;
+          }
+        } else {
+          const nextRow = blocker.row + blocker.rowSpan;
+          if (nextRow + victim.rowSpan > maxRows) return null;
+          if (nextRow > victim.row) {
+            victim.row = nextRow;
+            changed = true;
+          } else {
+            return null;
+          }
+        }
+      }
+    }
+
+    if (!changed) {
+      settled = true;
+      break;
+    }
+  }
+
+  if (!settled || hasAnyOverlap(items)) return null;
+
+  let maxColEnd = panel.cols;
+  let maxRowEnd = panel.rows;
+  for (const item of items) {
+    if (item.col + item.colSpan > maxColEnd) maxColEnd = item.col + item.colSpan;
+    if (item.row + item.rowSpan > maxRowEnd) maxRowEnd = item.row + item.rowSpan;
+  }
+  if (maxColEnd > maxCols || maxRowEnd > maxRows) return null;
+
+  return {
+    ...clonePanel(panel),
+    cols: maxColEnd,
+    rows: maxRowEnd,
+    items,
+  };
+}
+
+function tryBacktrackResizeInBounds(
+  panel: PanelLayout,
+  targetIdx: number,
+  nextColSpan: number,
+  nextRowSpan: number,
+  tryCols: number,
+  tryRows: number
+): PanelLayout | null {
+  if (nextColSpan > tryCols || nextRowSpan > tryRows) return null;
+  const current = panel.items[targetIdx];
+  const maxAnchorCol = tryCols - nextColSpan;
+  const maxAnchorRow = tryRows - nextRowSpan;
   const anchors: { col: number; row: number; dist: number }[] = [];
   for (let r = 0; r <= maxAnchorRow; r++) {
     for (let c = 0; c <= maxAnchorCol; c++) {
@@ -847,6 +1080,7 @@ export function resizeModuleWithRelocation(
   anchors.sort((a, b) => a.dist - b.dist || a.row - b.row || a.col - b.col);
 
   const others = panel.items.filter((_, idx) => idx !== targetIdx);
+  const gridBounds = { cols: tryCols, rows: tryRows };
 
   for (const anchor of anchors) {
     const resized: PlacedModule = {
@@ -860,7 +1094,10 @@ export function resizeModuleWithRelocation(
     const colliding: PlacedModule[] = [];
 
     for (const other of others) {
-      if (rectsOverlap(resized, other)) {
+      if (
+        !isRectInsideGrid(gridBounds, other.col, other.row, other.colSpan, other.rowSpan) ||
+        rectsOverlap(resized, other)
+      ) {
         colliding.push(other);
       } else {
         fixed.push({ ...other });
@@ -872,16 +1109,17 @@ export function resizeModuleWithRelocation(
         idx === targetIdx ? resized : { ...item }
       );
       return {
-        ok: true,
-        panel: { ...clonePanel(panel), items: nextItems },
-        movedNeighborIds: [],
+        ...clonePanel(panel),
+        cols: tryCols,
+        rows: tryRows,
+        items: nextItems,
       };
     }
 
     const sortedColliding = colliding
       .slice()
       .sort((a, b) => b.colSpan * b.rowSpan - a.colSpan * a.rowSpan);
-    const relocated = backtrackRelocate(panel, sortedColliding, 0, [...fixed]);
+    const relocated = backtrackRelocate(gridBounds, sortedColliding, 0, [...fixed]);
     if (relocated !== null) {
       const byKey = new Map<string, PlacedModule>();
       byKey.set(getModuleIdentity(resized), resized);
@@ -891,10 +1129,160 @@ export function resizeModuleWithRelocation(
         (orig) => byKey.get(getModuleIdentity(orig)) ?? { ...orig }
       );
       return {
-        ok: true,
-        panel: { ...clonePanel(panel), items: nextItems },
-        movedNeighborIds: relocated.map((r) => getModuleIdentity(r)),
+        ...clonePanel(panel),
+        cols: tryCols,
+        rows: tryRows,
+        items: nextItems,
       };
+    }
+  }
+  return null;
+}
+
+function finalizeResizeResult(
+  originalPanel: PanelLayout,
+  targetKey: string,
+  candidatePanel: PanelLayout,
+  autoCompact: boolean
+): PanelMutationResult {
+  const finalPanel = autoCompact ? compactPanelTracks(candidatePanel).panel : candidatePanel;
+  const origPos = new Map<string, { col: number; row: number }>();
+  for (const item of originalPanel.items) {
+    origPos.set(getModuleIdentity(item), { col: item.col, row: item.row });
+  }
+  const movedNeighborIds: string[] = [];
+  for (const item of finalPanel.items) {
+    const key = getModuleIdentity(item);
+    if (key === targetKey) continue;
+    const prev = origPos.get(key);
+    if (prev && (prev.col !== item.col || prev.row !== item.row)) {
+      movedNeighborIds.push(key);
+    }
+  }
+  return {
+    ok: true,
+    panel: finalPanel,
+    movedNeighborIds,
+    expandedCols: Math.max(0, finalPanel.cols - originalPanel.cols),
+    expandedRows: Math.max(0, finalPanel.rows - originalPanel.rows),
+    compactedCols: Math.max(0, originalPanel.cols - finalPanel.cols),
+    compactedRows: Math.max(0, originalPanel.rows - finalPanel.rows),
+  };
+}
+
+/**
+ * Ridimensiona un modulo su griglia libera `(col, row, colSpan, rowSpan)`:
+ * - Spinge direzionalmente i vicini lungo il lato di espansione preservando l'ordine;
+ * - Espande automaticamente `cols`/`rows` fino a `MAX_GRID_COLS x MAX_GRID_ROWS` (`12x4`);
+ * - Compatta automaticamente eventuali colonne/righe vuote residue dopo il ridimensionamento.
+ */
+export function resizeModuleWithRelocation(
+  panel: PanelLayout,
+  moduleKey: string,
+  nextColSpan: number,
+  nextRowSpan: number,
+  registry?: readonly ModuleRegistryEntry[],
+  options: ResizeModuleOptions = {}
+): PanelMutationResult {
+  const directionalPush = options.directionalPush ?? true;
+  const autoGrow = options.autoGrow ?? true;
+  const autoCompact = options.autoCompact ?? true;
+
+  const targetIdx = panel.items.findIndex((i) => getModuleIdentity(i) === moduleKey);
+  if (targetIdx === -1) {
+    return { ok: false, reason: "not-found", panel, movedNeighborIds: [] };
+  }
+  const current = panel.items[targetIdx];
+  if (registry && !isSpanSupportedForModule(current.id, nextColSpan, nextRowSpan, registry)) {
+    return { ok: false, reason: "invalid-span", panel, movedNeighborIds: [] };
+  }
+  const maxColsLimit = autoGrow ? MAX_GRID_COLS : panel.cols;
+  const maxRowsLimit = autoGrow ? MAX_GRID_ROWS : panel.rows;
+  if (nextColSpan > maxColsLimit || nextRowSpan > maxRowsLimit) {
+    return { ok: false, reason: "no-space", panel, movedNeighborIds: [] };
+  }
+  if (current.colSpan === nextColSpan && current.rowSpan === nextRowSpan) {
+    return { ok: true, panel: clonePanel(panel), movedNeighborIds: [] };
+  }
+
+  const dCol = nextColSpan - current.colSpan;
+  const dRow = nextRowSpan - current.rowSpan;
+
+  // Caso 1: riduzione pura (nessuna collisione possibile, poi eventuale auto-compattazione)
+  if (dCol <= 0 && dRow <= 0) {
+    const shrunk: PanelLayout = {
+      ...clonePanel(panel),
+      items: panel.items.map((item, idx) =>
+        idx === targetIdx
+          ? { ...item, colSpan: nextColSpan, rowSpan: nextRowSpan }
+          : { ...item }
+      ),
+    };
+    return finalizeResizeResult(panel, moduleKey, shrunk, autoCompact);
+  }
+
+  // Caso 2: push direzionale che mantiene l'ordine relativo e auto-espande il canvas se serve
+  if (directionalPush) {
+    const modes: ("auto" | "right" | "down")[] =
+      dCol > 0 && dRow > 0
+        ? ["auto", "right", "down"]
+        : dCol > 0
+        ? ["right", "down"]
+        : ["down", "right"];
+    for (const mode of modes) {
+      const pushed = directionalPushRelocate(
+        panel,
+        targetIdx,
+        nextColSpan,
+        nextRowSpan,
+        mode,
+        autoGrow
+      );
+      if (pushed) {
+        return finalizeResizeResult(panel, moduleKey, pushed, autoCompact);
+      }
+    }
+  }
+
+  // Caso 3: fallback con anchor backtracking (prima entro panel.cols/rows, poi espansione minima)
+  const localHit = tryBacktrackResizeInBounds(
+    panel,
+    targetIdx,
+    nextColSpan,
+    nextRowSpan,
+    panel.cols,
+    panel.rows
+  );
+  if (localHit) {
+    return finalizeResizeResult(panel, moduleKey, localHit, autoCompact);
+  }
+
+  if (autoGrow) {
+    const dims: { cols: number; rows: number; added: number }[] = [];
+    for (let c = panel.cols; c <= MAX_GRID_COLS; c++) {
+      for (let r = panel.rows; r <= MAX_GRID_ROWS; r++) {
+        if (c === panel.cols && r === panel.rows) continue;
+        if (c < nextColSpan || r < nextRowSpan) continue;
+        dims.push({ cols: c, rows: r, added: c - panel.cols + (r - panel.rows) });
+      }
+    }
+    dims.sort((a, b) => {
+      if (a.added !== b.added) return a.added - b.added;
+      if (dCol >= dRow) return b.cols - a.cols || a.rows - b.rows;
+      return b.rows - a.rows || a.cols - b.cols;
+    });
+    for (const dim of dims) {
+      const expanded = tryBacktrackResizeInBounds(
+        panel,
+        targetIdx,
+        nextColSpan,
+        nextRowSpan,
+        dim.cols,
+        dim.rows
+      );
+      if (expanded) {
+        return finalizeResizeResult(panel, moduleKey, expanded, autoCompact);
+      }
     }
   }
 

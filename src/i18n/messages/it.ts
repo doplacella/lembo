@@ -1890,6 +1890,10 @@ export const IT_MESSAGES = {
   "quickTogglesPopover.tileReadingMode": "Modalità lettura",
   "quickTogglesPopover.tileTheme": "Tema chiaro/scuro",
   "volumePopover.showSpectrum": "Equalizzatore spettro (2×1)",
+  "modGrid.autoAdjustedToast": "Layout adattato ({cols}×{rows})",
+  "modGrid.autoCompactedToast": "Pannello compattato ({cols}×{rows})",
+  "modGrid.autoExpandedToast": "Griglia espansa ({cols}×{rows})",
+  "modGrid.maxGridReached": "Limite massimo griglia (12×4) raggiunto",
 } as const;
 
 export type TranslationKey = keyof typeof IT_MESSAGES;

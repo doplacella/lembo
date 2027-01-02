@@ -447,6 +447,7 @@ export const PomodoroExpandedCard: React.FC<PomodoroExpandedCardProps> = ({
     return (
       <div
         ref={dialRef}
+        data-no-panel-swipe="true"
         role="slider"
         tabIndex={pomodoro.isRunning ? -1 : 0}
         aria-label={t("pomodoro.dialAria")}

@@ -24,6 +24,7 @@ const {
   canPlaceRectAt,
   clampGalleryGapPx,
   clampGapPx,
+  compactPanelTracks,
   computeActiveCapabilityIds,
   computePanelGeometry,
   createCustomPanel,
@@ -195,30 +196,107 @@ test("resizes modules freely (3x1, 2x3) with neighbor relocation and blocks on o
     ],
   };
 
-  // Expanding clock to 3x1 relocates weather & battery without overlap (e.g. (3,0) and (0,1))
+  // Directional right push + auto-grow (4->5 cols) + auto-compact (2->1 rows) keeping order
   const r1 = resizeModuleWithRelocation(panel, "c1", 3, 1, DEFAULT_MODULE_REGISTRY);
   assert.equal(r1.ok, true);
   assert.equal(r1.movedNeighborIds.length, 2);
+  assert.equal(r1.panel.cols, 5);
+  assert.equal(r1.panel.rows, 1);
+  assert.equal(r1.expandedCols, 1);
+  assert.equal(r1.compactedRows, 1);
   const cAfter = r1.panel.items.find((i) => getModuleIdentity(i) === "c1");
+  const wAfter = r1.panel.items.find((i) => getModuleIdentity(i) === "weather");
+  const bAfter = r1.panel.items.find((i) => getModuleIdentity(i) === "battery");
   assert.deepEqual(
     { col: cAfter.col, row: cAfter.row, colSpan: cAfter.colSpan, rowSpan: cAfter.rowSpan },
     { col: 0, row: 0, colSpan: 3, rowSpan: 1 }
   );
+  assert.deepEqual({ col: wAfter.col, row: wAfter.row }, { col: 3, row: 0 });
+  assert.deepEqual({ col: bAfter.col, row: bAfter.row }, { col: 4, row: 0 });
   for (let i = 0; i < r1.panel.items.length; i++) {
     for (let j = i + 1; j < r1.panel.items.length; j++) {
       assert.equal(rectsOverlap(r1.panel.items[i], r1.panel.items[j]), false);
     }
   }
 
-  const rCp = resizeModuleWithRelocation(
+  // Shrinking back to 1x1 auto-compacts empty columns (5->3 cols)
+  const rBack = resizeModuleWithRelocation(r1.panel, "c1", 1, 1, DEFAULT_MODULE_REGISTRY);
+  assert.equal(rBack.ok, true);
+  assert.equal(rBack.panel.cols, 3);
+  assert.equal(rBack.panel.rows, 1);
+  assert.equal(rBack.compactedCols, 2);
+
+  // Auto-grow expands a 2x2 grid to 3x2 when growing notes 2x2->3x2
+  const rGrow = resizeModuleWithRelocation(
     { id: "p", title: "P", icon: "grid", cols: 2, rows: 2, items: [{ id: "notes", col: 0, row: 0, colSpan: 2, rowSpan: 2 }] },
     "notes",
     3,
     2,
     DEFAULT_MODULE_REGISTRY
   );
-  assert.equal(rCp.ok, false);
-  assert.equal(rCp.reason, "no-space");
+  assert.equal(rGrow.ok, true);
+  assert.equal(rGrow.panel.cols, 3);
+  assert.equal(rGrow.expandedCols, 1);
+
+  // Respects autoGrow: false when space is exceeded
+  const rBlocked = resizeModuleWithRelocation(
+    { id: "p", title: "P", icon: "grid", cols: 2, rows: 2, items: [{ id: "notes", col: 0, row: 0, colSpan: 2, rowSpan: 2 }] },
+    "notes",
+    3,
+    2,
+    DEFAULT_MODULE_REGISTRY,
+    { autoGrow: false }
+  );
+  assert.equal(rBlocked.ok, false);
+  assert.equal(rBlocked.reason, "no-space");
+
+  // Diagonal 1x1->2x2 pushes right neighbor right and bottom neighbor down symmetrically
+  const diag = {
+    id: "diag",
+    title: "Diag",
+    icon: "grid",
+    cols: 2,
+    rows: 2,
+    items: [
+      { id: "clock", instanceKey: "d-c", col: 0, row: 0, colSpan: 1, rowSpan: 1 },
+      { id: "weather", col: 1, row: 0, colSpan: 1, rowSpan: 1 },
+      { id: "battery", col: 0, row: 1, colSpan: 1, rowSpan: 1 },
+    ],
+  };
+  const rDiag = resizeModuleWithRelocation(diag, "d-c", 2, 2, DEFAULT_MODULE_REGISTRY);
+  assert.equal(rDiag.ok, true);
+  assert.equal(rDiag.panel.cols, 3);
+  assert.equal(rDiag.panel.rows, 3);
+  assert.deepEqual(
+    { col: rDiag.panel.items[1].col, row: rDiag.panel.items[1].row },
+    { col: 2, row: 0 }
+  );
+  assert.deepEqual(
+    { col: rDiag.panel.items[2].col, row: rDiag.panel.items[2].row },
+    { col: 0, row: 2 }
+  );
+
+  // compactPanelTracks eliminates completely empty interior column while keeping spans
+  const sparse = {
+    id: "sp",
+    title: "Sp",
+    icon: "grid",
+    cols: 4,
+    rows: 2,
+    items: [
+      { id: "clock", instanceKey: "s1", col: 0, row: 0, colSpan: 1, rowSpan: 1 },
+      { id: "weather", col: 2, row: 0, colSpan: 2, rowSpan: 1 },
+    ],
+  };
+  const compacted = compactPanelTracks(sparse);
+  assert.equal(compacted.removedCols, 1);
+  assert.equal(compacted.removedRows, 1);
+  assert.equal(compacted.panel.cols, 3);
+  assert.equal(compacted.panel.rows, 1);
+  assert.deepEqual(
+    { col: compacted.panel.items[1].col, colSpan: compacted.panel.items[1].colSpan },
+    { col: 1, colSpan: 2 }
+  );
 });
 
 test("resizes grid cols/rows safely without clipping placed items", () => {

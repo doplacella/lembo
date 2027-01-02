@@ -209,6 +209,7 @@ export const LauncherModuleCard: React.FC<LauncherModuleCardProps> = ({
   return (
     <div
       ref={rootRef}
+      data-no-panel-swipe="true"
       role="region"
       aria-label={t("modGrid.launcherTitle")}
       tabIndex={0}

@@ -19,6 +19,7 @@ import {
   type PlacedModule,
   clampGalleryGapPx,
   clampGapPx,
+  compactPanelTracks,
   computePanelGeometry,
   createCustomPanel,
   createDefaultPanelLayoutsState,
@@ -1139,7 +1140,15 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
         } else if (ds.source === "cell" && ds.overDock) {
           const res = removeModuleFromPanel(curState, curPanelId, ds.moduleKey);
           if (res.ok) {
-            setLayoutsRef.current(res.state);
+            const compactedState: PanelLayoutsState = {
+              ...res.state,
+              panels: res.state.panels.map((p) =>
+                p.id === curPanelId
+                  ? compactPanelTracks(p, { minCols: 2, minRows: 2 }).panel
+                  : p
+              ),
+            };
+            setLayoutsRef.current(compactedState);
             flashStatusRef.current(tRef.current("focusLayout.parkedToast"));
           }
         } else if (ds.snapCol !== null && ds.snapRow !== null) {
@@ -1214,7 +1223,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       triggerShake(modKey);
       flashStatus(
         res.reason === "no-space"
-          ? t("modGrid.expandGridHint")
+          ? t("modGrid.maxGridReached")
           : t("focusLayout.noSpace"),
         true
       );
@@ -1226,7 +1235,21 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
     };
     setLayouts(next);
     onPlaySnapTick?.();
-    if (res.movedNeighborIds.length > 0) {
+    const grew = (res.expandedCols ?? 0) > 0 || (res.expandedRows ?? 0) > 0;
+    const shrunk = (res.compactedCols ?? 0) > 0 || (res.compactedRows ?? 0) > 0;
+    if (grew && shrunk) {
+      flashStatus(
+        t("modGrid.autoAdjustedToast", { cols: res.panel.cols, rows: res.panel.rows })
+      );
+    } else if (grew) {
+      flashStatus(
+        t("modGrid.autoExpandedToast", { cols: res.panel.cols, rows: res.panel.rows })
+      );
+    } else if (shrunk) {
+      flashStatus(
+        t("modGrid.autoCompactedToast", { cols: res.panel.cols, rows: res.panel.rows })
+      );
+    } else if (res.movedNeighborIds.length > 0) {
       flashStatus(t("focusLayout.relocatedToast"));
     }
   };
@@ -1807,16 +1830,16 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
             const cardPadding = "p-0";
 
             const shrinkWTarget = entry
-              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "col", -1, panel.cols, panel.rows, DEFAULT_MODULE_REGISTRY)
+              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "col", -1, MAX_GRID_COLS, MAX_GRID_ROWS, DEFAULT_MODULE_REGISTRY)
               : null;
             const growWTarget = entry
-              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "col", 1, panel.cols, panel.rows, DEFAULT_MODULE_REGISTRY)
+              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "col", 1, MAX_GRID_COLS, MAX_GRID_ROWS, DEFAULT_MODULE_REGISTRY)
               : null;
             const shrinkHTarget = entry
-              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "row", -1, panel.cols, panel.rows, DEFAULT_MODULE_REGISTRY)
+              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "row", -1, MAX_GRID_COLS, MAX_GRID_ROWS, DEFAULT_MODULE_REGISTRY)
               : null;
             const growHTarget = entry
-              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "row", 1, panel.cols, panel.rows, DEFAULT_MODULE_REGISTRY)
+              ? stepModuleSpan(mod.id, mod.colSpan, mod.rowSpan, "row", 1, MAX_GRID_COLS, MAX_GRID_ROWS, DEFAULT_MODULE_REGISTRY)
               : null;
             const canShrinkW = Boolean(shrinkWTarget);
             const canGrowW = Boolean(growWTarget);
@@ -1974,7 +1997,15 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                         onClick={() => {
                           const res = removeModuleFromPanel(layoutsState, panel.id, modKey);
                           if (res.ok) {
-                            setLayouts(res.state);
+                            const compactedState: PanelLayoutsState = {
+                              ...res.state,
+                              panels: res.state.panels.map((p) =>
+                                p.id === panel.id
+                                  ? compactPanelTracks(p, { minCols: 2, minRows: 2 }).panel
+                                  : p
+                              ),
+                            };
+                            setLayouts(compactedState);
                             flashStatus(t("focusLayout.parkedToast"));
                           }
                         }}
@@ -1987,7 +2018,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                     </div>
                   );
                   return isNarrowCard ? (
-                    <div className="absolute inset-x-1 top-1 z-30 flex flex-col gap-0.5 rounded-xl border border-black/12 bg-white/94 px-1 py-0.5 shadow-sm backdrop-blur-sm dark:border-white/14 dark:bg-zinc-900/94">
+                    <div data-no-panel-swipe="true" className="absolute inset-x-1 top-1 z-30 flex flex-col gap-0.5 rounded-xl border border-black/12 bg-white/94 px-1 py-0.5 shadow-sm backdrop-blur-sm dark:border-white/14 dark:bg-zinc-900/94">
                       <div className="flex items-center justify-between gap-0.5">
                         <span aria-hidden="true" className="shrink-0 text-[9.5px] font-bold leading-none opacity-55">
                           ⋮⋮
@@ -1997,7 +2028,7 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
                       {sizeControls}
                     </div>
                   ) : (
-                    <div className="absolute inset-x-1 top-1 z-30 flex items-center justify-between gap-0.5 rounded-xl border border-black/12 bg-white/94 px-1 py-0.5 shadow-sm backdrop-blur-sm dark:border-white/14 dark:bg-zinc-900/94">
+                    <div data-no-panel-swipe="true" className="absolute inset-x-1 top-1 z-30 flex items-center justify-between gap-0.5 rounded-xl border border-black/12 bg-white/94 px-1 py-0.5 shadow-sm backdrop-blur-sm dark:border-white/14 dark:bg-zinc-900/94">
                       <span aria-hidden="true" className="shrink-0 text-[9.5px] font-bold leading-none opacity-55">
                         ⋮⋮
                       </span>

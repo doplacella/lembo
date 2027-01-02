@@ -1892,4 +1892,8 @@ export const EN_MESSAGES: Record<TranslationKey, string> = {
   "quickTogglesPopover.tileReadingMode": "Reading mode",
   "quickTogglesPopover.tileTheme": "Light/dark theme",
   "volumePopover.showSpectrum": "Spectrum equalizer (2×1)",
+  "modGrid.autoAdjustedToast": "Layout adjusted ({cols}×{rows})",
+  "modGrid.autoCompactedToast": "Panel compacted ({cols}×{rows})",
+  "modGrid.autoExpandedToast": "Grid expanded ({cols}×{rows})",
+  "modGrid.maxGridReached": "Maximum grid limit (12×4) reached",
 };

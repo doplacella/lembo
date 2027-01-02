@@ -514,6 +514,7 @@ export const ColorPickerPanel: React.FC<{
 
           <div
             ref={hueTrackRef}
+            data-no-panel-swipe="true"
             role="slider"
             tabIndex={0}
             aria-label={t("colorPicker.hueAria")}
@@ -688,6 +689,7 @@ export const ColorPickerPanel: React.FC<{
       {/* Mini-Studio: Campo 2D Saturazione / Luminosità (SV) */}
       <div
         ref={svFieldRef}
+        data-no-panel-swipe="true"
         role="slider"
         tabIndex={0}
         aria-label={t("colorPicker.svFieldAria")}
@@ -766,6 +768,7 @@ export const ColorPickerPanel: React.FC<{
       {/* Mini-Studio: Slider Tonalità (Hue) */}
       <div
         ref={hueTrackRef}
+        data-no-panel-swipe="true"
         role="slider"
         tabIndex={0}
         aria-label={t("colorPicker.hueAria")}

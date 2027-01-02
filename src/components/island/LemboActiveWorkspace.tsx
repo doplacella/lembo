@@ -609,6 +609,14 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const activeEarRRef = useRef<number>(EAR_RADIUS);
   const backdropDomRef = useRef<NotchBackdropDomHandle | null>(null);
   const expandedClipRef = useRef<HTMLDivElement>(null);
+  const panelSwipeCooldownRef = useRef<number>(0);
+  const panelWheelAccumRef = useRef<number>(0);
+  const panelWheelResetTimerRef = useRef<number | null>(null);
+  const panelNavEntriesRef = useRef<
+    ({ kind: "plugin"; id: PluginId } | { kind: "custom"; id: string })[]
+  >([]);
+  const activeNavKeyRef = useRef<string | null>(null);
+  const stepActivePanelRef = useRef<(delta: -1 | 1) => void>(() => {});
   const lastLiveGeomRef = useRef<NotchBackdropDomGeom | null>(null);
   const isAnimatingGeomRef = useRef<boolean>(false);
   const didHideBackdropForMotionRef = useRef<boolean>(false);
@@ -1596,6 +1604,186 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       setActiveCustomPanelId(targetPanelId);
     }
   };
+
+  panelNavEntriesRef.current = [
+    ...visibleEnabledPlugins.map((p) => ({ kind: "plugin" as const, id: p.id })),
+    ...customPanels.map((cp) => ({ kind: "custom" as const, id: cp.id })),
+  ];
+  activeNavKeyRef.current =
+    !activePlugin && activeCustomPanelId
+      ? `custom:${activeCustomPanelId}`
+      : activePlugin
+      ? `plugin:${activePlugin}`
+      : null;
+
+  stepActivePanelRef.current = (delta: -1 | 1) => {
+    if (focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) {
+      return;
+    }
+    const entries = panelNavEntriesRef.current;
+    const curKey = activeNavKeyRef.current;
+    if (!curKey || entries.length <= 1) return;
+    const now = Date.now();
+    if (now - panelSwipeCooldownRef.current < 280) return;
+
+    const curIdx = entries.findIndex((e) => `${e.kind}:${e.id}` === curKey);
+    if (curIdx === -1) return;
+    const nextIdx = Math.max(0, Math.min(entries.length - 1, curIdx + delta));
+    if (nextIdx === curIdx) return;
+
+    panelSwipeCooldownRef.current = now;
+    const target = entries[nextIdx];
+    clearCloseTimer();
+    clearLiveActivityTimer();
+    setLiveActivityPlugin(null);
+    setHoveredPlugin(null);
+    setOverflowOpen(false);
+    if (target.kind === "plugin") {
+      setActiveCustomPanelId(null);
+      setPinnedPlugin(target.id);
+    } else {
+      setPinnedPlugin(null);
+      setActiveCustomPanelId(target.id);
+    }
+    panelLayouts.playSnapTick();
+  };
+
+  useEffect(() => {
+    const el = expandedClipRef.current;
+    if (!el) return;
+
+    const isInteractiveSwipeBlocked = (target: EventTarget | null): boolean => {
+      if (!(target instanceof Element)) return false;
+      return Boolean(
+        target.closest(
+          "button, input, textarea, select, option, label, a, [role='slider'], [role='spinbutton'], [contenteditable='true'], [data-no-panel-swipe='true']"
+        )
+      );
+    };
+
+    const hasScrollableXAncestor = (target: EventTarget | null, dxHint: number): boolean => {
+      let node: HTMLElement | null = target instanceof HTMLElement ? target : null;
+      while (node && node !== el) {
+        if (node.scrollWidth > node.clientWidth + 2) {
+          const style = window.getComputedStyle(node);
+          if (style.overflowX === "auto" || style.overflowX === "scroll") {
+            if (dxHint === 0) return true;
+            if (dxHint > 0 && node.scrollLeft + node.clientWidth < node.scrollWidth - 2) {
+              return true;
+            }
+            if (dxHint < 0 && node.scrollLeft > 2) {
+              return true;
+            }
+          }
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
+
+    const handleNativeWheel = (e: WheelEvent) => {
+      if (focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) {
+        return;
+      }
+      if (!activeNavKeyRef.current || panelNavEntriesRef.current.length <= 1) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest(
+          "input, textarea, select, [role='slider'], [data-no-panel-swipe='true']"
+        )
+      ) {
+        return;
+      }
+
+      const horiz =
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 2
+          ? e.deltaX
+          : e.shiftKey && Math.abs(e.deltaY) >= 2 && e.deltaX === 0
+          ? e.deltaY
+          : 0;
+      if (horiz === 0) return;
+
+      const normDx =
+        e.deltaMode === 1 ? horiz * 33 : e.deltaMode === 2 ? horiz * 360 : horiz;
+      if (hasScrollableXAncestor(e.target, normDx)) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (panelWheelResetTimerRef.current !== null) {
+        window.clearTimeout(panelWheelResetTimerRef.current);
+      }
+      panelWheelResetTimerRef.current = window.setTimeout(() => {
+        panelWheelAccumRef.current = 0;
+        panelWheelResetTimerRef.current = null;
+      }, 180);
+
+      panelWheelAccumRef.current += normDx;
+      if (Math.abs(panelWheelAccumRef.current) >= 48) {
+        const dir: -1 | 1 = panelWheelAccumRef.current > 0 ? 1 : -1;
+        panelWheelAccumRef.current = 0;
+        stepActivePanelRef.current(dir);
+      }
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      if (focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) {
+        return;
+      }
+      if (!activeNavKeyRef.current || panelNavEntriesRef.current.length <= 1) return;
+      if (isInteractiveSwipeBlocked(e.target) || hasScrollableXAncestor(e.target, 0)) {
+        return;
+      }
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const pointerId = e.pointerId;
+      let triggered = false;
+
+      const detach = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        window.removeEventListener("blur", onUp);
+      };
+
+      const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId || triggered) return;
+        if (ev.buttons === 0) {
+          detach();
+          return;
+        }
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+          triggered = true;
+          detach();
+          // Drag verso sinistra (dx < 0) avanza al pannello successivo; verso destra torna indietro
+          stepActivePanelRef.current(dx < 0 ? 1 : -1);
+        } else if (Math.abs(dy) >= 40 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          detach();
+        }
+      };
+
+      const onUp = () => detach();
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      window.addEventListener("blur", onUp);
+    };
+
+    el.addEventListener("wheel", handleNativeWheel, { passive: false });
+    el.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      el.removeEventListener("wheel", handleNativeWheel);
+      el.removeEventListener("pointerdown", handlePointerDown);
+      if (panelWheelResetTimerRef.current !== null) {
+        window.clearTimeout(panelWheelResetTimerRef.current);
+        panelWheelResetTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const modularWidgetsBundle: ModularWidgetsBundle = {
     notes,
