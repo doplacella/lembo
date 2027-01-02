@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -125,11 +125,14 @@ import { useNews } from "../../hooks/useNews";
 import { useBarDragReorder } from "../../hooks/useBarDragReorder";
 import { usePanelLayoutState } from "../../hooks/usePanelLayoutState";
 import { useActiveModulesSync } from "../../hooks/useActiveModulesSync";
-import {
-  ModularPanelGrid,
-  ModularPanelIcon,
-  type ModularWidgetsBundle,
-} from "../plugins/modular/ModularPanelGrid";
+import { ModularPanelIcon } from "../plugins/modular/ModularPanelIcon";
+import type { ModularWidgetsBundle } from "../plugins/modular/ModularPanelGrid";
+
+const LazyModularPanelGrid = lazy(() =>
+  import("../plugins/modular/ModularPanelGrid").then((m) => ({
+    default: m.ModularPanelGrid,
+  }))
+);
 import { EtchedDivider } from "../ui/EtchedDivider";
 import {
   type PanelLayoutsState,
@@ -1301,11 +1304,6 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       setHoveredPlugin(null);
     },
   });
-
-  const scheduleCloseExpanded = () => {
-    // I pannelli aperti restano visibili finché l'utente non clicca su un altro punto del desktop
-    clearCloseTimer();
-  };
 
   const handleIconEnter = (id: PluginId) => {
     if (isCollapsingRef.current) return;
@@ -2562,7 +2560,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           }
           notchSpotlightRef.current?.setAttribute("opacity", "0");
           notchRimPathRef.current?.setAttribute("opacity", "0");
-          scheduleCloseExpanded();
+          clearCloseTimer();
         }}
         onWheel={(e) => {
           if (activePlugin === "volume" && volume) {
@@ -3236,35 +3234,47 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             >
               <div className={uniformHeightPx !== null ? "my-auto w-full shrink-0" : "w-full"}>
                 {!isDockDetached && <EtchedDivider className="mb-2" />}
-                <ModularPanelGrid
-                panelId={activeCustomPanelObj.id}
-                widgets={modularWidgetsBundle}
-                layoutsState={panelLayouts.layoutsState}
-                onChangeLayoutsState={handleUpdateLayoutsStateWithProfile}
-                onSwitchToPanel={handleSwitchModularPanel}
-                onDragHoverBarPanel={setDragHoverBarPanelId}
-                forceClosePopoverSeq={forceClosePopoverSeq}
-                onWidgetSettingsOpenChange={(open) => {
-                  setWidgetSettingsOpen(open);
-                  if (open) {
-                    setBarSettingsOpen(false);
-                    clearCloseTimer();
-                    setHoveredPlugin(null);
+                <Suspense
+                  fallback={
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="flex h-24 w-full items-center justify-center"
+                    >
+                      <span className="wdi-accent-spinner h-4 w-4 animate-spin rounded-full border-2 border-black/15 dark:border-white/20" />
+                    </div>
                   }
-                }}
-                editMode={focusEditMode}
-                onEditModeChange={(next) => {
-                  setFocusEditMode(next);
-                  if (next) {
-                    clearCloseTimer();
-                    setHoveredPlugin(null);
-                    setPinnedPlugin(null);
-                  }
-                }}
-                snapSoundEnabled={panelLayouts.snapSoundEnabled}
-                onToggleSnapSound={panelLayouts.toggleSnapSound}
-                onPlaySnapTick={panelLayouts.playSnapTick}
-              />
+                >
+                  <LazyModularPanelGrid
+                    panelId={activeCustomPanelObj.id}
+                    widgets={modularWidgetsBundle}
+                    layoutsState={panelLayouts.layoutsState}
+                    onChangeLayoutsState={handleUpdateLayoutsStateWithProfile}
+                    onSwitchToPanel={handleSwitchModularPanel}
+                    onDragHoverBarPanel={setDragHoverBarPanelId}
+                    forceClosePopoverSeq={forceClosePopoverSeq}
+                    onWidgetSettingsOpenChange={(open) => {
+                      setWidgetSettingsOpen(open);
+                      if (open) {
+                        setBarSettingsOpen(false);
+                        clearCloseTimer();
+                        setHoveredPlugin(null);
+                      }
+                    }}
+                    editMode={focusEditMode}
+                    onEditModeChange={(next) => {
+                      setFocusEditMode(next);
+                      if (next) {
+                        clearCloseTimer();
+                        setHoveredPlugin(null);
+                        setPinnedPlugin(null);
+                      }
+                    }}
+                    snapSoundEnabled={panelLayouts.snapSoundEnabled}
+                    onToggleSnapSound={panelLayouts.toggleSnapSound}
+                    onPlaySnapTick={panelLayouts.playSnapTick}
+                  />
+                </Suspense>
               </div>
             </motion.div>
           )}
