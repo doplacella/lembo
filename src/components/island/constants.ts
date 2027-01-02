@@ -22,7 +22,7 @@ export const ULTRA_EXIT_LEAD_MS = 140;
 export const ULTRA_PILL_GAP_PX = 6;
 export const ULTRA_EDGE_PAD_PX = 9; // + 3px di margine esterno della prima/ultima pillola = 12px visivi
 
-// Larghezza e altezza omogenee per i pannelli espansi (evita salti verticali allo scroll)
+// Larghezza base e altezza minima omogenea dei pannelli (si adattano al contenuto senza scrollbar)
 export const UNIFIED_PANEL_WIDTH = 620;
 export const FOCUS_PANEL_WIDTH = 680;
 export const SCREENSHOT_PANEL_WIDTH = 700;

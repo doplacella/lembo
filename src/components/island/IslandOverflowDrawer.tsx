@@ -26,7 +26,7 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
   iconData,
 }) => {
   const { t } = useI18n();
-  const hasUniformHeight = uniformHeightPx !== null && uniformHeightPx > 0;
+  const hasMinHeight = uniformHeightPx !== null && uniformHeightPx > 0;
   return (
     <motion.div
       key="wdi-overflow-drawer"
@@ -34,14 +34,14 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
       initial={contentMotion.initial}
       animate={contentMotion.animate}
       transition={contentMotion.transition}
-      style={hasUniformHeight ? { height: `${uniformHeightPx}px` } : undefined}
+      style={hasMinHeight ? { minHeight: `${uniformHeightPx}px` } : undefined}
       className={
-        hasUniformHeight
-          ? "flex w-full flex-col overflow-y-auto overflow-x-hidden px-3.5 pb-3 pt-1"
+        hasMinHeight
+          ? "flex w-full flex-col px-3.5 pb-3 pt-1"
           : "px-3.5 pb-3 pt-1"
       }
     >
-      <div className={hasUniformHeight ? "my-auto w-full shrink-0" : "w-full"}>
+      <div className={hasMinHeight ? "my-auto w-full shrink-0" : "w-full"}>
         {!hideTopDivider && <EtchedDivider className="mb-2" />}
         <div className="grid grid-cols-4 gap-1.5">
         {overflowBarPlugins.map((plugin) => (

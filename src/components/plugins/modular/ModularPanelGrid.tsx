@@ -1834,12 +1834,10 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
       <div
         className={`w-full ${
           activeGeometry.clampedToMax
-            ? "overflow-x-auto"
+            ? "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             : editMode && moveMenuKey
             ? "overflow-visible"
             : "overflow-hidden"
-        } ${
-          editMode && gridHeightPx > 404 ? "max-h-[404px] overflow-y-auto pr-0.5" : ""
         }`}
       >
         <div

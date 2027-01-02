@@ -175,7 +175,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
   telemetryProps,
   supportProps,
 }) => {
-  const hasUniformHeight = uniformHeightPx !== null && uniformHeightPx > 0;
+  const hasMinHeight = uniformHeightPx !== null && uniformHeightPx > 0;
   return (
     <motion.div
       key={activePlugin}
@@ -183,14 +183,14 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
       initial={contentMotion.initial}
       animate={contentMotion.animate}
       transition={contentMotion.transition}
-      style={hasUniformHeight ? { height: `${uniformHeightPx}px` } : undefined}
+      style={hasMinHeight ? { minHeight: `${uniformHeightPx}px` } : undefined}
       className={
-        hasUniformHeight
-          ? "flex w-full flex-col overflow-y-auto overflow-x-hidden px-3.5 pb-3.5 pt-0.5"
+        hasMinHeight
+          ? "flex w-full flex-col px-3.5 pb-3.5 pt-0.5"
           : "w-full px-3.5 pb-3.5 pt-0.5"
       }
     >
-      <div className={hasUniformHeight ? "my-auto w-full shrink-0" : "w-full"}>
+      <div className={hasMinHeight ? "my-auto w-full shrink-0" : "w-full"}>
         {!hideTopDivider && <EtchedDivider className="mb-2" />}
 
         <PanelErrorBoundary panelName={activePlugin} resetKey={activePlugin}>

@@ -257,6 +257,9 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     morphFromUltra ? morphFromUltra.width : 420
   );
   const [contentHeight, setContentHeight] = useState<number>(0);
+  const [contentMinWidth, setContentMinWidth] = useState<number>(0);
+  const baseTargetWidthRef = useRef<number>(420);
+  const maxInnerWRef = useRef<number>(900);
   const [liveHeight, setLiveHeight] = useState<number>(
     morphFromUltra ? morphFromUltra.height : COLLAPSED_HEIGHT
   );
@@ -1458,7 +1461,20 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     return () => ro.disconnect();
   }, [primaryBarPlugins.length, hasOverflowIcons, plugins, customPanels.length]);
 
-  // Misura altezza del solo pannello espanso attivo
+  // Azzera l'allargamento dinamico quando cambia pannello o configurazione
+  useEffect(() => {
+    setContentMinWidth((prev) => (prev === 0 ? prev : 0));
+  }, [
+    activePlugin,
+    activeCustomPanelId,
+    isOverflowDrawerVisible,
+    focusEditMode,
+    calendarExpandedView,
+    panelLayouts.layoutsState.gapPx,
+    panelLayouts.layoutsState.panels,
+  ]);
+
+  // Misura altezza e larghezza naturale del pannello espanso attivo (zero scrollbar)
   useEffect(() => {
     const hasExpandedPanel = Boolean(activePlugin || activeCustomPanelId || isOverflowDrawerVisible);
     const measureExpanded = () => {
@@ -1468,8 +1484,15 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         if (h > 0) {
           setContentHeight((prev) => (prev !== h ? h : prev));
         }
+        const sw = Math.ceil(expandedInnerEl.scrollWidth);
+        const floorW = baseTargetWidthRef.current;
+        if (floorW > 0 && sw > floorW + 1) {
+          const desiredW = Math.min(maxInnerWRef.current, sw);
+          setContentMinWidth((prev) => (desiredW > prev ? desiredW : prev));
+        }
       } else if (!hasExpandedPanel) {
         setContentHeight((prev) => (prev === 0 ? prev : 0));
+        setContentMinWidth((prev) => (prev === 0 ? prev : 0));
       }
     };
 
@@ -1577,8 +1600,8 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     [panelLayouts.layoutsState.panels]
   );
 
+  const maxInnerW = Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8);
   const getTabWidth = (pluginId: PluginId): number => {
-    const maxInnerW = Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8);
     if (pluginId === "calendar" && calendarExpandedView) {
       return Math.min(820, maxInnerW);
     }
@@ -1622,7 +1645,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         widthMode: panelLayouts.layoutsState.widthMode,
         emptyPolicy: panelLayouts.layoutsState.emptyPolicy,
         editMode: focusEditMode,
-        maxInnerWidth: Math.max(260, viewportWidth - EAR_RADIUS * 2 - 8),
+        maxInnerWidth: maxInnerW,
       }).widthPx
     : collapsedWidth;
   const hasExpandedPanelNow = Boolean(
@@ -1641,7 +1664,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     ? `calc(100% + ${DETACHED_DOCK_GAP_PX + DETACHED_DOCK_HEIGHT_PX + 8}px)`
     : "calc(100% + 8px)";
 
-  const targetWidth = isCollapsingToUltra
+  const baseTargetWidth = isCollapsingToUltra
     ? safeCollapseW
     : activePlugin
     ? isDockDetached
@@ -1656,6 +1679,12 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       ? 300
       : Math.max(collapsedWidth, 300)
     : collapsedWidth;
+  baseTargetWidthRef.current = baseTargetWidth;
+  maxInnerWRef.current = maxInnerW;
+  const targetWidth =
+    !isCollapsingToUltra && hasExpandedPanelNow && contentMinWidth > 0
+      ? Math.min(maxInnerW, Math.max(baseTargetWidth, contentMinWidth))
+      : baseTargetWidth;
   const isCollapsedEmptyCustomPanel = Boolean(
     !activePlugin &&
       activeCustomPanelObj &&
@@ -1669,8 +1698,9 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     !(activePlugin === "calendar" && calendarExpandedView) &&
     !isCollapsedEmptyCustomPanel;
   const uniformHeightPx = isUniformHeightActive ? UNIFIED_PANEL_HEIGHT_PX : null;
+  const minPanelHeightPx = uniformHeightPx ?? 0;
   const effectiveContentHeight =
-    uniformHeightPx !== null ? uniformHeightPx : contentHeight;
+    contentHeight > 0 ? Math.max(minPanelHeightPx, contentHeight) : minPanelHeightPx;
   const targetHeight = isCollapsingToUltra
     ? ULTRA_COMPACT_HEIGHT
     : hasExpandedPanelNow && effectiveContentHeight > 0
@@ -2481,7 +2511,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
             isDockDetached
               ? `absolute left-1/2 z-40 flex w-max -translate-x-1/2 items-center justify-center rounded-full border backdrop-blur-xl transition-shadow duration-200 ${
                   iconsRowWidth > Math.max(200, viewportWidth - 24)
-                    ? "overflow-x-auto overflow-y-hidden"
+                    ? "overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     : "overflow-visible"
                 } ${isDragOverBar ? "ring-2 ring-[var(--wdi-accent)]" : ""}`
               : `relative flex w-full shrink-0 items-center justify-center ${
@@ -3086,10 +3116,10 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               initial={panelSwitchMotion.initial}
               animate={panelSwitchMotion.animate}
               transition={panelSwitchMotion.transition}
-              style={uniformHeightPx !== null ? { height: `${uniformHeightPx}px` } : undefined}
+              style={uniformHeightPx !== null ? { minHeight: `${uniformHeightPx}px` } : undefined}
               className={`w-full px-3.5 pt-0.5 ${
                 uniformHeightPx !== null
-                  ? "flex flex-col overflow-y-auto overflow-x-hidden pb-3.5"
+                  ? "flex flex-col pb-3.5"
                   : !focusEditMode &&
                     activeCustomPanelObj.items.length === 0 &&
                     panelLayouts.layoutsState.emptyPolicy === "collapse"
