@@ -129,6 +129,7 @@ export interface IslandExpandedPanelProps {
   contentMotion: ReturnType<typeof getContentMotionProps>;
   setExpandedInnerEl: (el: HTMLDivElement | null) => void;
   hideTopDivider?: boolean;
+  uniformHeightPx?: number | null;
   dashboardProps: React.ComponentProps<typeof DashboardExpandedCard>;
   mediaProps: React.ComponentProps<typeof MediaExpandedCard>;
   spotlightProps: React.ComponentProps<typeof SpotlightExpandedCard>;
@@ -154,6 +155,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
   contentMotion,
   setExpandedInnerEl,
   hideTopDivider = false,
+  uniformHeightPx = null,
   dashboardProps,
   mediaProps,
   spotlightProps,
@@ -173,6 +175,7 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
   telemetryProps,
   supportProps,
 }) => {
+  const hasUniformHeight = uniformHeightPx !== null && uniformHeightPx > 0;
   return (
     <motion.div
       key={activePlugin}
@@ -180,12 +183,18 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
       initial={contentMotion.initial}
       animate={contentMotion.animate}
       transition={contentMotion.transition}
-      className="w-full px-3.5 pb-3.5 pt-0.5"
+      style={hasUniformHeight ? { height: `${uniformHeightPx}px` } : undefined}
+      className={
+        hasUniformHeight
+          ? "flex w-full flex-col overflow-y-auto overflow-x-hidden px-3.5 pb-3.5 pt-0.5"
+          : "w-full px-3.5 pb-3.5 pt-0.5"
+      }
     >
-      {!hideTopDivider && <EtchedDivider className="mb-2" />}
+      <div className={hasUniformHeight ? "my-auto w-full shrink-0" : "w-full"}>
+        {!hideTopDivider && <EtchedDivider className="mb-2" />}
 
-      <PanelErrorBoundary panelName={activePlugin} resetKey={activePlugin}>
-        <Suspense fallback={<PanelLoadingFallback />}>
+        <PanelErrorBoundary panelName={activePlugin} resetKey={activePlugin}>
+          <Suspense fallback={<PanelLoadingFallback />}>
           {activePlugin === "dashboard" && <DashboardExpandedCard {...dashboardProps} />}
           {activePlugin === "media" && <LazyMediaExpandedCard {...mediaProps} />}
           {activePlugin === "spotlight" && <LazySpotlightExpandedCard {...spotlightProps} />}
@@ -204,8 +213,9 @@ export const IslandExpandedPanel: React.FC<IslandExpandedPanelProps> = ({
           {activePlugin === "quickactions" && <LazyQuickActionsExpandedCard {...quickActionsProps} />}
           {activePlugin === "sysmon" && <LazySystemTelemetryExpandedCard {...telemetryProps} />}
           {activePlugin === "support" && <LazyFeedbackSupportExpandedCard {...supportProps} />}
-        </Suspense>
-      </PanelErrorBoundary>
+          </Suspense>
+        </PanelErrorBoundary>
+      </div>
     </motion.div>
   );
 };

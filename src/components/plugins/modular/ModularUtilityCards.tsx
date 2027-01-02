@@ -789,6 +789,7 @@ export const VolumeModuleCard: React.FC<{
     return (
       <div
         ref={rootRef}
+        data-no-panel-swipe-y="true"
         onWheel={handleWheel}
         className={`group/volume relative flex h-full min-h-0 w-full flex-col items-center justify-between gap-2 ${padCls}`}
       >
@@ -830,6 +831,7 @@ export const VolumeModuleCard: React.FC<{
   return (
     <div
       ref={rootRef}
+      data-no-panel-swipe-y="true"
       onWheel={handleWheel}
       className={`group/volume relative flex h-full min-h-0 w-full flex-col justify-between ${wantSpectrum ? "gap-1" : "gap-1.5"} ${padCls}`}
     >

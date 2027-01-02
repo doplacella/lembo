@@ -162,6 +162,7 @@ import {
   ULTRA_COLLAPSE_COMMIT_MS,
   ULTRA_COMPACT_HEIGHT,
   ULTRA_WHEEL_THRESHOLD,
+  UNIFIED_PANEL_HEIGHT_PX,
   getPluginTabWidth,
   normalizeWheelDeltaY,
 } from "./constants";
@@ -186,6 +187,15 @@ import { useIslandBottomProgress } from "./hooks/useIslandBottomProgress";
 const DETACHED_PANEL_TOP_PAD_PX = 8;
 const DETACHED_DOCK_GAP_PX = 12;
 const DETACHED_DOCK_HEIGHT_PX = 40;
+
+function resolveWakePlugin(
+  requested: PluginId,
+  available: readonly PluginConfig[]
+): PluginId | null {
+  if (available.some((p) => p.id === requested && p.enabled)) return requested;
+  if (available.some((p) => p.id === "notes" && p.enabled)) return "notes";
+  return available.find((p) => p.enabled)?.id ?? null;
+}
 
 export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   effectiveTheme,
@@ -232,10 +242,10 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const { t } = useI18n();
   const [plugins, setPlugins] = useState<PluginConfig[]>(loadSavedPlugins);
   const [hoveredPlugin, setHoveredPlugin] = useState<PluginId | null>(null);
-  const [pinnedPlugin, setPinnedPlugin] = useState<PluginId | null>(
-    initialOpenPlugin
+  const [pinnedPlugin, setPinnedPlugin] = useState<PluginId | null>(() =>
+    initialOpenPlugin ? resolveWakePlugin(initialOpenPlugin, plugins) : null
   );
-  const pinnedPluginRef = useRef<PluginId | null>(initialOpenPlugin);
+  const pinnedPluginRef = useRef<PluginId | null>(pinnedPlugin);
   pinnedPluginRef.current = pinnedPlugin;
   const [liveActivityPlugin, setLiveActivityPlugin] = useState<PluginId | null>(
     null
@@ -895,7 +905,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       if (initialTelemetryTab) {
         setTelemetryTab(initialTelemetryTab);
       }
-      setPinnedPlugin(initialOpenPlugin);
+      setPinnedPlugin(resolveWakePlugin(initialOpenPlugin, pluginsRef.current));
       // Evita che l'hover immediato sulla nuova riga icone sovrascriva il pannello della pillola selezionata
       suppressHoverUntilRef.current = Date.now() + 750;
       onConsumedInitialPlugin();
@@ -1646,10 +1656,25 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       ? 300
       : Math.max(collapsedWidth, 300)
     : collapsedWidth;
+  const isCollapsedEmptyCustomPanel = Boolean(
+    !activePlugin &&
+      activeCustomPanelObj &&
+      !focusEditMode &&
+      activeCustomPanelObj.items.length === 0 &&
+      panelLayouts.layoutsState.emptyPolicy === "collapse"
+  );
+  const isUniformHeightActive =
+    hasExpandedPanelNow &&
+    !focusEditMode &&
+    !(activePlugin === "calendar" && calendarExpandedView) &&
+    !isCollapsedEmptyCustomPanel;
+  const uniformHeightPx = isUniformHeightActive ? UNIFIED_PANEL_HEIGHT_PX : null;
+  const effectiveContentHeight =
+    uniformHeightPx !== null ? uniformHeightPx : contentHeight;
   const targetHeight = isCollapsingToUltra
     ? ULTRA_COMPACT_HEIGHT
-    : hasExpandedPanelNow && contentHeight > 0
-    ? Math.max(COLLAPSED_HEIGHT, expandedTopOffsetPx + contentHeight)
+    : hasExpandedPanelNow && effectiveContentHeight > 0
+    ? Math.max(COLLAPSED_HEIGHT, expandedTopOffsetPx + effectiveContentHeight)
     : COLLAPSED_HEIGHT;
 
   reportDetachedDockBoundsRef.current = () => {
@@ -2016,11 +2041,35 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       return false;
     };
 
+    const hasScrollableYAncestor = (target: EventTarget | null, dyHint: number): boolean => {
+      let node: HTMLElement | null = target instanceof HTMLElement ? target : null;
+      while (node && node !== el) {
+        if (node.scrollHeight > node.clientHeight + 2) {
+          const style = window.getComputedStyle(node);
+          if (style.overflowY === "auto" || style.overflowY === "scroll") {
+            if (dyHint === 0) return true;
+            if (dyHint > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 2) {
+              return true;
+            }
+            if (dyHint < 0 && node.scrollTop > 2) {
+              return true;
+            }
+          }
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
+
+    const normalizeWheelVal = (delta: number, deltaMode: number): number =>
+      deltaMode === 1 ? delta * 33 : deltaMode === 2 ? delta * 360 : delta;
+
     const handleNativeWheel = (e: WheelEvent) => {
       if (focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) {
         return;
       }
-      if (!activeNavKeyRef.current || panelNavEntriesRef.current.length <= 1) return;
+      const curNavKey = activeNavKeyRef.current;
+      if (!curNavKey || panelNavEntriesRef.current.length <= 1) return;
       if (
         e.target instanceof Element &&
         e.target.closest(
@@ -2030,18 +2079,33 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         return;
       }
 
-      const horiz =
-        Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 2
-          ? e.deltaX
-          : e.shiftKey && Math.abs(e.deltaY) >= 2 && e.deltaX === 0
-          ? e.deltaY
-          : 0;
-      if (horiz === 0) return;
+      const hasHoriz = Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 2;
+      const hasShiftVert = e.shiftKey && Math.abs(e.deltaY) >= 2 && e.deltaX === 0;
+      const hasVert = !hasHoriz && !hasShiftVert && Math.abs(e.deltaY) >= 2;
 
-      const normDx =
-        e.deltaMode === 1 ? horiz * 33 : e.deltaMode === 2 ? horiz * 360 : horiz;
-      if (hasScrollableXAncestor(e.target, normDx)) return;
+      let normDelta = 0;
+      if (hasHoriz) {
+        normDelta = normalizeWheelVal(e.deltaX, e.deltaMode);
+        if (hasScrollableXAncestor(e.target, normDelta)) return;
+      } else if (hasShiftVert) {
+        normDelta = normalizeWheelVal(e.deltaY, e.deltaMode);
+        if (hasScrollableXAncestor(e.target, normDelta)) return;
+      } else if (hasVert) {
+        // Lascia la rotella verticale a Volume (step audio) e Calendario (cambio mese/settimana)
+        if (curNavKey === "plugin:volume" || curNavKey === "plugin:calendar") return;
+        if (
+          e.target instanceof Element &&
+          e.target.closest("[data-no-panel-swipe-y='true']")
+        ) {
+          return;
+        }
+        normDelta = normalizeWheelVal(e.deltaY, e.deltaMode);
+        if (hasScrollableYAncestor(e.target, normDelta)) return;
+      } else {
+        return;
+      }
 
+      if (normDelta === 0) return;
       e.preventDefault();
       e.stopPropagation();
 
@@ -2053,7 +2117,13 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
         panelWheelResetTimerRef.current = null;
       }, 180);
 
-      panelWheelAccumRef.current += normDx;
+      if (
+        (panelWheelAccumRef.current > 0 && normDelta < 0) ||
+        (panelWheelAccumRef.current < 0 && normDelta > 0)
+      ) {
+        panelWheelAccumRef.current = 0;
+      }
+      panelWheelAccumRef.current += normDelta;
       if (Math.abs(panelWheelAccumRef.current) >= 48) {
         const dir: -1 | 1 = panelWheelAccumRef.current > 0 ? 1 : -1;
         panelWheelAccumRef.current = 0;
@@ -2977,6 +3047,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               contentMotion={contentMotion}
               setExpandedInnerEl={setExpandedInnerEl}
               hideTopDivider={isDockDetached}
+              uniformHeightPx={uniformHeightPx}
               onSelectPlugin={(pluginId) => {
                 setOverflowOpen(false);
                 clearLiveActivityTimer();
@@ -3015,16 +3086,20 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               initial={panelSwitchMotion.initial}
               animate={panelSwitchMotion.animate}
               transition={panelSwitchMotion.transition}
+              style={uniformHeightPx !== null ? { height: `${uniformHeightPx}px` } : undefined}
               className={`w-full px-3.5 pt-0.5 ${
-                !focusEditMode &&
-                activeCustomPanelObj.items.length === 0 &&
-                panelLayouts.layoutsState.emptyPolicy === "collapse"
+                uniformHeightPx !== null
+                  ? "flex flex-col overflow-y-auto overflow-x-hidden pb-3.5"
+                  : !focusEditMode &&
+                    activeCustomPanelObj.items.length === 0 &&
+                    panelLayouts.layoutsState.emptyPolicy === "collapse"
                   ? "pb-1.5"
                   : "pb-3.5"
               }`}
             >
-              {!isDockDetached && <EtchedDivider className="mb-2" />}
-              <ModularPanelGrid
+              <div className={uniformHeightPx !== null ? "my-auto w-full shrink-0" : "w-full"}>
+                {!isDockDetached && <EtchedDivider className="mb-2" />}
+                <ModularPanelGrid
                 panelId={activeCustomPanelObj.id}
                 widgets={modularWidgetsBundle}
                 layoutsState={panelLayouts.layoutsState}
@@ -3053,6 +3128,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onToggleSnapSound={panelLayouts.toggleSnapSound}
                 onPlaySnapTick={panelLayouts.playSnapTick}
               />
+              </div>
             </motion.div>
           )}
           {activePlugin && (
@@ -3061,6 +3137,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               contentMotion={panelSwitchMotion}
               setExpandedInnerEl={setExpandedInnerEl}
               hideTopDivider={isDockDetached}
+              uniformHeightPx={uniformHeightPx}
               dashboardProps={{
                 prefs: dashboardPrefs,
                 onUpdatePrefs: (patch) => {

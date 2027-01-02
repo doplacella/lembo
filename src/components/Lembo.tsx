@@ -39,6 +39,7 @@ import { useDownloads } from "../hooks/useDownloads";
 import { SystemSettingsPayload } from "../hooks/useSystemSettings";
 import type { TelemetryTab } from "./plugins/SystemTelemetryWidget";
 import {
+  DEFAULT_WAKE_PLUGIN_ID,
   ULTRA_COMPACT_HEIGHT,
   ULTRA_WHEEL_COOLDOWN_MS,
   UltraMorphGeometry,
@@ -595,6 +596,9 @@ export const Lembo: React.FC<{
       if (pluginId) {
         setPendingTelemetryTabAfterWake(tab ?? null);
         setPendingPluginAfterWake(pluginId);
+      } else {
+        setPendingTelemetryTabAfterWake(null);
+        setPendingPluginAfterWake(DEFAULT_WAKE_PLUGIN_ID);
       }
       expectedUltraRef.current = false;
       latestBackendUltraRef.current = false;

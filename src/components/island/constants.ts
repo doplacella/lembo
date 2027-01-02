@@ -22,11 +22,16 @@ export const ULTRA_EXIT_LEAD_MS = 140;
 export const ULTRA_PILL_GAP_PX = 6;
 export const ULTRA_EDGE_PAD_PX = 9; // + 3px di margine esterno della prima/ultima pillola = 12px visivi
 
-// Larghezza omogenea per tutti i pannelli (incluso Media con viste Player | Radio)
+// Larghezza e altezza omogenee per i pannelli espansi (evita salti verticali allo scroll)
 export const UNIFIED_PANEL_WIDTH = 620;
 export const FOCUS_PANEL_WIDTH = 680;
 export const SCREENSHOT_PANEL_WIDTH = 700;
 export const DRIVE_PANEL_WIDTH = 820;
+export const UNIFIED_PANEL_HEIGHT_PX = 268;
+
+// Pannello aperto al risveglio generico dalla modalità Ultra-compatta
+// (in Patch 1.24, dopo il restyling di Dashboard, impostare "dashboard")
+export const DEFAULT_WAKE_PLUGIN_ID: PluginId = "notes";
 
 export type UltraSlotRefFn = (el: HTMLElement | null) => void;
 

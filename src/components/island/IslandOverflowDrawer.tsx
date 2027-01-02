@@ -11,6 +11,7 @@ interface IslandOverflowDrawerProps {
   contentMotion: ReturnType<typeof getContentMotionProps>;
   setExpandedInnerEl: (el: HTMLDivElement | null) => void;
   hideTopDivider?: boolean;
+  uniformHeightPx?: number | null;
   onSelectPlugin: (pluginId: PluginId) => void;
   iconData: Omit<React.ComponentProps<typeof PluginIcon>, "id" | "isHighlighted">;
 }
@@ -20,10 +21,12 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
   contentMotion,
   setExpandedInnerEl,
   hideTopDivider = false,
+  uniformHeightPx = null,
   onSelectPlugin,
   iconData,
 }) => {
   const { t } = useI18n();
+  const hasUniformHeight = uniformHeightPx !== null && uniformHeightPx > 0;
   return (
     <motion.div
       key="wdi-overflow-drawer"
@@ -31,10 +34,16 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
       initial={contentMotion.initial}
       animate={contentMotion.animate}
       transition={contentMotion.transition}
-      className="px-3.5 pb-3 pt-1"
+      style={hasUniformHeight ? { height: `${uniformHeightPx}px` } : undefined}
+      className={
+        hasUniformHeight
+          ? "flex w-full flex-col overflow-y-auto overflow-x-hidden px-3.5 pb-3 pt-1"
+          : "px-3.5 pb-3 pt-1"
+      }
     >
-      {!hideTopDivider && <EtchedDivider className="mb-2" />}
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className={hasUniformHeight ? "my-auto w-full shrink-0" : "w-full"}>
+        {!hideTopDivider && <EtchedDivider className="mb-2" />}
+        <div className="grid grid-cols-4 gap-1.5">
         {overflowBarPlugins.map((plugin) => (
           <button
             key={plugin.id}
@@ -51,6 +60,7 @@ export const IslandOverflowDrawer: React.FC<IslandOverflowDrawerProps> = ({
             </span>
           </button>
         ))}
+        </div>
       </div>
     </motion.div>
   );
