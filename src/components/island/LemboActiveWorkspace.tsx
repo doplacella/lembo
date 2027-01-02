@@ -660,13 +660,16 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
   const activeEarRRef = useRef<number>(EAR_RADIUS);
   const backdropDomRef = useRef<NotchBackdropDomHandle | null>(null);
   const expandedClipRef = useRef<HTMLDivElement>(null);
+  const panelDragTrackRef = useRef<HTMLDivElement>(null);
   const detachedDockWrapperRef = useRef<HTMLDivElement>(null);
   const isDockDetachedRef = useRef<boolean>(false);
   const lastSentDockBoundsRef = useRef<string>("");
   const reportDetachedDockBoundsRef = useRef<() => void>(() => {});
   const panelSwipeCooldownRef = useRef<number>(0);
-  const panelWheelAccumRef = useRef<number>(0);
-  const panelWheelResetTimerRef = useRef<number | null>(null);
+  const panelDragSnapTimerRef = useRef<number | null>(null);
+  const suppressSwipeClickRef = useRef<boolean>(false);
+  const suppressSwipeClickTimerRef = useRef<number | null>(null);
+  const activePanelDragCleanupRef = useRef<(() => void) | null>(null);
   const panelNavEntriesRef = useRef<
     ({ kind: "plugin"; id: PluginId } | { kind: "custom"; id: string })[]
   >([]);
@@ -767,6 +770,20 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     if (notchSpotlightRafRef.current !== null) {
       window.cancelAnimationFrame(notchSpotlightRafRef.current);
       notchSpotlightRafRef.current = null;
+    }
+    activePanelDragCleanupRef.current?.();
+    if (panelDragSnapTimerRef.current !== null) {
+      window.clearTimeout(panelDragSnapTimerRef.current);
+      panelDragSnapTimerRef.current = null;
+    }
+    if (panelDragTrackRef.current) {
+      panelDragTrackRef.current.style.transition = "";
+      panelDragTrackRef.current.style.transform = "";
+      panelDragTrackRef.current.style.opacity = "";
+      panelDragTrackRef.current.style.willChange = "";
+    }
+    if (expandedClipRef.current) {
+      expandedClipRef.current.style.cursor = "";
     }
     notchSpotlightRef.current?.setAttribute("opacity", "0");
     notchRimPathRef.current?.setAttribute("opacity", "0");
@@ -2071,154 +2088,243 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
       return false;
     };
 
-    const hasScrollableYAncestor = (target: EventTarget | null, dyHint: number): boolean => {
-      let node: HTMLElement | null = target instanceof HTMLElement ? target : null;
-      while (node && node !== el) {
-        if (node.scrollHeight > node.clientHeight + 2) {
-          const style = window.getComputedStyle(node);
-          if (style.overflowY === "auto" || style.overflowY === "scroll") {
-            if (dyHint === 0) return true;
-            if (dyHint > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 2) {
-              return true;
-            }
-            if (dyHint < 0 && node.scrollTop > 2) {
-              return true;
-            }
-          }
-        }
-        node = node.parentElement;
+    const canGrabPanel = (target: EventTarget | null): boolean => {
+      if (focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) {
+        return false;
       }
-      return false;
+      if (!activeNavKeyRef.current || panelNavEntriesRef.current.length <= 1) {
+        return false;
+      }
+      if (isInteractiveSwipeBlocked(target) || hasScrollableXAncestor(target, 0)) {
+        return false;
+      }
+      return true;
     };
 
-    const normalizeWheelVal = (delta: number, deltaMode: number): number =>
-      deltaMode === 1 ? delta * 33 : deltaMode === 2 ? delta * 360 : delta;
+    const getNavNeighborFlags = (): { hasPrev: boolean; hasNext: boolean } => {
+      const entries = panelNavEntriesRef.current;
+      const curKey = activeNavKeyRef.current;
+      if (!curKey || entries.length <= 1) {
+        return { hasPrev: false, hasNext: false };
+      }
+      const curIdx = entries.findIndex((entry) => `${entry.kind}:${entry.id}` === curKey);
+      if (curIdx === -1) {
+        return { hasPrev: false, hasNext: false };
+      }
+      return { hasPrev: curIdx > 0, hasNext: curIdx < entries.length - 1 };
+    };
 
-    const handleNativeWheel = (e: WheelEvent) => {
-      if (focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) {
+    const clearSnapTimer = () => {
+      if (panelDragSnapTimerRef.current !== null) {
+        window.clearTimeout(panelDragSnapTimerRef.current);
+        panelDragSnapTimerRef.current = null;
+      }
+    };
+
+    const resetDragTrackVisual = (animated: boolean) => {
+      const track = panelDragTrackRef.current;
+      if (!track) return;
+      clearSnapTimer();
+      if (!animated || !animationsEnabledRef.current) {
+        track.style.transition = "";
+        track.style.transform = "";
+        track.style.opacity = "";
+        track.style.willChange = "";
         return;
       }
-      const curNavKey = activeNavKeyRef.current;
-      if (!curNavKey || panelNavEntriesRef.current.length <= 1) return;
-      if (
-        e.target instanceof Element &&
-        e.target.closest(
-          "input, textarea, select, [role='slider'], [data-no-panel-swipe='true']"
-        )
-      ) {
-        return;
-      }
-
-      const hasHoriz = Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 && Math.abs(e.deltaX) >= 2;
-      const hasShiftVert = e.shiftKey && Math.abs(e.deltaY) >= 2 && e.deltaX === 0;
-      const hasVert = !hasHoriz && !hasShiftVert && Math.abs(e.deltaY) >= 2;
-
-      let normDelta = 0;
-      if (hasHoriz) {
-        normDelta = normalizeWheelVal(e.deltaX, e.deltaMode);
-        if (hasScrollableXAncestor(e.target, normDelta)) return;
-      } else if (hasShiftVert) {
-        normDelta = normalizeWheelVal(e.deltaY, e.deltaMode);
-        if (hasScrollableXAncestor(e.target, normDelta)) return;
-      } else if (hasVert) {
-        // Lascia la rotella verticale a Volume (step audio) e Calendario (cambio mese/settimana)
-        if (curNavKey === "plugin:volume" || curNavKey === "plugin:calendar") return;
-        if (
-          e.target instanceof Element &&
-          e.target.closest("[data-no-panel-swipe-y='true']")
-        ) {
-          return;
+      track.style.transition =
+        "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease";
+      track.style.transform = "";
+      track.style.opacity = "";
+      panelDragSnapTimerRef.current = window.setTimeout(() => {
+        panelDragSnapTimerRef.current = null;
+        if (panelDragTrackRef.current) {
+          panelDragTrackRef.current.style.transition = "";
+          panelDragTrackRef.current.style.willChange = "";
         }
-        normDelta = normalizeWheelVal(e.deltaY, e.deltaMode);
-        if (hasScrollableYAncestor(e.target, normDelta)) return;
-      } else {
-        return;
-      }
+      }, 190);
+    };
 
-      if (normDelta === 0) return;
-      e.preventDefault();
-      e.stopPropagation();
-
-      if (panelWheelResetTimerRef.current !== null) {
-        window.clearTimeout(panelWheelResetTimerRef.current);
+    const armSuppressClick = () => {
+      suppressSwipeClickRef.current = true;
+      if (suppressSwipeClickTimerRef.current !== null) {
+        window.clearTimeout(suppressSwipeClickTimerRef.current);
       }
-      panelWheelResetTimerRef.current = window.setTimeout(() => {
-        panelWheelAccumRef.current = 0;
-        panelWheelResetTimerRef.current = null;
-      }, 180);
+      suppressSwipeClickTimerRef.current = window.setTimeout(() => {
+        suppressSwipeClickRef.current = false;
+        suppressSwipeClickTimerRef.current = null;
+      }, 90);
+    };
 
-      if (
-        (panelWheelAccumRef.current > 0 && normDelta < 0) ||
-        (panelWheelAccumRef.current < 0 && normDelta > 0)
-      ) {
-        panelWheelAccumRef.current = 0;
+    let isPointerDragging = false;
+
+    const handleHoverPointerMove = (e: PointerEvent) => {
+      if (isPointerDragging || e.pointerType === "touch") return;
+      el.style.cursor = canGrabPanel(e.target) ? "grab" : "";
+    };
+
+    const handleHoverPointerLeave = () => {
+      if (!isPointerDragging) {
+        el.style.cursor = "";
       }
-      panelWheelAccumRef.current += normDelta;
-      if (Math.abs(panelWheelAccumRef.current) >= 48) {
-        const dir: -1 | 1 = panelWheelAccumRef.current > 0 ? 1 : -1;
-        panelWheelAccumRef.current = 0;
-        stepActivePanelRef.current(dir);
+    };
+
+    const handleClickCapture = (e: MouseEvent) => {
+      if (suppressSwipeClickRef.current) {
+        suppressSwipeClickRef.current = false;
+        e.preventDefault();
+        e.stopPropagation();
       }
     };
 
     const handlePointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      if (focusEditModeRef.current || widgetSettingsOpenRef.current || barSettingsOpenRef.current) {
-        return;
-      }
-      if (!activeNavKeyRef.current || panelNavEntriesRef.current.length <= 1) return;
-      if (isInteractiveSwipeBlocked(e.target) || hasScrollableXAncestor(e.target, 0)) {
-        return;
-      }
+      if (e.button !== 0 || !canGrabPanel(e.target)) return;
+      activePanelDragCleanupRef.current?.();
+      clearSnapTimer();
+
       const startX = e.clientX;
       const startY = e.clientY;
       const pointerId = e.pointerId;
-      let triggered = false;
+      const pressedOverPointer =
+        e.target instanceof Element &&
+        window.getComputedStyle(e.target).cursor === "pointer";
+      const prevBodyCursor = document.body.style.cursor;
+      const prevBodyUserSelect = document.body.style.userSelect;
+      let dragActivated = false;
+      let lastDx = 0;
 
-      const detach = () => {
+      if (!pressedOverPointer) {
+        el.style.cursor = "grabbing";
+      }
+
+      const restoreEnvironment = () => {
+        isPointerDragging = false;
+        activePanelDragCleanupRef.current = null;
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-        window.removeEventListener("blur", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        window.removeEventListener("blur", onCancel);
+        document.body.style.cursor = prevBodyCursor;
+        document.body.style.userSelect = prevBodyUserSelect;
+        el.style.userSelect = "";
+        el.style.cursor = canGrabPanel(e.target) ? "grab" : "";
       };
 
       const onMove = (ev: PointerEvent) => {
-        if (ev.pointerId !== pointerId || triggered) return;
+        if (ev.pointerId !== pointerId) return;
         if (ev.buttons === 0) {
-          detach();
+          onCancel();
           return;
         }
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
-        if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.45) {
-          triggered = true;
-          detach();
-          // Drag verso sinistra (dx < 0) avanza al pannello successivo; verso destra torna indietro
-          stepActivePanelRef.current(dx < 0 ? 1 : -1);
-        } else if (Math.abs(dy) >= 40 && Math.abs(dy) > Math.abs(dx) * 1.2) {
-          detach();
+        lastDx = dx;
+
+        if (!dragActivated) {
+          if (Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+            restoreEnvironment();
+            return;
+          }
+          if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy) * 1.15) {
+            return;
+          }
+          dragActivated = true;
+          isPointerDragging = true;
+          el.style.cursor = "grabbing";
+          el.style.userSelect = "none";
+          document.body.style.cursor = "grabbing";
+          document.body.style.userSelect = "none";
+          const activeTag = document.activeElement?.tagName;
+          if (activeTag !== "INPUT" && activeTag !== "TEXTAREA") {
+            window.getSelection()?.removeAllRanges();
+          }
+        }
+
+        const { hasPrev, hasNext } = getNavNeighborFlags();
+        const canMove = dx < 0 ? hasNext : hasPrev;
+        const visualX = canMove
+          ? Math.max(-120, Math.min(120, dx * 0.65))
+          : Math.max(-36, Math.min(36, dx * 0.22));
+        const visualOpacity = canMove
+          ? Math.max(0.76, 1 - Math.min(0.24, Math.abs(dx) / 260))
+          : 1;
+
+        const track = panelDragTrackRef.current;
+        if (track) {
+          track.style.transition = "none";
+          track.style.willChange = "transform, opacity";
+          track.style.transform = `translateX(${visualX.toFixed(1)}px)`;
+          track.style.opacity = visualOpacity.toFixed(3);
         }
       };
 
-      const onUp = () => detach();
+      const onUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        const didDrag = dragActivated;
+        const finalDx = lastDx;
+        const { hasPrev, hasNext } = getNavNeighborFlags();
+        const canMove = finalDx < 0 ? hasNext : hasPrev;
+        restoreEnvironment();
 
+        if (!didDrag) return;
+        armSuppressClick();
+
+        // Drag verso sinistra (dx < 0) avanza al pannello successivo; verso destra torna indietro
+        if (Math.abs(finalDx) >= 56 && canMove) {
+          resetDragTrackVisual(false);
+          stepActivePanelRef.current(finalDx < 0 ? 1 : -1);
+        } else {
+          resetDragTrackVisual(true);
+        }
+      };
+
+      const onCancel = () => {
+        const didDrag = dragActivated;
+        restoreEnvironment();
+        if (didDrag) {
+          armSuppressClick();
+          resetDragTrackVisual(true);
+        }
+      };
+
+      activePanelDragCleanupRef.current = onCancel;
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
-      window.addEventListener("pointercancel", onUp);
-      window.addEventListener("blur", onUp);
+      window.addEventListener("pointercancel", onCancel);
+      window.addEventListener("blur", onCancel);
     };
 
-    el.addEventListener("wheel", handleNativeWheel, { passive: false });
+    el.addEventListener("pointermove", handleHoverPointerMove);
+    el.addEventListener("pointerleave", handleHoverPointerLeave);
     el.addEventListener("pointerdown", handlePointerDown);
+    el.addEventListener("click", handleClickCapture, true);
     return () => {
-      el.removeEventListener("wheel", handleNativeWheel);
-      el.removeEventListener("pointerdown", handlePointerDown);
-      if (panelWheelResetTimerRef.current !== null) {
-        window.clearTimeout(panelWheelResetTimerRef.current);
-        panelWheelResetTimerRef.current = null;
+      activePanelDragCleanupRef.current?.();
+      clearSnapTimer();
+      if (suppressSwipeClickTimerRef.current !== null) {
+        window.clearTimeout(suppressSwipeClickTimerRef.current);
+        suppressSwipeClickTimerRef.current = null;
       }
+      el.style.cursor = "";
+      el.removeEventListener("pointermove", handleHoverPointerMove);
+      el.removeEventListener("pointerleave", handleHoverPointerLeave);
+      el.removeEventListener("pointerdown", handlePointerDown);
+      el.removeEventListener("click", handleClickCapture, true);
     };
   }, []);
+
+  useEffect(() => {
+    if (
+      focusEditMode ||
+      widgetSettingsOpen ||
+      barSettingsOpen ||
+      !(activePlugin || activeCustomPanelId)
+    ) {
+      if (expandedClipRef.current) {
+        expandedClipRef.current.style.cursor = "";
+      }
+    }
+  }, [focusEditMode, widgetSettingsOpen, barSettingsOpen, activePlugin, activeCustomPanelId]);
 
   const modularWidgetsBundle: ModularWidgetsBundle = {
     notes,
@@ -3071,6 +3177,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
           }}
           className="w-full overflow-hidden rounded-b-[28px]"
         >
+          <div ref={panelDragTrackRef} className="w-full">
           {isOverflowDrawerVisible && (
             <IslandOverflowDrawer
               overflowBarPlugins={overflowBarPlugins}
@@ -3697,6 +3804,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
               }}
             />
           )}
+          </div>
         </div>
 
         {!isCollapsingToUltra && !isEnteringFromUltra && notchBottomProgress && (
