@@ -143,8 +143,8 @@ use plugins::webradio::{
 };
 use plugins::whatsapp::{
     get_whatsapp_state, init_whatsapp, open_contact_action, open_whatsapp_app, refresh_whatsapp,
-    set_whatsapp_detailed_active, set_whatsapp_live_in_ultra, whatsapp_clear_all,
-    whatsapp_mark_all_read, whatsapp_mark_read,
+    send_quick_message, set_whatsapp_detailed_active, set_whatsapp_live_in_ultra,
+    whatsapp_clear_all, whatsapp_mark_all_read, whatsapp_mark_read,
 };
 use plugins::wifi_manager::{
     init_wifi_manager, wifi_clear_transient_state, wifi_connect_network, wifi_disconnect,
@@ -979,6 +979,7 @@ pub fn run() {
             whatsapp_clear_all,
             open_whatsapp_app,
             open_contact_action,
+            send_quick_message,
             get_google_state,
             get_google_contacts_state,
             refresh_google_contacts,

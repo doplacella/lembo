@@ -75,6 +75,16 @@ export const WIDGET_GALLERY_META: Record<string, WidgetGalleryMeta> = {
     descKey: "gallery.desc.launcher",
     iconBg: "linear-gradient(135deg, #0ea5e9 0%, #10b981 100%)",
   },
+  calendar: {
+    category: "productivity",
+    descKey: "gallery.desc.calendar",
+    iconBg: "linear-gradient(135deg, #f43f5e 0%, #0ea5e9 100%)",
+  },
+  messages: {
+    category: "productivity",
+    descKey: "gallery.desc.messages",
+    iconBg: "linear-gradient(135deg, #10b981 0%, #0ea5e9 100%)",
+  },
 };
 
 export function getWidgetGalleryCategory(
@@ -192,6 +202,19 @@ export const WidgetGalleryIconBadge: React.FC<{
             <rect x="3" y="8" width="4" height="8" rx="1" />
             <rect x="10" y="6" width="4" height="12" rx="1" />
             <rect x="17" y="8" width="4" height="8" rx="1" />
+          </svg>
+        );
+      case "calendar":
+        return (
+          <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="18" rx="2.5" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+        );
+      case "messages":
+        return (
+          <svg className="h-4 w-4 text-white" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+            <path d="M21 11.5a8.4 8.4 0 0 1-12.1 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z" />
           </svg>
         );
       default:
@@ -553,6 +576,49 @@ export const WidgetGalleryMiniPreview: React.FC<{ moduleId: string }> = ({
             <span className="text-[8px] text-zinc-500">›</span>
           </div>
           <span className="text-[6.5px] font-semibold text-zinc-400">VS Code · Explorer</span>
+        </div>
+      );
+
+    case "calendar":
+      return (
+        <div
+          aria-hidden="true"
+          className="flex h-[68px] w-full flex-col justify-between overflow-hidden rounded-xl bg-[#0b0b0f] p-1.5 ring-1 ring-inset ring-white/8"
+        >
+          <div className="flex items-center justify-between text-[7px] font-bold">
+            <span className="truncate text-zinc-100">Stand-up</span>
+            <span className="text-sky-400 tabular-nums">42m</span>
+          </div>
+          <div className="relative h-9 rounded-lg bg-white/5">
+            <span className="absolute inset-y-1 left-2 w-0.5 rounded bg-rose-500" />
+            <span className="absolute bottom-1 left-4 top-2 w-12 rounded bg-sky-500/35 px-1 text-[6.5px] font-bold leading-5 text-sky-200">
+              Call
+            </span>
+            <span className="absolute bottom-1 left-18 right-2 top-2 rounded bg-amber-500/30 px-1 text-[6.5px] font-bold leading-5 text-amber-200">
+              Review
+            </span>
+          </div>
+        </div>
+      );
+
+    case "messages":
+      return (
+        <div
+          aria-hidden="true"
+          className="flex h-[68px] w-full flex-col justify-between overflow-hidden rounded-xl bg-[#0b0b0f] p-1.5 ring-1 ring-inset ring-white/8"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex -space-x-1">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[6px] font-bold text-white ring-1 ring-[#0b0b0f]">M</span>
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-sky-500 text-[6px] font-bold text-white ring-1 ring-[#0b0b0f]">G</span>
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[6px] font-bold text-white ring-1 ring-[#0b0b0f]">L</span>
+            </div>
+            <span className="text-[6.5px] font-bold text-sky-400">3 nuovi</span>
+          </div>
+          <div className="rounded-lg bg-white/8 px-1.5 py-1 text-[7px] leading-tight text-zinc-200">
+            <div className="font-bold">Giulia · TG</div>
+            <div className="truncate opacity-70">Ci vediamo alle 18!</div>
+          </div>
         </div>
       );
 

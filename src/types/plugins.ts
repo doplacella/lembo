@@ -962,7 +962,7 @@ export interface WhatsAppMessageItem {
   timeLabel: string;
   timestampUnix: number;
   unread: boolean;
-  source: "desktop" | "web";
+  source: "desktop" | "web" | "telegram" | "telegram_web";
 }
 
 export interface WhatsAppStatePayload {
@@ -970,6 +970,8 @@ export interface WhatsAppStatePayload {
   totalCount: number;
   whatsappInstalled: boolean;
   isRunning: boolean;
+  telegramInstalled?: boolean;
+  telegramRunning?: boolean;
   items: WhatsAppMessageItem[];
 }
 

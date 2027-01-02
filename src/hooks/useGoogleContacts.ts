@@ -70,7 +70,7 @@ export function useGoogleContacts() {
   }, []);
 
   const openContactAction = useCallback(
-    (scheme: "whatsapp" | "mailto" | "tel", value: string) => {
+    (scheme: "whatsapp" | "telegram" | "mailto" | "tel", value: string) => {
       if (!value.trim()) return;
       invoke("open_contact_action", { scheme, value }).catch(console.error);
     },

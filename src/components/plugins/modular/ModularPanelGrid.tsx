@@ -46,6 +46,7 @@ import type {
   BluetoothBatteryDevice,
   CalendarEventItem,
   CustomLauncherItem,
+  GoogleWorkspacePayload,
   LyricsPayload,
   MediaPayload,
   MediaPreferences,
@@ -67,6 +68,8 @@ import type {
   WeatherIconStyle,
   WeatherPayload,
   WeatherPreferences,
+  WhatsAppPreferences,
+  WhatsAppStatePayload,
 } from "../../../types/plugins";
 import type { LocalMediaController } from "../../../hooks/useLocalMedia";
 import {
@@ -165,6 +168,12 @@ const KaraokeModuleCard = lazy(() =>
 );
 const LauncherModuleCard = lazy(() =>
   import("../launcher/LauncherModuleCard").then((m) => ({ default: m.LauncherModuleCard }))
+);
+const CalendarModuleCard = lazy(() =>
+  import("../calendar/CalendarModuleCard").then((m) => ({ default: m.CalendarModuleCard }))
+);
+const MessagesModuleCard = lazy(() =>
+  import("../messages/MessagesModuleCard").then((m) => ({ default: m.MessagesModuleCard }))
 );
 
 const ClockSettingsOverlay = lazy(() =>
@@ -303,6 +312,23 @@ export interface ModularWidgetsBundle {
   onUpdatePomodoroPrefs?: (patch: Partial<PomodoroPreferences>) => void;
   customLauncherItems?: CustomLauncherItem[];
   onLaunchCustomTarget?: (targetPath: string) => void;
+  google?: GoogleWorkspacePayload | null;
+  isGoogleSyncing?: boolean;
+  onRefreshGoogle?: () => void;
+  onConnectGoogle?: () => void;
+  onOpenUrl?: (url: string) => void;
+  whatsapp?: WhatsAppStatePayload | null;
+  whatsappPrefs?: WhatsAppPreferences;
+  isRefreshingWhatsApp?: boolean;
+  onRefreshWhatsApp?: () => void;
+  onOpenWhatsApp?: (messageId: string | null) => void;
+  onMarkWhatsAppRead?: (id: string) => void;
+  onMarkAllWhatsAppRead?: () => void;
+  onSendQuickMessage?: (
+    platform: "whatsapp" | "telegram",
+    recipient: string | null,
+    text: string
+  ) => Promise<string>;
   onOpenSectionSettings?: (section: string) => void;
 }
 
@@ -361,6 +387,10 @@ function getModuleDisplayName(
       return t("modGrid.karaokeTitle");
     case "launcher":
       return t("modGrid.launcherTitle");
+    case "calendar":
+      return t("plugins.calendar");
+    case "messages":
+      return t("dashboard.messages");
     default:
       return getModuleRegistryEntry(moduleId)?.label ?? moduleId;
   }
@@ -496,6 +526,19 @@ export function ModularPanelIcon({ id, className = "h-3.5 w-3.5 shrink-0" }: { i
           <rect x="14" y="3" width="7" height="7" rx="1.5" />
           <rect x="3" y="14" width="7" height="7" rx="1.5" />
           <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+      );
+    case "calendar":
+      return (
+        <svg className={`${className} text-rose-500`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="18" rx="2.5" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+        </svg>
+      );
+    case "messages":
+      return (
+        <svg className={`${className} text-emerald-500`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+          <path d="M21 11.5a8.4 8.4 0 0 1-12.1 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z" />
         </svg>
       );
     default:
@@ -1693,6 +1736,38 @@ export const ModularPanelGrid: React.FC<ModularPanelGridProps> = ({
               toggleWidgetSettingsPopover(modKey, anchorRect)
             }
             onLaunch={widgets.onLaunchCustomTarget}
+          />
+        );
+      case "calendar":
+        return (
+          <CalendarModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            google={widgets.google}
+            isSyncing={widgets.isGoogleSyncing}
+            onRefresh={widgets.onRefreshGoogle}
+            onConnect={widgets.onConnectGoogle}
+            onOpenUrl={widgets.onOpenUrl}
+            onOpenSettings={
+              widgets.onOpenSectionSettings
+                ? () => widgets.onOpenSectionSettings?.("calendar")
+                : undefined
+            }
+          />
+        );
+      case "messages":
+        return (
+          <MessagesModuleCard
+            colSpan={mod.colSpan}
+            rowSpan={mod.rowSpan}
+            whatsapp={widgets.whatsapp}
+            whatsappPrefs={widgets.whatsappPrefs}
+            isRefreshing={widgets.isRefreshingWhatsApp}
+            onRefresh={widgets.onRefreshWhatsApp}
+            onOpenMessage={widgets.onOpenWhatsApp}
+            onMarkAsRead={widgets.onMarkWhatsAppRead}
+            onMarkAllAsRead={widgets.onMarkAllWhatsAppRead}
+            onSendQuickMessage={widgets.onSendQuickMessage}
           />
         );
       default:

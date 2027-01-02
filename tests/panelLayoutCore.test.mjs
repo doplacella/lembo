@@ -78,6 +78,8 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.deepEqual(getAllowedSpansForModule("media"), ["1x1", "2x1", "3x1", "3x2"]);
   assert.deepEqual(getAllowedSpansForModule("karaoke"), ["2x1", "2x2", "3x1", "3x2", "4x2", "4x3"]);
   assert.deepEqual(getAllowedSpansForModule("launcher"), ["1x1", "2x1", "3x1"]);
+  assert.deepEqual(getAllowedSpansForModule("calendar"), ["1x1", "2x1", "2x2", "3x1", "3x2", "4x2"]);
+  assert.deepEqual(getAllowedSpansForModule("messages"), ["1x1", "2x1", "2x2", "3x1", "3x2"]);
 
   assert.equal(isSpanSupportedForModule("pomodoro", 1, 1), true);
   assert.equal(isSpanSupportedForModule("pomodoro", 2, 2), true);
@@ -91,6 +93,8 @@ test("validates free-grid bounds, overlap detection, and module span rules beyon
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "webradio").singleton, true);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "karaoke").singleton, true);
   assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "launcher").singleton, true);
+  assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "calendar").singleton, true);
+  assert.equal(DEFAULT_MODULE_REGISTRY.find((m) => m.id === "messages").singleton, true);
   assert.equal(isSpanSupportedForModule("media", 1, 1), true);
   assert.equal(isSpanSupportedForModule("media", 3, 2), true);
   assert.equal(isSpanSupportedForModule("media", 4, 2), false);
@@ -530,6 +534,8 @@ test("computes deduplicated active capability IDs for Phase 4 on-demand sync", (
   assert.equal(isCapabilityActive(minCaps, "notes"), true);
   assert.equal(isCapabilityActive(minCaps, "weather"), false);
   assert.ok(ALL_RUNTIME_CAPABILITY_IDS.length >= 25);
+  assert.deepEqual(MODULAR_TO_CAPABILITY_IDS.calendar, ["google"]);
+  assert.deepEqual(MODULAR_TO_CAPABILITY_IDS.messages, ["whatsapp"]);
 
   const mixedCaps = computeActiveCapabilityIds({
     panels: [

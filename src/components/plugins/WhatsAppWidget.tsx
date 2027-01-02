@@ -140,7 +140,7 @@ interface ContactsExpandedCardProps {
   onConnectGoogle: () => void;
   onOpenGoogleSettings: () => void;
   onUpdateContactsPrefs: (patch: Partial<ContactsPreferences>) => void;
-  onContactAction: (scheme: "whatsapp" | "mailto" | "tel", value: string) => void;
+  onContactAction: (scheme: "whatsapp" | "telegram" | "mailto" | "tel", value: string) => void;
   // WhatsApp notifications (right column)
   whatsapp: WhatsAppStatePayload;
   whatsappPrefs: WhatsAppPreferences;
@@ -150,6 +150,11 @@ interface ContactsExpandedCardProps {
   onMarkAsRead: (id: string) => void;
   onMarkAllAsRead: () => void;
   onClearAll: () => void;
+  onSendQuickMessage?: (
+    platform: "whatsapp" | "telegram",
+    recipient: string | null,
+    text: string
+  ) => Promise<string>;
 }
 
 export const ContactsExpandedCard: React.FC<ContactsExpandedCardProps> = ({
@@ -171,6 +176,7 @@ export const ContactsExpandedCard: React.FC<ContactsExpandedCardProps> = ({
   onMarkAsRead,
   onMarkAllAsRead,
   onClearAll,
+  onSendQuickMessage,
 }) => {
   const { t } = useI18n();
   const [searchQuery, setSearchQuery] = useState("");
@@ -189,8 +195,74 @@ export const ContactsExpandedCard: React.FC<ContactsExpandedCardProps> = ({
   } | null>(null);
   const suppressClickRef = useRef(false);
 
+  const [msgFilter, setMsgFilter] = useState<"all" | "wa" | "tg">("all");
+  const [composePlatform, setComposePlatform] = useState<"whatsapp" | "telegram">("whatsapp");
+  const [composeRecipient, setComposeRecipient] = useState<string>("");
+  const [composeText, setComposeText] = useState<string>("");
+  const [composeFeedback, setComposeFeedback] = useState<string | null>(null);
+  const [composeError, setComposeError] = useState<string | null>(null);
+  const [isSendingMsg, setIsSendingMsg] = useState<boolean>(false);
+
+  const isTgItem = (src: string) => src === "telegram" || src === "telegram_web";
   const nameFormat: ContactNameFormat = contactsPrefs.nameFormat ?? "lastFirst";
-  const visibleMessages = whatsapp.items.slice(0, whatsappPrefs.maxItems);
+  const filteredMessages = whatsapp.items.filter((m) => {
+    if (msgFilter === "wa") return !isTgItem(m.source);
+    if (msgFilter === "tg") return isTgItem(m.source);
+    return true;
+  });
+  const visibleMessages = filteredMessages.slice(0, whatsappPrefs.maxItems);
+  const waCount = whatsapp.items.filter((m) => !isTgItem(m.source)).length;
+  const tgCount = whatsapp.items.filter((m) => isTgItem(m.source)).length;
+
+  const flashComposeFeedback = (msg: string, isErr = false) => {
+    if (isErr) {
+      setComposeError(msg);
+      setComposeFeedback(null);
+    } else {
+      setComposeFeedback(msg);
+      setComposeError(null);
+    }
+    window.setTimeout(() => {
+      setComposeFeedback(null);
+      setComposeError(null);
+    }, 2200);
+  };
+
+  const handleSubmitQuickMessage = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const cleanText = composeText.trim();
+    if (!cleanText || isSendingMsg) return;
+    const cleanTarget = composeRecipient.trim();
+
+    if (!onSendQuickMessage) {
+      navigator.clipboard?.writeText(cleanText).catch(() => {});
+      onContactAction(composePlatform, cleanTarget);
+      setComposeText("");
+      flashComposeFeedback(t("messages.copiedAndOpened"));
+      return;
+    }
+
+    setIsSendingMsg(true);
+    try {
+      await onSendQuickMessage(composePlatform, cleanTarget || null, cleanText);
+      // Copia anche negli appunti quando si apre Telegram senza username o senza destinatario
+      if (composePlatform === "telegram" && (!cleanTarget || !/[a-zA-Z]/.test(cleanTarget))) {
+        navigator.clipboard?.writeText(cleanText).catch(() => {});
+        flashComposeFeedback(t("messages.sentTgCopied"));
+      } else {
+        flashComposeFeedback(
+          composePlatform === "telegram"
+            ? t("messages.sentTg")
+            : t("messages.sentWa")
+        );
+      }
+      setComposeText("");
+    } catch (err) {
+      flashComposeFeedback(String(err), true);
+    } finally {
+      setIsSendingMsg(false);
+    }
+  };
 
   const isFavoriteContact = (c: GoogleContactItem): boolean => {
     if (contactsPrefs.addedFavoriteIds.includes(c.resourceName)) return true;
@@ -779,12 +851,27 @@ export const ContactsExpandedCard: React.FC<ContactsExpandedCardProps> = ({
               {selectedContact.phone && (
                 <button
                   type="button"
-                  onClick={() =>
-                    onContactAction("whatsapp", selectedContact.phone!)
-                  }
+                  onClick={() => {
+                    setComposePlatform("whatsapp");
+                    setComposeRecipient(selectedContact.phone!);
+                    onContactAction("whatsapp", selectedContact.phone!);
+                  }}
                   className="flex-1 rounded-lg bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-emerald-400 cursor-pointer"
                 >
-                  WhatsApp
+                  WA
+                </button>
+              )}
+              {selectedContact.phone && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setComposePlatform("telegram");
+                    setComposeRecipient(selectedContact.phone!);
+                    onContactAction("telegram", selectedContact.phone!);
+                  }}
+                  className="flex-1 rounded-lg bg-sky-500 px-1.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-sky-400 cursor-pointer"
+                >
+                  TG
                 </button>
               )}
               {selectedContact.email && (
@@ -902,89 +989,231 @@ export const ContactsExpandedCard: React.FC<ContactsExpandedCardProps> = ({
             </div>
           </div>
 
-          {/* Elenco notifiche WhatsApp */}
+          {/* Filtri piattaforma (Tutte / WA / TG) */}
+          <div data-no-panel-swipe="true" className="mt-1 flex items-center gap-1 text-[9.5px] font-bold">
+            {(
+              [
+                { id: "all", label: `${t("notes.filterAll")} (${whatsapp.items.length})` },
+                { id: "wa", label: `WA (${waCount})` },
+                { id: "tg", label: `TG (${tgCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setMsgFilter(tab.id)}
+                className={`rounded-full px-1.5 py-px transition cursor-pointer ${
+                  msgFilter === tab.id
+                    ? tab.id === "tg"
+                      ? "bg-sky-500 text-white"
+                      : tab.id === "wa"
+                      ? "bg-emerald-500 text-white"
+                      : "wdi-accent-solid"
+                    : "bg-black/6 opacity-70 hover:opacity-100 dark:bg-white/10"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Elenco notifiche WhatsApp & Telegram */}
           {visibleMessages.length === 0 ? (
-            <div className="my-auto flex flex-col items-center justify-center rounded-xl bg-black/3 px-3 py-4 text-center dark:bg-white/4">
-              <div className="text-[11px] font-semibold opacity-80">
-                {t("contacts.noWaMsgs")}
+            <div className="my-auto flex flex-col items-center justify-center rounded-xl bg-black/3 px-3 py-3 text-center dark:bg-white/4">
+              <div className="text-[10.5px] font-semibold opacity-80">
+                {t("messages.emptyTitle")}
               </div>
-              <div className="mt-0.5 text-[10px] opacity-60">
-                {t("contacts.noWaHint")}
+              <div className="mt-0.5 text-[9.5px] opacity-60">
+                {t("messages.emptyHint")}
               </div>
             </div>
           ) : (
-            <div className="mt-1.5 max-h-44.5 flex-1 space-y-1 overflow-y-auto pr-0.5">
-              {visibleMessages.map((item) => (
-                <div
-                  key={item.id}
-                  onClick={() => onOpenWhatsApp(item.id)}
-                  title={t("contacts.openMsgTitle")}
-                  className={`group flex items-start justify-between gap-1.5 rounded-xl px-2 py-1.5 transition cursor-pointer ${
-                    item.unread
-                      ? "wdi-accent-soft wdi-accent-soft-hover"
-                      : "wdi-accent-row-hover bg-black/3 dark:bg-white/4"
-                  }`}
-                >
-                  <div className="flex items-start gap-1.5 min-w-0 flex-1">
-                    <div
-                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                        item.unread
-                          ? "bg-emerald-500 text-white"
-                          : "bg-black/10 text-zinc-700 dark:bg-white/15 dark:text-zinc-200"
-                      }`}
-                    >
-                      {getInitials(item.sender)}
+            <div className="mt-1 max-h-30 flex-1 space-y-1 overflow-y-auto pr-0.5">
+              {visibleMessages.map((item) => {
+                const isTg = isTgItem(item.source);
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => onOpenWhatsApp(item.id)}
+                    title={isTg ? t("messages.openTgTitle") : t("contacts.openMsgTitle")}
+                    className={`group flex items-start justify-between gap-1.5 rounded-xl px-2 py-1 transition cursor-pointer ${
+                      item.unread
+                        ? "wdi-accent-soft wdi-accent-soft-hover"
+                        : "wdi-accent-row-hover bg-black/3 dark:bg-white/4"
+                    }`}
+                  >
+                    <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                      <div
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9.5px] font-bold ${
+                          item.unread
+                            ? isTg
+                              ? "bg-sky-500 text-white"
+                              : "bg-emerald-500 text-white"
+                            : "bg-black/10 text-zinc-700 dark:bg-white/15 dark:text-zinc-200"
+                        }`}
+                      >
+                        {getInitials(item.sender)}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span
+                            className={`shrink-0 rounded px-1 py-px text-[8px] font-extrabold leading-none ${
+                              isTg
+                                ? "bg-sky-500/20 text-sky-700 dark:text-sky-300"
+                                : "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                            }`}
+                          >
+                            {isTg ? "TG" : "WA"}
+                          </span>
+                          <span className="truncate text-[10px] font-bold leading-tight">
+                            {item.sender}
+                          </span>
+                          {item.groupName && (
+                            <span className="truncate max-w-16 rounded wdi-accent-chip px-1 py-0.2 text-[9px] font-semibold">
+                              {item.groupName}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-0.5 line-clamp-2 wrap-break-word text-[9.5px] leading-snug opacity-80">
+                          {whatsappPrefs.showPreview
+                            ? item.message
+                            : t("contacts.hiddenPreview")}
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className="truncate text-[10px] font-bold leading-tight">
-                          {item.sender}
+                    <div className="flex flex-col items-end justify-between gap-0.5 shrink-0">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[9.5px] tabular-nums opacity-60">
+                          {item.timeLabel}
                         </span>
-                        {item.groupName && (
-                          <span className="truncate max-w-17.5 rounded wdi-accent-chip px-1 py-0.2 text-[10px] font-semibold">
-                            {item.groupName}
-                          </span>
+                        {item.unread && (
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isTg ? "bg-sky-500" : "bg-emerald-500"
+                            }`}
+                          />
                         )}
                       </div>
 
-                      <div className="mt-0.5 line-clamp-2 wrap-break-word text-[10px] leading-snug opacity-80">
-                        {whatsappPrefs.showPreview
-                          ? item.message
-                          : t("contacts.hiddenPreview")}
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setComposePlatform(isTg ? "telegram" : "whatsapp");
+                            const match = contacts.items.find(
+                              (c) =>
+                                c.phone &&
+                                c.displayName.toLowerCase() === item.sender.toLowerCase()
+                            );
+                            if (match?.phone) {
+                              setComposeRecipient(match.phone);
+                            }
+                            flashComposeFeedback(
+                              t("messages.replyReady", { sender: item.sender })
+                            );
+                          }}
+                          title={t("messages.replyTitle")}
+                          className="rounded px-1 py-0.2 text-[9.5px] font-bold opacity-0 transition hover:bg-black/10 group-hover:opacity-100 dark:hover:bg-white/15 cursor-pointer"
+                        >
+                          ↩
+                        </button>
+                        {item.unread && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onMarkAsRead(item.id);
+                            }}
+                            title={t("dashboard.markReadTitle")}
+                            className="rounded px-1 py-0.2 text-[9.5px] font-bold text-emerald-700 opacity-0 transition hover:bg-emerald-500/20 group-hover:opacity-100 dark:text-emerald-300 cursor-pointer"
+                          >
+                            ✓
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
-
-                  <div className="flex flex-col items-end justify-between gap-1 shrink-0">
-                    <div className="flex items-center gap-1">
-                      <span className="text-[10px] tabular-nums opacity-60">
-                        {item.timeLabel}
-                      </span>
-                      {item.unread && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      )}
-                    </div>
-
-                    {item.unread && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onMarkAsRead(item.id);
-                        }}
-                        title={t("dashboard.markReadTitle")}
-                        className="rounded px-1 py-0.2 text-[10px] font-bold text-emerald-700 opacity-0 transition hover:bg-emerald-500/20 group-hover:opacity-100 dark:text-emerald-300 cursor-pointer"
-                      >
-                        ✓
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
+
+        {/* Invio rapido WhatsApp / Telegram (deep link locale) */}
+        <form
+          data-no-panel-swipe="true"
+          onSubmit={(e) => void handleSubmitQuickMessage(e)}
+          className="mt-1.5 space-y-1 rounded-xl bg-black/4 p-1.5 dark:bg-white/5"
+        >
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setComposePlatform("whatsapp")}
+              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-extrabold transition cursor-pointer ${
+                composePlatform === "whatsapp"
+                  ? "bg-emerald-500 text-white"
+                  : "bg-black/6 opacity-70 hover:opacity-100 dark:bg-white/10"
+              }`}
+            >
+              WA
+            </button>
+            <button
+              type="button"
+              onClick={() => setComposePlatform("telegram")}
+              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-extrabold transition cursor-pointer ${
+                composePlatform === "telegram"
+                  ? "bg-sky-500 text-white"
+                  : "bg-black/6 opacity-70 hover:opacity-100 dark:bg-white/10"
+              }`}
+            >
+              TG
+            </button>
+            <input
+              type="text"
+              value={composeRecipient}
+              onChange={(e) => setComposeRecipient(e.target.value)}
+              placeholder={
+                composePlatform === "telegram"
+                  ? t("messages.recipientTgPlaceholder")
+                  : t("messages.recipientWaPlaceholder")
+              }
+              className="min-w-0 flex-1 rounded-md bg-black/6 px-1.5 py-0.5 text-[9.5px] outline-none placeholder:opacity-50 focus:ring-1 focus:ring-[var(--wdi-accent)] dark:bg-white/8"
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <input
+              type="text"
+              value={composeText}
+              onChange={(e) => setComposeText(e.target.value)}
+              placeholder={t("messages.composerPlaceholder")}
+              className="min-w-0 flex-1 rounded-md bg-black/6 px-1.5 py-1 text-[10px] outline-none placeholder:opacity-50 focus:ring-1 focus:ring-[var(--wdi-accent)] dark:bg-white/8"
+            />
+            <button
+              type="submit"
+              disabled={!composeText.trim() || isSendingMsg}
+              className={`shrink-0 rounded-md px-2 py-1 text-[9.5px] font-bold text-white transition disabled:opacity-40 cursor-pointer ${
+                composePlatform === "telegram"
+                  ? "bg-sky-500 hover:bg-sky-400"
+                  : "bg-emerald-500 hover:bg-emerald-400"
+              }`}
+            >
+              {t("messages.sendBtn")}
+            </button>
+          </div>
+          {(composeFeedback || composeError) && (
+            <div
+              className={`truncate text-[9px] font-semibold ${
+                composeError ? "text-rose-500" : "text-emerald-600 dark:text-emerald-300"
+              }`}
+            >
+              {composeError ?? composeFeedback}
+            </div>
+          )}
+        </form>
       </div>
     </div>
   );

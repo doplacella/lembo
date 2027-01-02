@@ -446,6 +446,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     markAllAsRead: markAllWhatsAppRead,
     clearAll: clearAllWhatsApp,
     openWhatsApp,
+    sendQuickMessage,
   } = useWhatsApp();
   const {
     contacts: googleContacts,
@@ -2005,6 +2006,19 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
     onLaunchCustomTarget: (targetPath) => {
       invoke("launch_custom_target", { targetPath }).catch(console.error);
     },
+    google,
+    isGoogleSyncing,
+    onRefreshGoogle: refreshGoogle,
+    onConnectGoogle: connectGoogle,
+    onOpenUrl: openUrl,
+    whatsapp,
+    whatsappPrefs,
+    isRefreshingWhatsApp,
+    onRefreshWhatsApp: refreshWhatsApp,
+    onOpenWhatsApp: (msgId) => openWhatsApp(msgId),
+    onMarkWhatsAppRead: markWhatsAppRead,
+    onMarkAllWhatsAppRead: markAllWhatsAppRead,
+    onSendQuickMessage: sendQuickMessage,
     onOpenSectionSettings: (sec) => openSettings(sec),
   };
 
@@ -3240,6 +3254,7 @@ export const LemboActiveWorkspace: React.FC<ActiveWorkspaceProps> = ({
                 onMarkAsRead: markWhatsAppRead,
                 onMarkAllAsRead: markAllWhatsAppRead,
                 onClearAll: clearAllWhatsApp,
+                onSendQuickMessage: sendQuickMessage,
               }}
               quickActionsProps={{
                 quickActions,

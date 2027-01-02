@@ -328,6 +328,30 @@ export const DEFAULT_MODULE_REGISTRY: readonly ModuleRegistryEntry[] = [
     singleton: true,
     allowedSpans: ["1x1", "2x1", "3x1"],
   },
+  {
+    id: "calendar",
+    label: "Calendario",
+    minColSpan: 1,
+    maxColSpan: 4,
+    minRowSpan: 1,
+    maxRowSpan: 2,
+    defaultColSpan: 2,
+    defaultRowSpan: 1,
+    singleton: true,
+    allowedSpans: ["1x1", "2x1", "2x2", "3x1", "3x2", "4x2"],
+  },
+  {
+    id: "messages",
+    label: "Messaggi",
+    minColSpan: 1,
+    maxColSpan: 3,
+    minRowSpan: 1,
+    maxRowSpan: 2,
+    defaultColSpan: 2,
+    defaultRowSpan: 1,
+    singleton: true,
+    allowedSpans: ["1x1", "2x1", "2x2", "3x1", "3x2"],
+  },
 ];
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -1898,6 +1922,8 @@ export const MODULAR_TO_CAPABILITY_IDS: Record<string, readonly string[]> = {
   colorpicker: ["colorpicker"],
   karaoke: ["smtc", "local_media", "webradio"],
   launcher: [],
+  calendar: ["google"],
+  messages: ["whatsapp"],
 };
 
 export const BAR_PLUGIN_TO_CAPABILITY_IDS: Record<string, readonly string[]> = {

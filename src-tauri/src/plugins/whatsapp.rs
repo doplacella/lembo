@@ -34,7 +34,7 @@ pub struct WhatsAppMessageItem {
     pub time_label: String,
     pub timestamp_unix: i64,
     pub unread: bool,
-    pub source: String, // "desktop" | "web"
+    pub source: String, // "desktop" | "web" | "telegram" | "telegram_web"
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Default)]
@@ -44,6 +44,8 @@ pub struct WhatsAppStatePayload {
     pub total_count: usize,
     pub whatsapp_installed: bool,
     pub is_running: bool,
+    pub telegram_installed: bool,
+    pub telegram_running: bool,
     pub items: Vec<WhatsAppMessageItem>,
 }
 
@@ -241,7 +243,11 @@ fn compute_stable_id(sender: &str, group_name: Option<&str>, message: &str, ts: 
     format!("{:x}", digest)[..20].to_string()
 }
 
-fn parse_whatsapp_toast_xml(
+fn is_telegram_source(source: &str) -> bool {
+    source == "telegram" || source == "telegram_web"
+}
+
+fn parse_message_toast_xml(
     toast_xml: &str,
     fallback_ts: i64,
 ) -> Option<(String, Option<String>, String, i64, String)> {
@@ -261,21 +267,44 @@ fn parse_whatsapp_toast_xml(
     let is_whatsapp_web = !is_whatsapp_desktop
         && (lower_xml.contains("web.whatsapp.com") || lower_xml.contains(">whatsapp<"));
 
-    if !is_whatsapp_desktop && !is_whatsapp_web {
-        return None;
-    }
+    let is_telegram_desktop = !is_whatsapp_desktop
+        && !is_whatsapp_web
+        && (launch_lower.contains("tg://")
+            || launch_lower.contains("telegram")
+            || launch_lower.contains("t.me/")
+            || lower_xml.contains("telegrammessengerllp.telegramdesktop")
+            || lower_xml.contains("org.telegram.desktop")
+            || lower_xml.contains("telegram.telegramdesktop"));
+
+    let is_telegram_web = !is_whatsapp_desktop
+        && !is_whatsapp_web
+        && !is_telegram_desktop
+        && (lower_xml.contains("web.telegram.org")
+            || lower_xml.contains(">telegram<")
+            || lower_xml.contains(">telegram web<"));
 
     let source = if is_whatsapp_desktop {
         "desktop".to_string()
-    } else {
+    } else if is_whatsapp_web {
         "web".to_string()
+    } else if is_telegram_desktop {
+        "telegram".to_string()
+    } else if is_telegram_web {
+        "telegram_web".to_string()
+    } else {
+        return None;
     };
 
     let mut texts = extract_text_elements(toast_xml);
-    // Rimuove eventuali etichette di dominio del browser ("web.whatsapp.com", "WhatsApp")
+    // Rimuove eventuali etichette di dominio/app del browser
     texts.retain(|t| {
         let tl = t.trim().to_lowercase();
-        tl != "web.whatsapp.com" && tl != "whatsapp" && tl != "whatsapp web"
+        tl != "web.whatsapp.com"
+            && tl != "whatsapp"
+            && tl != "whatsapp web"
+            && tl != "web.telegram.org"
+            && tl != "telegram"
+            && tl != "telegram web"
     });
 
     if texts.is_empty() {
@@ -322,7 +351,12 @@ fn parse_whatsapp_toast_xml(
             (title.clone(), None, body.clone())
         }
     } else {
-        ("WhatsApp".to_string(), None, texts[0].clone())
+        let fallback_sender = if is_telegram_source(&source) {
+            "Telegram"
+        } else {
+            "WhatsApp"
+        };
+        (fallback_sender.to_string(), None, texts[0].clone())
     };
 
     if message.trim().is_empty() {
@@ -396,12 +430,18 @@ fn scan_wpndatabase_toasts(persisted: &PersistedWhatsAppState) -> Vec<WhatsAppMe
 
             let xml_str = String::from_utf8_lossy(&bytes[start..end]);
             let Some((sender, group_name, message, ts_unix, source)) =
-                parse_whatsapp_toast_xml(&xml_str, file_mtime_unix)
+                parse_message_toast_xml(&xml_str, file_mtime_unix)
             else {
                 continue;
             };
 
-            let id = compute_stable_id(&sender, group_name.as_deref(), &message, ts_unix);
+            let raw_id = compute_stable_id(&sender, group_name.as_deref(), &message, ts_unix);
+            // Preserva gli ID storici per WhatsApp e isola il namespace Telegram
+            let id = if is_telegram_source(&source) {
+                format!("tg_{}", &raw_id[..17])
+            } else {
+                raw_id
+            };
             if dismissed_set.contains(id.as_str()) {
                 continue;
             }
@@ -485,6 +525,67 @@ unsafe extern "system" fn find_whatsapp_window_proc(hwnd: HWND, lparam: LPARAM) 
     BOOL(1)
 }
 
+fn is_telegram_installed_on_pc() -> bool {
+    if let Ok(app_data) = std::env::var("APPDATA") {
+        if Path::new(&app_data)
+            .join("Telegram Desktop")
+            .join("Telegram.exe")
+            .exists()
+        {
+            return true;
+        }
+    }
+    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        let packages_dir = Path::new(&local_app_data).join("Packages");
+        if let Ok(entries) = fs::read_dir(packages_dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_lowercase();
+                if name.starts_with("telegrammessengerllp.") {
+                    return true;
+                }
+            }
+        }
+        let exe_path = Path::new(&local_app_data)
+            .join("Programs")
+            .join("Telegram Desktop")
+            .join("Telegram.exe");
+        if exe_path.exists() {
+            return true;
+        }
+    }
+    false
+}
+
+unsafe extern "system" fn find_telegram_window_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    if lparam.0 == 0 {
+        return BOOL(0);
+    }
+    let out_ptr = lparam.0 as *mut Option<isize>;
+    if !IsWindowVisible(hwnd).as_bool() {
+        return BOOL(1);
+    }
+
+    let mut buf = [0u16; 256];
+    let len = GetWindowTextW(hwnd, &mut buf) as usize;
+    if len == 0 {
+        return BOOL(1);
+    }
+
+    let title = String::from_utf16_lossy(&buf[..len]);
+    let trimmed = title.trim();
+    let is_tg = trimmed == "Telegram"
+        || trimmed == "TelegramDesktop"
+        || trimmed.ends_with(" - Telegram")
+        || (trimmed.starts_with('(') && trimmed.ends_with(") Telegram"));
+
+    if is_tg {
+        *out_ptr = Some(hwnd.0 as isize);
+        return BOOL(0);
+    }
+
+    BOOL(1)
+}
+
 fn find_whatsapp_window_hwnd() -> Option<isize> {
     let mut found: Option<isize> = None;
     let ptr = &mut found as *mut Option<isize> as isize;
@@ -494,18 +595,82 @@ fn find_whatsapp_window_hwnd() -> Option<isize> {
     found
 }
 
+fn find_telegram_window_hwnd() -> Option<isize> {
+    let mut found: Option<isize> = None;
+    let ptr = &mut found as *mut Option<isize> as isize;
+    unsafe {
+        let _ = EnumWindows(Some(find_telegram_window_proc), LPARAM(ptr));
+    }
+    found
+}
+
+fn normalize_phone_digits(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let mut digits: String = trimmed.chars().filter(|c| c.is_ascii_digit()).collect();
+    if let Some(rest) = digits.strip_prefix("00") {
+        digits = rest.to_string();
+    }
+    // Cellulare italiano salvato senza prefisso internazionale (10 cifre che iniziano con 3)
+    if digits.len() == 10 && digits.starts_with('3') && !trimmed.starts_with('+') {
+        digits = format!("39{digits}");
+    }
+    digits
+}
+
+fn percent_encode_query(input: &str) -> String {
+    let mut out = String::with_capacity(input.len() * 2);
+    for b in input.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char);
+            }
+            _ => {
+                out.push('%');
+                out.push_str(&format!("{b:02X}"));
+            }
+        }
+    }
+    out
+}
+
+fn open_uri_with_fallback(primary: &str, fallback: Option<&str>) -> bool {
+    let primary_uri = HSTRING::from(primary);
+    let res = unsafe { ShellExecuteW(None, w!("open"), &primary_uri, None, None, SW_SHOWNORMAL) };
+    if (res.0 as isize) > 32 {
+        return true;
+    }
+    if let Some(fb) = fallback {
+        let fb_uri = HSTRING::from(fb);
+        let fb_res = unsafe { ShellExecuteW(None, w!("open"), &fb_uri, None, None, SW_SHOWNORMAL) };
+        return (fb_res.0 as isize) > 32;
+    }
+    false
+}
+
 fn build_whatsapp_payload(persisted: &PersistedWhatsAppState) -> WhatsAppStatePayload {
     let items = scan_wpndatabase_toasts(persisted);
     let unread_count = items.iter().filter(|m| m.unread).count();
     let total_count = items.len();
+    let wa_count = items
+        .iter()
+        .filter(|m| !is_telegram_source(&m.source))
+        .count();
+    let tg_count = items
+        .iter()
+        .filter(|m| is_telegram_source(&m.source))
+        .count();
     let is_running = find_whatsapp_window_hwnd().is_some();
-    let whatsapp_installed = is_running || is_whatsapp_installed_on_pc() || total_count > 0;
+    let telegram_running = find_telegram_window_hwnd().is_some();
+    let whatsapp_installed = is_running || is_whatsapp_installed_on_pc() || wa_count > 0;
+    let telegram_installed = telegram_running || is_telegram_installed_on_pc() || tg_count > 0;
 
     WhatsAppStatePayload {
         unread_count,
         total_count,
         whatsapp_installed,
         is_running,
+        telegram_installed,
+        telegram_running,
         items,
     }
 }
@@ -713,11 +878,28 @@ pub fn open_whatsapp_app(
     app: AppHandle,
     state: State<'_, WhatsAppState>,
 ) {
+    let mut is_telegram = false;
+    if let Some(ref id) = message_id {
+        is_telegram = state
+            .payload
+            .lock()
+            .unwrap()
+            .items
+            .iter()
+            .find(|m| &m.id == id)
+            .is_some_and(|m| is_telegram_source(&m.source))
+            || id.starts_with("tg_");
+    }
     if let Some(id) = message_id {
         let _ = whatsapp_mark_read(id, app, state);
     }
 
-    if let Some(hwnd_raw) = find_whatsapp_window_hwnd() {
+    let hwnd_opt = if is_telegram {
+        find_telegram_window_hwnd()
+    } else {
+        find_whatsapp_window_hwnd()
+    };
+    if let Some(hwnd_raw) = hwnd_opt {
         let hwnd = HWND(hwnd_raw as *mut c_void);
         unsafe {
             if IsIconic(hwnd).as_bool() {
@@ -728,9 +910,73 @@ pub fn open_whatsapp_app(
         return;
     }
 
-    let wide_uri = HSTRING::from("whatsapp:");
-    unsafe {
-        ShellExecuteW(None, w!("open"), &wide_uri, None, None, SW_SHOWNORMAL);
+    if is_telegram {
+        open_uri_with_fallback("tg:", Some("https://web.telegram.org/"));
+    } else {
+        open_uri_with_fallback("whatsapp:", Some("https://web.whatsapp.com/"));
+    }
+}
+
+#[tauri::command]
+pub fn send_quick_message(
+    platform: String,
+    recipient: Option<String>,
+    text: String,
+) -> Result<String, String> {
+    let clean_text = text.trim();
+    if clean_text.is_empty() {
+        return Err("Inserisci un messaggio prima di inviare".to_string());
+    }
+    let encoded_text = percent_encode_query(clean_text);
+    let clean_target = recipient.unwrap_or_default();
+    let target = clean_target.trim();
+
+    match platform.as_str() {
+        "whatsapp" => {
+            let digits = normalize_phone_digits(target);
+            let ok = if !digits.is_empty() {
+                let primary = format!("whatsapp://send?phone={digits}&text={encoded_text}");
+                let fallback = format!("https://wa.me/{digits}?text={encoded_text}");
+                open_uri_with_fallback(&primary, Some(&fallback))
+            } else {
+                let primary = format!("whatsapp://send?text={encoded_text}");
+                let fallback = format!("https://wa.me/?text={encoded_text}");
+                open_uri_with_fallback(&primary, Some(&fallback))
+            };
+            if ok {
+                Ok("whatsapp".to_string())
+            } else {
+                Err("Impossibile aprire WhatsApp su questo PC".to_string())
+            }
+        }
+        "telegram" => {
+            let handle = target.strip_prefix('@').unwrap_or(target);
+            let looks_like_username = !handle.is_empty()
+                && handle.chars().any(|c| c.is_ascii_alphabetic())
+                && handle
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_');
+            let digits = normalize_phone_digits(target);
+
+            let ok = if looks_like_username {
+                let primary = format!("tg://resolve?domain={handle}&text={encoded_text}");
+                let fallback = format!("https://t.me/{handle}?text={encoded_text}");
+                open_uri_with_fallback(&primary, Some(&fallback))
+            } else if !digits.is_empty() {
+                let primary = format!("tg://resolve?phone={digits}");
+                let fallback = format!("https://t.me/+{digits}");
+                open_uri_with_fallback(&primary, Some(&fallback))
+            } else {
+                let primary = format!("tg://msg?text={encoded_text}");
+                open_uri_with_fallback(&primary, Some("https://web.telegram.org/"))
+            };
+            if ok {
+                Ok("telegram".to_string())
+            } else {
+                Err("Impossibile aprire Telegram su questo PC".to_string())
+            }
+        }
+        _ => Err("Piattaforma messaggi non supportata".to_string()),
     }
 }
 
@@ -739,31 +985,36 @@ pub fn open_contact_action(scheme: String, value: String) {
     let trimmed = value.trim();
     match scheme.as_str() {
         "whatsapp" => {
-            let mut digits: String = trimmed.chars().filter(|c| c.is_ascii_digit()).collect();
-            if let Some(rest) = digits.strip_prefix("00") {
-                digits = rest.to_string();
-            }
-            // Se è un cellulare italiano salvato senza prefisso internazionale (10 cifre che iniziano con 3)
-            if digits.len() == 10 && digits.starts_with('3') && !trimmed.starts_with('+') {
-                digits = format!("39{digits}");
-            }
-
+            let digits = normalize_phone_digits(trimmed);
             if digits.is_empty() {
-                let wide = HSTRING::from("whatsapp:");
-                unsafe {
-                    ShellExecuteW(None, w!("open"), &wide, None, None, SW_SHOWNORMAL);
-                }
+                open_uri_with_fallback("whatsapp:", Some("https://web.whatsapp.com/"));
                 return;
             }
-
-            let uri = HSTRING::from(format!("whatsapp://send?phone={digits}"));
-            let res = unsafe { ShellExecuteW(None, w!("open"), &uri, None, None, SW_SHOWNORMAL) };
-            if (res.0 as isize) <= 32 {
-                let fallback = HSTRING::from(format!("https://wa.me/{digits}"));
-                unsafe {
-                    ShellExecuteW(None, w!("open"), &fallback, None, None, SW_SHOWNORMAL);
-                }
+            let primary = format!("whatsapp://send?phone={digits}");
+            let fallback = format!("https://wa.me/{digits}");
+            open_uri_with_fallback(&primary, Some(&fallback));
+        }
+        "telegram" => {
+            let handle = trimmed.strip_prefix('@').unwrap_or(trimmed);
+            let looks_like_username = !handle.is_empty()
+                && handle.chars().any(|c| c.is_ascii_alphabetic())
+                && handle
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_');
+            if looks_like_username {
+                let primary = format!("tg://resolve?domain={handle}");
+                let fallback = format!("https://t.me/{handle}");
+                open_uri_with_fallback(&primary, Some(&fallback));
+                return;
             }
+            let digits = normalize_phone_digits(trimmed);
+            if digits.is_empty() {
+                open_uri_with_fallback("tg:", Some("https://web.telegram.org/"));
+                return;
+            }
+            let primary = format!("tg://resolve?phone={digits}");
+            let fallback = format!("https://t.me/+{digits}");
+            open_uri_with_fallback(&primary, Some(&fallback));
         }
         "mailto" => {
             if !trimmed.contains('@')
@@ -856,7 +1107,7 @@ mod tests {
     fn parses_direct_group_web_and_non_whatsapp_toast_xml() {
         let direct_xml = r#"<toast launch="whatsapp://send?jid=123"><visual><binding><text>Mario Rossi</text><text>Ci vediamo alle 10</text></binding></visual></toast>"#;
         let (sender, group, msg, ts, src) =
-            parse_whatsapp_toast_xml(direct_xml, 1_700_000_000).expect("direct toast");
+            parse_message_toast_xml(direct_xml, 1_700_000_000).expect("direct toast");
         assert_eq!(sender, "Mario Rossi");
         assert_eq!(group, None);
         assert_eq!(msg, "Ci vediamo alle 10");
@@ -868,7 +1119,7 @@ mod tests {
             .unwrap()
             .timestamp();
         let (g_sender, g_group, g_msg, g_ts, g_src) =
-            parse_whatsapp_toast_xml(group_xml, 0).expect("group toast");
+            parse_message_toast_xml(group_xml, 0).expect("group toast");
         assert_eq!(g_sender, "Luca");
         assert_eq!(g_group.as_deref(), Some("Progetto X"));
         assert_eq!(g_msg, "Tutto pronto & inviato");
@@ -877,7 +1128,7 @@ mod tests {
 
         let web_xml = r#"<toast><visual><binding><text>web.whatsapp.com</text><text>Anna @ Team</text><text>Ciao a tutti</text><text>Link allegato</text></binding></visual></toast>"#;
         let (w_sender, w_group, w_msg, w_ts, w_src) =
-            parse_whatsapp_toast_xml(web_xml, 42).expect("web toast");
+            parse_message_toast_xml(web_xml, 42).expect("web toast");
         assert_eq!(w_sender, "Anna");
         assert_eq!(w_group.as_deref(), Some("Team"));
         assert_eq!(w_msg, "Ciao a tutti · Link allegato");
@@ -885,6 +1136,37 @@ mod tests {
         assert_eq!(w_src, "web");
 
         let other_xml = r#"<toast launch="outlook"><visual><binding><text>Mail</text><text>Oggetto</text></binding></visual></toast>"#;
-        assert!(parse_whatsapp_toast_xml(other_xml, 42).is_none());
+        assert!(parse_message_toast_xml(other_xml, 42).is_none());
+    }
+
+    #[test]
+    fn parses_telegram_desktop_and_web_toast_xml() {
+        let tg_desktop = r#"<toast launch="tg://resolve?domain=lembo"><visual><binding><text>Giulia</text><text>Ciao da Telegram!</text></binding></visual></toast>"#;
+        let (sender, group, msg, ts, src) =
+            parse_message_toast_xml(tg_desktop, 99).expect("telegram desktop");
+        assert_eq!(sender, "Giulia");
+        assert_eq!(group, None);
+        assert_eq!(msg, "Ciao da Telegram!");
+        assert_eq!(ts, 99);
+        assert_eq!(src, "telegram");
+
+        let tg_web = r#"<toast><visual><binding><text>web.telegram.org</text><text>Dev Team</text><text>Marco</text><text>Build verde</text></binding></visual></toast>"#;
+        let (ws, wg, wm, wts, wsrc) = parse_message_toast_xml(tg_web, 101).expect("telegram web");
+        assert_eq!(ws, "Marco");
+        assert_eq!(wg.as_deref(), Some("Dev Team"));
+        assert_eq!(wm, "Build verde");
+        assert_eq!(wts, 101);
+        assert_eq!(wsrc, "telegram_web");
+    }
+
+    #[test]
+    fn percent_encodes_query_and_normalizes_phone_digits() {
+        assert_eq!(
+            percent_encode_query("Ciao mondo! & ?"),
+            "Ciao%20mondo%21%20%26%20%3F"
+        );
+        assert_eq!(normalize_phone_digits("333 123 4567"), "393331234567");
+        assert_eq!(normalize_phone_digits("0044 7700 900077"), "447700900077");
+        assert_eq!(normalize_phone_digits("+39 02 123456"), "3902123456");
     }
 }

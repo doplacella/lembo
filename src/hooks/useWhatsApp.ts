@@ -8,6 +8,8 @@ const EMPTY_WHATSAPP_STATE: WhatsAppStatePayload = {
   totalCount: 0,
   whatsappInstalled: false,
   isRunning: false,
+  telegramInstalled: false,
+  telegramRunning: false,
   items: [],
 };
 
@@ -84,6 +86,21 @@ export function useWhatsApp() {
     invoke("open_whatsapp_app", { messageId }).catch(console.error);
   }, []);
 
+  const sendQuickMessage = useCallback(
+    async (
+      platform: "whatsapp" | "telegram",
+      recipient: string | null,
+      text: string
+    ): Promise<string> => {
+      return invoke<string>("send_quick_message", {
+        platform,
+        recipient,
+        text,
+      });
+    },
+    []
+  );
+
   return {
     whatsapp,
     isRefreshing,
@@ -92,5 +109,6 @@ export function useWhatsApp() {
     markAllAsRead,
     clearAll,
     openWhatsApp,
+    sendQuickMessage,
   };
 }
