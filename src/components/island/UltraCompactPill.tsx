@@ -59,7 +59,10 @@ import {
   UltraWhatsAppPill,
 } from "./UltraCompactPills";
 
-// Modalità "Ultra-compatta": mostra solo le pillole attive/in uso (se abilitate) e il pulsante per riaprire la barra
+const ULTRA_HOVER_EXPAND_DELAY_MS = 220;
+const ULTRA_HOVER_SUPPRESS_AFTER_COLLAPSE_MS = 650;
+
+// Modalità "Ultra-compatta": mostra solo le pillole attive e si riapre al passaggio del mouse (o clic/rotella/Alt+I)
 export const UltraCompactPill: React.FC<{
   effectiveTheme: "light" | "dark";
   appearancePrefs: AppearancePreferences;
@@ -154,6 +157,7 @@ export const UltraCompactPill: React.FC<{
   const startW = morphFromBar ? Math.max(74, Math.min(720, morphFromBar.width)) : 74;
   const [ultraLayout, setUltraLayout] = useState<{
     hasCenter: boolean;
+    hasVisiblePills: boolean;
     left: UltraSidePillId[];
     right: UltraSidePillId[];
     extraLeft: number;
@@ -161,6 +165,7 @@ export const UltraCompactPill: React.FC<{
     measuredWidth: number;
   }>({
     hasCenter: false,
+    hasVisiblePills: Boolean(compactPrefs.enabled),
     left: [],
     right: [],
     extraLeft: 0,
@@ -184,6 +189,10 @@ export const UltraCompactPill: React.FC<{
   );
   const enterMorphTimerRef = useRef<number | null>(null);
   const exitTimerRef = useRef<number | null>(null);
+  const hoverExpandTimerRef = useRef<number | null>(null);
+  const hoverSuppressUntilRef = useRef<number>(
+    morphFromBar ? Date.now() + ULTRA_HOVER_SUPPRESS_AFTER_COLLAPSE_MS : 0
+  );
   const wheelAccumRef = useRef<number>(0);
   const wheelResetTimerRef = useRef<number | null>(null);
   const wheelStretchActiveRef = useRef<boolean>(false);
@@ -267,8 +276,16 @@ export const UltraCompactPill: React.FC<{
     }
   }, []);
 
+  const clearHoverExpandTimer = useCallback(() => {
+    if (hoverExpandTimerRef.current !== null) {
+      window.clearTimeout(hoverExpandTimerRef.current);
+      hoverExpandTimerRef.current = null;
+    }
+  }, []);
+
   const beginSmoothExpandToNormal = useCallback(
     (pluginId?: PluginId, tab?: TelemetryTab) => {
+      clearHoverExpandTimer();
       if (isExitingRef.current) return;
       isExitingRef.current = true;
       resetWheelStretch(false);
@@ -298,7 +315,7 @@ export const UltraCompactPill: React.FC<{
         );
       }, ULTRA_EXIT_LEAD_MS);
     },
-    [resetWheelStretch]
+    [clearHoverExpandTimer, resetWheelStretch]
   );
 
   useEffect(() => {
@@ -337,6 +354,9 @@ export const UltraCompactPill: React.FC<{
       }
       if (exitTimerRef.current !== null) {
         window.clearTimeout(exitTimerRef.current);
+      }
+      if (hoverExpandTimerRef.current !== null) {
+        window.clearTimeout(hoverExpandTimerRef.current);
       }
       if (wheelResetTimerRef.current !== null) {
         window.clearTimeout(wheelResetTimerRef.current);
@@ -463,11 +483,6 @@ export const UltraCompactPill: React.FC<{
   const measureLayout = useCallback(() => {
     if (isExitingRef.current || wheelStretchActiveRef.current) return;
     const els = slotElsRef.current;
-    const expandEl = els.expand;
-    const expandW =
-      expandEl && expandEl.offsetWidth > 0
-        ? expandEl.offsetWidth + ULTRA_PILL_GAP_PX
-        : 0;
     const privacyEl = els.privacy;
     const hasCenter = Boolean(privacyEl && privacyEl.offsetWidth > 0);
     const centerW = hasCenter ? privacyEl!.offsetWidth + ULTRA_PILL_GAP_PX : 0;
@@ -476,10 +491,11 @@ export const UltraCompactPill: React.FC<{
       const el = els[id];
       return Boolean(el && el.offsetWidth > 0);
     });
+    const hasVisiblePills = hasCenter || activeSideIds.length > 0;
 
     const resolved = resolveUltraSidePills(
       activeSideIds,
-      expandW > 0,
+      false,
       effectivePillLayoutRef.current
     );
     const left = hasCenter ? resolved.left : [...resolved.left, ...resolved.right];
@@ -490,11 +506,10 @@ export const UltraCompactPill: React.FC<{
       return sum + (el && el.offsetWidth > 0 ? el.offsetWidth + ULTRA_PILL_GAP_PX : 0);
     }, 0);
 
-    const rightPillsW = right.reduce((sum, id) => {
+    const rightTotalW = right.reduce((sum, id) => {
       const el = els[id];
       return sum + (el && el.offsetWidth > 0 ? el.offsetWidth + ULTRA_PILL_GAP_PX : 0);
     }, 0);
-    const rightTotalW = rightPillsW + expandW;
 
     let extraLeft = 0;
     let extraRight = 0;
@@ -518,6 +533,7 @@ export const UltraCompactPill: React.FC<{
           prev.right.every((v, i) => v === right[i]);
         if (
           prev.hasCenter === hasCenter &&
+          prev.hasVisiblePills === hasVisiblePills &&
           sameLeft &&
           sameRight &&
           Math.abs(prev.extraLeft - extraLeft) < 1 &&
@@ -528,6 +544,7 @@ export const UltraCompactPill: React.FC<{
         }
         return {
           hasCenter,
+          hasVisiblePills,
           left,
           right,
           extraLeft,
@@ -577,6 +594,8 @@ export const UltraCompactPill: React.FC<{
 
   const handleCommitPillLayout = useCallback(
     (next: UltraPillLayoutPref) => {
+      clearHoverExpandTimer();
+      hoverSuppressUntilRef.current = Date.now() + ULTRA_HOVER_SUPPRESS_AFTER_COLLAPSE_MS;
       effectivePillLayoutRef.current = next;
       setDraftPillLayout(null);
       onUpdateCompactPrefs?.({
@@ -584,12 +603,14 @@ export const UltraCompactPill: React.FC<{
         customPillLayout: next,
       });
     },
-    [onUpdateCompactPrefs]
+    [clearHoverExpandTimer, onUpdateCompactPrefs]
   );
 
   const handlePillDragActivated = useCallback(() => {
+    clearHoverExpandTimer();
+    hoverSuppressUntilRef.current = Date.now() + ULTRA_HOVER_SUPPRESS_AFTER_COLLAPSE_MS;
     resetWheelStretch(false);
-  }, [resetWheelStretch]);
+  }, [clearHoverExpandTimer, resetWheelStretch]);
 
   const {
     draggingPillId,
@@ -603,7 +624,7 @@ export const UltraCompactPill: React.FC<{
     leftIds: ultraLayout.left,
     rightIds: ultraLayout.right,
     customLayout: effectivePillLayout,
-    includeExpandOnRight: true,
+    includeExpandOnRight: false,
     onPreviewLayout: handlePreviewPillLayout,
     onCommitLayout: handleCommitPillLayout,
     onDragActivated: handlePillDragActivated,
@@ -988,6 +1009,21 @@ export const UltraCompactPill: React.FC<{
           }
         }}
         onClick={() => beginSmoothExpandToNormal()}
+        onPointerEnter={(e) => {
+          if (e.pointerType === "touch") return;
+          if (isExitingRef.current || isPillDragActive()) return;
+          if (Date.now() < hoverSuppressUntilRef.current) return;
+          clearHoverExpandTimer();
+          hoverExpandTimerRef.current = window.setTimeout(() => {
+            hoverExpandTimerRef.current = null;
+            if (!isExitingRef.current && !isPillDragActive()) {
+              beginSmoothExpandToNormal();
+            }
+          }, ULTRA_HOVER_EXPAND_DELAY_MS);
+        }}
+        onPointerDown={() => {
+          clearHoverExpandTimer();
+        }}
         onPointerMove={(e) => {
           if (!(appearancePrefs.glassEffects ?? true)) return;
           const el = pillRef.current;
@@ -1006,6 +1042,7 @@ export const UltraCompactPill: React.FC<{
           }
         }}
         onPointerLeave={() => {
+          clearHoverExpandTimer();
           ultraSpotRef.current?.setAttribute("opacity", "0");
           ultraRimPathRef.current?.setAttribute("opacity", "0");
         }}
@@ -1019,6 +1056,7 @@ export const UltraCompactPill: React.FC<{
             }
             return;
           }
+          clearHoverExpandTimer();
           e.stopPropagation();
           wheelAccumRef.current = Math.max(0, wheelAccumRef.current + dy);
           const progress = Math.min(1, wheelAccumRef.current / ULTRA_WHEEL_THRESHOLD);
@@ -1414,32 +1452,14 @@ export const UltraCompactPill: React.FC<{
                 />
               )}
 
-            <div
-              ref={getSlotRef("expand")}
-              style={{ order: 99 }}
-              title={t("island.ultra.activeTitle")}
-              aria-label={t("island.ultra.activeTitle")}
-              className="wdi-icon-chip mx-[3px] flex h-4.5 shrink-0 items-center gap-1.5 rounded-full px-1.5"
-            >
-              <span className="wdi-icon-glyph flex items-center gap-1.5">
-                <span className="wdi-group-hover-accent-bg h-1.5 w-1.5 rounded-full bg-zinc-500 transition-colors dark:bg-zinc-300" />
-                <svg
-                  className="wdi-group-hover-accent h-3.5 w-3.5 text-zinc-800 transition-transform duration-200 group-hover:scale-110 dark:text-zinc-100"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"
-                  />
-                </svg>
-              </span>
-            </div>
           </motion.div>
         </div>
+        {!ultraLayout.hasVisiblePills && !isExiting && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-400/80 dark:bg-zinc-500"
+          />
+        )}
         {!isExiting && ultraBottomProgress && (
           <NotchBottomProgress
             progressPct={ultraBottomProgress.pct}
